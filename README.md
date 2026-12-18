@@ -11,3 +11,19 @@ in the cloud workspace:
 godot --headless -s spikes/probe.gd        # exit 0: player landed and moved
 godot --headless -s spikes/input_probe.gd  # exit 0: held right arrow was read
 ```
+
+## Test runner
+
+The runner starts Godot headless with a timeout, runs one test script, saves Godot's output as a
+log and appends one JSON line to `results/results.jsonl`. Python 3 standard library only.
+
+```
+export GODOT=$(tools/get_godot.sh)       # downloads Godot 4.8 and checks its SHA-512
+python3 -m runner.run spikes/probe.gd    # prints the JSON line; exit 0 pass, 1 fail, 2 no Godot
+python3 -m unittest discover tests       # the runner's own tests (run real Godot)
+```
+
+A test passes when Godot exits with code 0 before the timeout (`--timeout`, default 60 s).
+Each record has: `test`, `project`, `passed`, `exit_code`, `timed_out`, `timeout_s`,
+`duration_s`, `result` (the last `RESULT ...` line the test printed), `log`, `godot` (version)
+and `started_at`.

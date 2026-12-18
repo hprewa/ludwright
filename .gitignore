@@ -6,3 +6,6 @@ build/
 # Local
 .DS_Store
 *.log
+.godot-bin/
+results/
+__pycache__/
