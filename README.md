@@ -42,6 +42,14 @@ Each record has: `test`, `project`, `verdict`, `reason`, `passed`, `outcome`, `e
 `checkpoints` (reached, in order), `failed_checkpoint`, `log`, `state` (the game's last published
 state), `godot` (version) and `started_at`. BLOCKED runs are recorded too.
 
+## CI
+
+GitHub Actions (`.github/workflows/tests.yml`) runs `tools/ci.sh` on every push to every branch.
+It runs inside the godot-ci image (`barichello/godot-ci:4.8`, pinned by digest), checks that the
+Godot binary is the official 4.8 build (version and SHA-512), runs the runner's tests, then runs the
+probes and the demo through the runner. `results/` is kept as the run's `results` artifact. Run the
+same thing locally with `GODOT=$(tools/get_godot.sh) tools/ci.sh`.
+
 ## State contract
 
 Hidden tests read only a JSON state file the game publishes, drive it with real keys and check

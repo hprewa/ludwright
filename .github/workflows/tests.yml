@@ -1,0 +1,28 @@
+name: tests
+
+# Every push to every branch: the runner's tests, then the probes and the demo
+# through the runner. Godot comes from the godot-ci image, pinned by digest;
+# tools/ci.sh checks its version and SHA-512.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 > /dev/null
+      - name: Tests
+        run: tools/ci.sh
+      - name: Keep results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: results/
+          if-no-files-found: ignore

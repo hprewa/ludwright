@@ -18,7 +18,7 @@ Done when: the runner returns structured pass/fail for the probes; a crashing ga
 - [x] 2.3 Prove the runner catches failure cases: a test that fails, a game that crashes, a game that hangs (timeout)
 - [x] 2.4 State-file contract: a minimal game that publishes screen, session_active, input_enabled and progress values; a test reads it at START, READY, PROGRESS, COMPLETION
 - [x] 2.5 Verdict types in results: PASS, FAIL, REPLAN, BLOCKED
-- [ ] 2.6 CI: GitHub Actions runs the runner on every branch (reuse godot-ci)
+- [x] 2.6 CI: GitHub Actions runs the runner on every branch (reuse godot-ci)
 - [ ] 2.7 Dev build: web export of each branch to GitHub Pages; confirm single-threaded export runs there
 - [ ] 2.8 Prod: merge to main pushes to itch.io with butler (needs Harsh's itch.io page and API key as a GitHub secret)
 - [ ] 2.9 Conductor: one dummy step driven entirely from chat, branch to dev link to approval to itch.io
