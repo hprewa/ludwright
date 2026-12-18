@@ -11,7 +11,8 @@ one outcome:
     crash    Godot was killed by a signal or its crash handler ran
     timeout  Godot was still running at the timeout and was killed
 Godot's full output is saved as a log file; the results file gets one JSON line
-per run.
+per run. The runner sets WRIGHT_STATE to a file next to the log, so the game's
+last published state (contract/CONTRACT.md) is kept with it.
 Exit code: 0 passed, 1 failed, 2 the runner could not start Godot.
 """
 
@@ -59,6 +60,8 @@ def run_test(test, project=None, timeout=DEFAULT_TIMEOUT, godot=None, logs_dir=P
     logs_dir = Path(logs_dir)
     logs_dir.mkdir(parents=True, exist_ok=True)
     log_path = logs_dir / f"{started:%Y%m%dT%H%M%S%f}-{test.stem}.log"
+    state_path = log_path.with_suffix(".state.json")
+    env = {**os.environ, "WRIGHT_STATE": str(state_path.resolve())}
 
     # Without a project, Godot would pick up any project.godot in the working
     # directory, so give it an empty one.
@@ -68,7 +71,7 @@ def run_test(test, project=None, timeout=DEFAULT_TIMEOUT, godot=None, logs_dir=P
         t0 = time.monotonic()
         with open(log_path, "w") as log:
             # Own process group, so a timeout kills Godot and anything it started.
-            proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True, env=env)
             try:
                 exit_code = proc.wait(timeout=timeout)
                 timed_out = False
@@ -80,7 +83,9 @@ def run_test(test, project=None, timeout=DEFAULT_TIMEOUT, godot=None, logs_dir=P
         duration = time.monotonic() - t0
 
     output = log_path.read_text(errors="replace")
-    result_lines = [ln for ln in output.splitlines() if ln.startswith("RESULT ")]
+    lines = output.splitlines()
+    result_lines = [ln for ln in lines if ln.startswith("RESULT ")]
+    failed = [ln.split()[1] for ln in lines if ln.startswith("CHECKPOINT_FAILED ")]
     outcome = classify(exit_code, timed_out, output)
     return {
         "test": _display(test),
@@ -92,7 +97,10 @@ def run_test(test, project=None, timeout=DEFAULT_TIMEOUT, godot=None, logs_dir=P
         "timeout_s": timeout,
         "duration_s": round(duration, 3),
         "result": result_lines[-1][len("RESULT "):] if result_lines else None,
+        "checkpoints": [ln.split()[1] for ln in lines if ln.startswith("CHECKPOINT ")],
+        "failed_checkpoint": failed[0] if failed else None,
         "log": _display(log_path.resolve()),
+        "state": _display(state_path.resolve()) if state_path.exists() else None,
         "godot": godot_version(godot),
         "started_at": started.isoformat(timespec="seconds"),
     }

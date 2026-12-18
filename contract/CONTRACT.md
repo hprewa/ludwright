@@ -1,0 +1,76 @@
+# State contract (version 1)
+
+Hidden tests never look inside a game. While it runs, the game publishes a small JSON file
+describing its state, and tests read only that file. They drive the game with real key events
+and check four checkpoints in order. So no game fails for naming a node differently, and none
+can pass with a cheat.
+
+## The state file
+
+The game writes it once per physics frame, to the path in the `WRIGHT_STATE` environment
+variable (default `user://wright_state.json`). The runner sets `WRIGHT_STATE` and keeps the last
+state next to the log.
+
+```json
+{
+  "contract": 1,
+  "frame": 122,
+  "screen": "won",
+  "session_active": false,
+  "input_enabled": false,
+  "progress": {"x": 300.0, "goal_x": 300.0},
+  "controls": {"move_right": ["Right"]}
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `contract` | number | Contract version, `1` |
+| `frame` | number | Godot's physics frame count when written |
+| `screen` | string | Which screen is showing, such as `title`, `play`, `won`, `lost` |
+| `session_active` | bool | A round is being played |
+| `input_enabled` | bool | The game is responding to the player's controls |
+| `progress` | object | The game's own progress values (position, score, lives...); each task names the ones it needs |
+| `controls` | object | Each control ID, with the names of its keys as Godot writes them (`Right`, `Space`) |
+
+`games/contract_demo/wright_state.gd` is a publisher a game can copy: the game calls
+`publish({...})` with `screen`, `session_active`, `input_enabled` and `progress`, and it adds
+`contract`, `frame` and `controls` from the input map.
+
+## Checkpoints
+
+| Checkpoint | Reached when |
+| --- | --- |
+| START | The state file exists and every field above is there with the right type |
+| READY | A session is active and input is enabled |
+| PROGRESS | After the test presses a real key, a progress value moves as the task says |
+| COMPLETION | The game reaches its end screen, such as won, and the session ends |
+
+Each checkpoint has a frame limit. The test prints `CHECKPOINT <NAME>` when one is reached, and
+`CHECKPOINT_FAILED <NAME> <reason>` and exits 1 when one is not. The runner records the
+checkpoints reached and the one that failed.
+
+## Test rules
+
+- Tests read only the state file. They never inspect nodes or call the game's code.
+- Input is real key events (`Input.parse_input_event`), using the keys the game publishes.
+- Every key press must change a published value within 30 frames, or it doesn't count as
+  tested.
+- No cheats or skip-to-end shortcuts in an acceptance test.
+
+## Writing a test
+
+A test extends `contract/wright_test.gd` and lists its checkpoints in `plan()`.
+`contract/demo_test.gd`:
+
+```gdscript
+extends "wright_test.gd"
+
+func plan() -> void:
+	checkpoint("START", valid_state, 60)
+	checkpoint("READY", func(): return state.session_active and state.input_enabled and state.progress.x == 0, 120)
+	checkpoint("PROGRESS", func(): return state.progress.x > 0, 60, func(): press("move_right"))
+	checkpoint("COMPLETION", func(): return state.screen == "won" and not state.session_active, 300)
+```
+
+Run it with the runner: `python3 -m runner.run contract/demo_test.gd --project games/contract_demo`.
