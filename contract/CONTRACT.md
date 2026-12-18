@@ -47,8 +47,12 @@ state next to the log.
 | COMPLETION | The game reaches its end screen, such as won, and the session ends |
 
 Each checkpoint has a frame limit. The test prints `CHECKPOINT <NAME>` when one is reached, and
-`CHECKPOINT_FAILED <NAME> <reason>` and exits 1 when one is not. The runner records the
-checkpoints reached and the one that failed.
+`CHECKPOINT_FAILED <NAME> <reason>` and exits 1 when one is not, which is a FAIL verdict. The
+runner records the checkpoints reached and the one that failed.
+
+A plan uses only these four names, starts with START and ends with COMPLETION. A test can repeat
+PROGRESS. Otherwise the test prints `VERDICT REPLAN <reason>`, because the test is wrong, not the
+game. A game with no main scene fails at START.
 
 ## Test rules
 
