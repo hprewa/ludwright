@@ -29,5 +29,16 @@ killed by a signal or its crash handler ran) or `timeout` (Godot was killed at t
 `tests/fixtures/` holds a failing test, a crashing game and a hanging game that prove each one.
 
 Each record has: `test`, `project`, `passed`, `outcome`, `exit_code`, `timed_out`, `timeout_s`,
-`duration_s`, `result` (the last `RESULT ...` line the test printed), `log`, `godot` (version)
-and `started_at`.
+`duration_s`, `result` (the last `RESULT ...` line the test printed), `checkpoints` (reached, in
+order), `failed_checkpoint`, `log`, `state` (the game's last published state), `godot`
+(version) and `started_at`.
+
+## State contract
+
+Hidden tests read only a JSON state file the game publishes, drive it with real keys and check
+START, READY, PROGRESS and COMPLETION. See `contract/CONTRACT.md`. `games/contract_demo` is the
+smallest game that keeps it:
+
+```
+python3 -m runner.run contract/demo_test.gd --project games/contract_demo
+```

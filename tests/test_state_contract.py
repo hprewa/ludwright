@@ -1,0 +1,74 @@
+"""A hidden test reads only the state file and reaches START, READY, PROGRESS, COMPLETION.
+
+The demo game passes all four. Each planted bug, applied to a copy of the game,
+must stop the test at the checkpoint it breaks, so the test is shown to fail
+before it is trusted. Needs Godot 4.8 (see tests/test_runner.py).
+"""
+
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from runner.run import run_test
+
+REPO = Path(__file__).resolve().parent.parent
+GAME = REPO / "games" / "contract_demo"
+DEMO_TEST = REPO / "contract" / "demo_test.gd"
+ALL = ["START", "READY", "PROGRESS", "COMPLETION"]
+
+NOT_REACHED = "not reached within"
+NO_EFFECT = "changed no published value"
+
+# (name, text in main.gd, replacement, checkpoints reached, checkpoint that fails, reason)
+PLANTED_BUGS = [
+    ("publishes no state", "state.publish(", "print_verbose(", [], "START", NOT_REACHED),
+    ("state misses a field", '"session_active": screen == "play",\n', "", [], "START", NOT_REACHED),
+    ("input never enabled", '"input_enabled": screen == "play"', '"input_enabled": false', ["START"], "READY", NOT_REACHED),
+    ("moves by itself", 'Input.is_action_pressed("move_right")', "true", ["START"], "READY", NOT_REACHED),
+    ("ignores the key", 'Input.is_action_pressed("move_right")', "false", ["START", "READY"], "PROGRESS", NO_EFFECT),
+    ("never wins", 'screen = "won"', "pass", ["START", "READY", "PROGRESS"], "COMPLETION", NOT_REACHED),
+]
+
+
+class StateContractTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="ludwright-test-"))
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def run_demo(self, game):
+        return run_test(DEMO_TEST, game, timeout=60, logs_dir=self.tmp / "logs")
+
+    def test_demo_reaches_every_checkpoint(self):
+        record = self.run_demo(GAME)
+        self.assertEqual(record["outcome"], "pass")
+        self.assertEqual(record["checkpoints"], ALL)
+        self.assertIsNone(record["failed_checkpoint"])
+        state = json.loads(Path(record["state"]).read_text())
+        self.assertEqual(state["screen"], "won")
+        self.assertEqual(state["controls"], {"move_right": ["Right"]})
+        self.assertEqual(state["progress"], {"x": 300.0, "goal_x": 300.0})
+
+    def test_each_planted_bug_fails_at_its_checkpoint(self):
+        for name, old, new, reached, failed, reason in PLANTED_BUGS:
+            with self.subTest(name):
+                game = self.tmp / name.replace(" ", "_")
+                shutil.copytree(GAME, game, ignore=shutil.ignore_patterns(".godot"))
+                main = game / "main.gd"
+                text = main.read_text()
+                self.assertEqual(text.count(old), 1, f"planted bug {name!r} no longer applies")
+                main.write_text(text.replace(old, new))
+                record = self.run_demo(game)
+                self.assertEqual(record["outcome"], "fail")
+                self.assertEqual(record["checkpoints"], reached)
+                self.assertEqual(record["failed_checkpoint"], failed)
+                log = Path(record["log"])
+                log = log if log.is_absolute() else Path.cwd() / log
+                lines = [ln for ln in log.read_text().splitlines() if ln.startswith(f"CHECKPOINT_FAILED {failed} ")]
+                self.assertEqual(len(lines), 1)
+                self.assertIn(reason, lines[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
