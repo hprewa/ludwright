@@ -4,8 +4,14 @@ Usage (from the repo root):
     python3 -m runner.run spikes/probe.gd [--project DIR] [--timeout 60]
                                           [--results results/results.jsonl]
 
-The test passes when Godot exits with code 0 before the timeout. Godot's full
-output is saved as a log file; the results file gets one JSON line per run.
+The test passes when Godot exits with code 0 before the timeout. Every run gets
+one outcome:
+    pass     Godot exited 0
+    fail     Godot exited with another code (the test's check failed)
+    crash    Godot was killed by a signal or its crash handler ran
+    timeout  Godot was still running at the timeout and was killed
+Godot's full output is saved as a log file; the results file gets one JSON line
+per run.
 Exit code: 0 passed, 1 failed, 2 the runner could not start Godot.
 """
 
@@ -75,10 +81,12 @@ def run_test(test, project=None, timeout=DEFAULT_TIMEOUT, godot=None, logs_dir=P
 
     output = log_path.read_text(errors="replace")
     result_lines = [ln for ln in output.splitlines() if ln.startswith("RESULT ")]
+    outcome = classify(exit_code, timed_out, output)
     return {
         "test": _display(test),
         "project": _display(project_dir) if project else None,
-        "passed": exit_code == 0 and not timed_out,
+        "passed": outcome == "pass",
+        "outcome": outcome,
         "exit_code": exit_code,
         "timed_out": timed_out,
         "timeout_s": timeout,
@@ -88,6 +96,17 @@ def run_test(test, project=None, timeout=DEFAULT_TIMEOUT, godot=None, logs_dir=P
         "godot": godot_version(godot),
         "started_at": started.isoformat(timespec="seconds"),
     }
+
+
+def classify(exit_code, timed_out, output):
+    """pass, fail, crash or timeout; see the module docstring."""
+    if timed_out:
+        return "timeout"
+    # A negative code is the signal that killed Godot (SIGABRT is -6). Godot's
+    # crash handler prints handle_crash before it re-raises the signal.
+    if exit_code < 0 or "handle_crash:" in output:
+        return "crash"
+    return "pass" if exit_code == 0 else "fail"
 
 
 def append_result(record, results_path=DEFAULT_RESULTS):
