@@ -1,0 +1,8 @@
+# Godot
+.godot/
+*.import
+export/
+build/
+# Local
+.DS_Store
+*.log
