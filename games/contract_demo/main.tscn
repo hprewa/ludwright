@@ -10,9 +10,9 @@ script = ExtResource("1")
 script = ExtResource("2")
 
 [node name="Goal" type="ColorRect" parent="."]
-offset_left = 340.0
+offset_left = 360.0
 offset_top = 180.0
-offset_right = 350.0
+offset_right = 370.0
 offset_bottom = 240.0
 color = Color(0.3, 0.8, 0.4, 1)
 

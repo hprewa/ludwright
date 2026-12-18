@@ -9,7 +9,8 @@ can pass with a cheat.
 
 The game writes it once per physics frame, to the path in the `WRIGHT_STATE` environment
 variable (default `user://wright_state.json`). The runner sets `WRIGHT_STATE` and keeps the last
-state next to the log.
+state next to the log. In a web build, the same JSON string goes to `window.wrightState` instead,
+and `tools/check_web.js` reads it there.
 
 ```json
 {
