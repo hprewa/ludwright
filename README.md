@@ -58,6 +58,7 @@ Godot's single-threaded Web export (`tools/export_web.sh`). It plays the export 
 to the `gh-pages` branch under `dev/<branch>/` (`tools/deploy_pages.sh`). Then it plays the live
 page as well. The dev link is
 `https://hprewa.github.io/ludwright/dev/<branch, with / as ->/`, and is shown in the run's summary.
+https://hprewa.github.io/ludwright/ lists every branch's build.
 
 ## State contract
 
