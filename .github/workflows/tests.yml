@@ -83,12 +83,16 @@ jobs:
           node tools/check_web.js http://localhost:8000/contract_demo/ local.png
       - name: Publish to GitHub Pages
         id: deploy
-        run: echo "url=$(tools/deploy_pages.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY")" >> "$GITHUB_OUTPUT"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          url="$(tools/deploy_pages.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Play the live dev build
         run: |
           url="${{ steps.deploy.outputs.url }}"
           # Wait for Pages to serve this commit's build.
-          for i in $(seq 1 60); do
+          for i in $(seq 1 30); do
             curl -fsS "$url" 2>/dev/null | grep -q "${GITHUB_SHA::7}" && break
             sleep 10
           done

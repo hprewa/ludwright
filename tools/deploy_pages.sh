@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Publish build/web to the gh-pages branch under dev/<branch-slug>/, keeping the
-# other branches' folders, and print the dev URL. Run by CI, which has a token
-# that can push; GitHub Pages serves the gh-pages branch.
-#   tools/deploy_pages.sh <branch> <owner/repo>
+# other branches' folders, and print the dev URL. Run by CI with GITHUB_TOKEN set
+# to a token that can push; GitHub Pages serves the gh-pages branch.
+#   GITHUB_TOKEN=... tools/deploy_pages.sh <branch> <owner/repo>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 BRANCH="$1"
@@ -12,7 +12,7 @@ SRC="$PWD/build/web"
 WORK="$(mktemp -d)"
 [ -s "$SRC/index.html" ] || { echo "no build in $SRC" >&2; exit 1; }
 
-URL="$(git remote get-url origin)"
+URL="https://x-access-token:${GITHUB_TOKEN:?set GITHUB_TOKEN}@github.com/$REPO.git"
 for attempt in 1 2 3 4; do
   rm -rf "$WORK" && mkdir -p "$WORK"
   if git ls-remote --exit-code --heads "$URL" gh-pages > /dev/null; then
