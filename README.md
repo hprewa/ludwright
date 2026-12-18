@@ -24,6 +24,10 @@ python3 -m unittest discover tests       # the runner's own tests (run real Godo
 ```
 
 A test passes when Godot exits with code 0 before the timeout (`--timeout`, default 60 s).
-Each record has: `test`, `project`, `passed`, `exit_code`, `timed_out`, `timeout_s`,
+Every run gets one `outcome`: `pass`, `fail` (Godot exited with another code), `crash` (Godot was
+killed by a signal or its crash handler ran) or `timeout` (Godot was killed at the timeout).
+`tests/fixtures/` holds a failing test, a crashing game and a hanging game that prove each one.
+
+Each record has: `test`, `project`, `passed`, `outcome`, `exit_code`, `timed_out`, `timeout_s`,
 `duration_s`, `result` (the last `RESULT ...` line the test printed), `log`, `godot` (version)
 and `started_at`.

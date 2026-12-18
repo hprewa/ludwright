@@ -25,6 +25,7 @@ class RunnerTest(unittest.TestCase):
     def test_probe_passes_with_full_record(self):
         record = run_test(PROBE, timeout=30, logs_dir=self.tmp / "logs")
         self.assertTrue(record["passed"])
+        self.assertEqual(record["outcome"], "pass")
         self.assertEqual(record["exit_code"], 0)
         self.assertFalse(record["timed_out"])
         self.assertTrue(record["result"].startswith("landed=true moved=true"), record["result"])
