@@ -26,9 +26,11 @@ for file in "${targets[@]}"; do
   [ -n "${BUTLER_API_KEY:-}" ] || { echo "BUTLER_API_KEY is not set: add it as a GitHub Actions secret" >&2; exit 1; }
   butler push "build/web/$game" "$target:html5" --userversion "$MODE"
   # itch.io processes a build after upload; wait until this commit is the live one.
+  # butler status fills the VERSION column (our --userversion) only for a build
+  # whose processing has completed, so the commit showing there means it is live.
   for i in $(seq 1 30); do
     status="$(butler status "$target:html5")"
-    if echo "$status" | grep -q "$MODE" && ! echo "$status" | grep -qi "processing\|pending"; then
+    if echo "$status" | grep -Eq "\|[[:space:]]*$MODE[[:space:]]*\|"; then
       echo "$status"
       echo "prod: https://${target%%/*}.itch.io/${target#*/} serves $MODE"
       continue 2
