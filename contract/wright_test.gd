@@ -7,12 +7,14 @@ extends SceneTree
 #   CHECKPOINT <NAME> frame=<n>                    a checkpoint was reached
 #   CHECKPOINT_FAILED <NAME> <reason> state=<json> the test stops, exit 1
 #   RESULT checkpoints=<n>                         all reached, exit 0
+#   VERDICT REPLAN <reason>                        the test itself is wrong, exit 1
 
 const REQUIRED := {
 	"contract": TYPE_FLOAT, "frame": TYPE_FLOAT, "screen": TYPE_STRING,
 	"session_active": TYPE_BOOL, "input_enabled": TYPE_BOOL,
 	"progress": TYPE_DICTIONARY, "controls": TYPE_DICTIONARY,
 }
+const NAMES := ["START", "READY", "PROGRESS", "COMPLETION"]
 const INPUT_EFFECT_FRAMES := 30  # a key press must change a published value within this
 
 var state := {}  # the last state read from the file
@@ -26,8 +28,9 @@ var _input_check := {}  # pending: {control, before, frame}
 var _done := false
 
 
+# A test overrides this; with no checkpoints the verdict is REPLAN.
 func plan() -> void:
-	push_error("a test must define plan()")
+	pass
 
 
 # Adds a checkpoint. `reached` is checked every frame against `state`; it must
@@ -59,7 +62,15 @@ func _initialize():
 	if FileAccess.file_exists(_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(_path))  # a stale file is not this run's state
 	plan()
+	var wrong := _plan_problem()
+	if wrong != "":
+		print("VERDICT REPLAN %s" % wrong)
+		_finish(1)
+		return
 	var main_scene: String = ProjectSettings.get_setting("application/run/main_scene", "")
+	if main_scene == "" or not ResourceLoader.exists(main_scene):
+		_fail("the game has no main scene (%s)" % main_scene)
+		return
 	root.add_child(load(main_scene).instantiate())
 	_start_step()
 
@@ -87,6 +98,18 @@ func _physics_process(_delta):
 	elif frame - _step_started > step.max:
 		_fail("not reached within %d frames" % step.max)
 	return false
+
+
+# A plan must start with START, end with COMPLETION, and use only the contract's names.
+func _plan_problem() -> String:
+	if _steps.is_empty():
+		return "plan() adds no checkpoints"
+	for step in _steps:
+		if step.name not in NAMES:
+			return "unknown checkpoint %s (use %s)" % [step.name, ", ".join(NAMES)]
+	if _steps[0].name != "START" or _steps[-1].name != "COMPLETION":
+		return "the plan must start with START and end with COMPLETION"
+	return ""
 
 
 func _start_step() -> void:

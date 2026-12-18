@@ -46,10 +46,11 @@ class RunnerTest(unittest.TestCase):
         self.assertTrue(first["test"].endswith("probe.gd") and first["passed"])
         self.assertEqual(second["result"], "pressed_seen=true x=95.0")
 
-    def test_missing_godot_is_reported_not_crashed(self):
+    def test_missing_godot_is_recorded_not_crashed(self):
         code = main([str(PROBE), "--godot", "no-such-godot", "--results", str(self.tmp / "r.jsonl")])
         self.assertEqual(code, 2)
-        self.assertFalse((self.tmp / "r.jsonl").exists())
+        record = json.loads((self.tmp / "r.jsonl").read_text())
+        self.assertEqual(record["verdict"], "BLOCKED")
 
 
 if __name__ == "__main__":

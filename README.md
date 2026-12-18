@@ -19,19 +19,28 @@ log and appends one JSON line to `results/results.jsonl`. Python 3 standard libr
 
 ```
 export GODOT=$(tools/get_godot.sh)       # downloads Godot 4.8 and checks its SHA-512
-python3 -m runner.run spikes/probe.gd    # prints the JSON line; exit 0 pass, 1 fail, 2 no Godot
+python3 -m runner.run spikes/probe.gd    # prints the JSON line; exit code by verdict, below
 python3 -m unittest discover tests       # the runner's own tests (run real Godot)
 ```
 
-A test passes when Godot exits with code 0 before the timeout (`--timeout`, default 60 s).
-Every run gets one `outcome`: `pass`, `fail` (Godot exited with another code), `crash` (Godot was
-killed by a signal or its crash handler ran) or `timeout` (Godot was killed at the timeout).
-`tests/fixtures/` holds a failing test, a crashing game and a hanging game that prove each one.
+Every run ends with one **verdict**, which says what to do next:
 
-Each record has: `test`, `project`, `passed`, `outcome`, `exit_code`, `timed_out`, `timeout_s`,
-`duration_s`, `result` (the last `RESULT ...` line the test printed), `checkpoints` (reached, in
-order), `failed_checkpoint`, `log`, `state` (the game's last published state), `godot`
-(version) and `started_at`.
+| Verdict | Meaning | Exit code |
+| --- | --- | --- |
+| `PASS` | The test passed | 0 |
+| `FAIL` | The game is wrong, so back to development: a failed check, a crash, or still running at the timeout | 1 |
+| `BLOCKED` | The run couldn't happen: Godot, the test or the project is missing | 2 |
+| `REPLAN` | The test is wrong: it didn't load, or it reports itself wrong with a `VERDICT REPLAN` line | 3 |
+
+`reason` says why in one line, for example `PROGRESS pressing move_right changed no published value`.
+Under the verdict, `outcome` records what Godot did: `pass`, `fail` (another exit code), `crash`
+(killed by a signal, or its crash handler ran) or `timeout` (killed at `--timeout`, default 60 s).
+A BLOCKED run has no outcome. `tests/fixtures/` holds a planted case for each one.
+
+Each record has: `test`, `project`, `verdict`, `reason`, `passed`, `outcome`, `exit_code`,
+`timed_out`, `timeout_s`, `duration_s`, `result` (the last `RESULT ...` line the test printed),
+`checkpoints` (reached, in order), `failed_checkpoint`, `log`, `state` (the game's last published
+state), `godot` (version) and `started_at`. BLOCKED runs are recorded too.
 
 ## State contract
 
