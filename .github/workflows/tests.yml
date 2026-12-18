@@ -1,10 +1,15 @@
 name: tests
 
-# Every push to every branch: the runner's tests, then the probes and the demo
-# through the runner. Godot comes from the godot-ci image, pinned by digest;
-# tools/ci.sh checks its version and SHA-512.
+# Every push to every branch:
+#   tests   the runner's tests, then the probes and the demo through the runner
+#   web     a single-threaded web export of every game
+#   dev     plays the export in headless Chromium, publishes it to GitHub Pages
+#           under dev/<branch>/, then plays the live page too
+# Godot comes from the godot-ci image, pinned by digest; tools/ci.sh checks its
+# version and SHA-512.
 on:
   push:
+    branches-ignore: [gh-pages]
   workflow_dispatch:
 
 jobs:
@@ -25,4 +30,68 @@ jobs:
         with:
           name: results
           path: results/
+          if-no-files-found: ignore
+
+  web:
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Web export
+        run: |
+          git config --global --add safe.directory "$PWD"
+          tools/export_web.sh "$GITHUB_REF_NAME" "${GITHUB_SHA::7}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: build/web/
+
+  dev:
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: build/web/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Play the export locally (no cross-origin isolation, as on Pages)
+        run: |
+          (cd build/web && python3 -m http.server 8000 > /dev/null 2>&1 &)
+          sleep 1
+          node tools/check_web.js http://localhost:8000/contract_demo/ local.png
+      - name: Publish to GitHub Pages
+        id: deploy
+        run: echo "url=$(tools/deploy_pages.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY")" >> "$GITHUB_OUTPUT"
+      - name: Play the live dev build
+        run: |
+          url="${{ steps.deploy.outputs.url }}"
+          # Wait for Pages to serve this commit's build.
+          for i in $(seq 1 60); do
+            curl -fsS "$url" 2>/dev/null | grep -q "${GITHUB_SHA::7}" && break
+            sleep 10
+          done
+          curl -fsS "$url" | grep -q "${GITHUB_SHA::7}" || { echo "Pages is not serving $url. Is Pages on, from the gh-pages branch?"; exit 1; }
+          node tools/check_web.js "${url}contract_demo/" live.png
+          echo "### Dev build: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: "*.png"
           if-no-files-found: ignore
