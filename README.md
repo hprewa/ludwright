@@ -60,6 +60,14 @@ page as well. The dev link is
 `https://hprewa.github.io/ludwright/dev/<branch, with / as ->/`, and is shown in the run's summary.
 https://hprewa.github.io/ludwright/ lists every branch's build.
 
+## Prod builds
+
+When a pull request is merged into `main` and its dev build passes, CI pushes the same web build to
+itch.io with butler (`tools/push_itch.sh`). It goes to the `html5` channel, tagged with the commit,
+and CI waits until itch.io serves that build. A game opts in with `games/<game>/itch_target`, one
+line naming its page as `<user>/<game>`. Every branch's CI checks those files offline. The butler
+key is the GitHub Actions secret `BUTLER_API_KEY` and never appears in the code.
+
 ## State contract
 
 Hidden tests read only a JSON state file the game publishes, drive it with real keys and check
