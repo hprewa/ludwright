@@ -10,6 +10,7 @@ The full spec is in `SPEC.md`. Read it before any work. It is the source of trut
 ## How to work in this repo
 
 - Read `PROGRESS.md` first. Do only the next unchecked item. Never jump ahead to a later part.
+- Run each step with the conductor skill (`.claude/skills/conductor/SKILL.md`, helper `tools/conductor.py`).
 - One step per feature branch. Every step ends with a dev build or a runnable result that Harsh checks.
 - Stop and wait for Harsh's approval at the end of each part.
 - **Never merge.** Do not run `git merge`, merge or rebase other branches into the working

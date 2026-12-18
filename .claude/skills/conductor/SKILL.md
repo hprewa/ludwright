@@ -1,0 +1,48 @@
+---
+name: conductor
+description: Run the next PROGRESS.md step of Ludwright through the delivery loop, from chat: fresh branch, the change and its test, pull request, green CI, dev link with a handover card, Harsh's approval (his merge), then a check that prod on itch.io serves the merge. Use when Harsh asks for the next step, to start or continue a step, for a step's status or dev link, or to check prod after he merges.
+---
+
+# Conductor
+
+One step from PROGRESS.md at a time, the same way every time. `tools/conductor.py` does the
+mechanical parts; this skill says the order and the rules. SPEC.md ("Delivery workflow") is
+the source of the loop; CLAUDE.md's rules still hold.
+
+## Rules
+
+- **One step per branch, and only the step `next` names.** Never jump ahead. Items that name
+  Harsh are his: report them, never do or tick them.
+- **Never merge.** Harsh's merge is his approval and the only way prod changes.
+- **Harsh never sees a red build.** If CI fails, fix it on the same branch before the handover.
+- **Tests first** (SPEC rules 1, 4, 6): the step's test exists, is shown failing on the missing
+  or broken feature, then passes, and every earlier test still passes.
+- **State lives in files.** The branch ticks its own step in PROGRESS.md and logs non-obvious
+  choices in DECISIONS.md, so the merge that approves the step also records it.
+- **Don't start the next step until Harsh asks.**
+
+## The loop
+
+1. **Find the step.** `python3 tools/conductor.py next`. Say which step it is, and what waits
+   on Harsh. If it prints no step, stop and say so.
+2. **Branch.** `python3 tools/conductor.py start` makes `claude/part<id>-<words>` from
+   `origin/main`. (Needs a clean tree.)
+3. **Build it.** The smallest change for this step, with its test. Show the test failing first,
+   then passing. Run everything: `GODOT=$(tools/get_godot.sh) tools/ci.sh`. Tick the step in
+   PROGRESS.md; add DECISIONS.md lines for anything non-obvious.
+4. **Push and open the pull request.** Commit, `git push -u origin <branch>`, then write the
+   body to a file and run `python3 tools/conductor.py pr --title "Part <id>: ..." --body-file <file>`.
+   It reuses the open pull request if there is one. The body has the headings What it does,
+   Checked and Not yet checked, and ends with the attribution lines.
+5. **Wait for green.** `python3 tools/conductor.py status` lists the run's jobs (tests, web,
+   dev). Wait until they finish; if one fails, read its log (`gh api
+   repos/hprewa/ludwright/actions/jobs/<id>/logs`), fix on the same branch, and go back to 4.
+6. **Hand over.** `python3 tools/conductor.py handover --line "built: ..." --line "not assessed: ..."`
+   prints the card: dev link, pull request, CI, one line per check marked built, missing,
+   broken or not assessed, ending "Not yet played by a person." Post it to Harsh with what to
+   try on the dev build.
+7. **Harsh decides.** Fixes: back to 3 on the same branch, then a new handover. Approval: he
+   merges the pull request.
+8. **Check prod.** When he says it is merged: `python3 tools/conductor.py prod`. Wait for main's
+   run to finish; it must show prod serving main's commit on itch.io. If anything failed, say
+   what, and fix it on a fresh branch from main (CLAUDE.md: start fresh after a merge).

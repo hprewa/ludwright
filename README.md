@@ -68,6 +68,13 @@ and CI waits until itch.io serves that build. A game opts in with `games/<game>/
 line naming its page as `<user>/<game>`. Every branch's CI checks those files offline. The butler
 key is the GitHub Actions secret `BUTLER_API_KEY` and never appears in the code.
 
+## Conductor
+
+Each PROGRESS.md step runs through the same loop from chat: the conductor skill
+(`.claude/skills/conductor/SKILL.md`) with its helper `tools/conductor.py` (`next`, `start`, `pr`,
+`status`, `handover`, `prod`). The step's branch ticks it in PROGRESS.md, so Harsh's merge both
+approves and records it, and then publishes prod.
+
 ## State contract
 
 Hidden tests read only a JSON state file the game publishes, drive it with real keys and check
