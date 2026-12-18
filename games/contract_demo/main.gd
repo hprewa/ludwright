@@ -24,7 +24,7 @@ func _physics_process(delta):
 		if x >= GOAL_X:
 			screen = "won"
 	player.position.x = 20.0 + x
-	label.text = {"title": "Contract demo", "play": "Hold → to reach the goal", "won": "You win!"}[screen]
+	label.text = {"title": "Contract demo", "play": "Hold → to reach the goal", "won": "You win! Delivered by the conductor."}[screen]
 	state.publish({
 		"screen": screen,
 		"session_active": screen == "play",
