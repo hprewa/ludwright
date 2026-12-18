@@ -23,6 +23,17 @@ for attempt in 1 2 3 4; do
   rm -rf "$WORK/dev/$SLUG" && mkdir -p "$WORK/dev/$SLUG"
   cp -r "$SRC/." "$WORK/dev/$SLUG/"
   touch "$WORK/.nojekyll"
+  links=""
+  for d in "$WORK"/dev/*/; do
+    name="$(basename "$d")"
+    links="$links<li><a href=\"dev/$name/\">$name</a></li>"
+  done
+  cat > "$WORK/index.html" <<HTML
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Ludwright dev builds</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}</style>
+</head><body><h1>Ludwright dev builds</h1><p>One per branch.</p><ul>$links</ul></body></html>
+HTML
   git -C "$WORK" add -A
   git -C "$WORK" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
     commit -q -m "Dev build of $BRANCH" || true
