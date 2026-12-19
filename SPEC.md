@@ -1,10 +1,10 @@
 # Ludwright and WrightBench — Part 1 spec
 
-Dec 18, 2026 · @Harsh
+Dec 18, 2026 · @Harsh · updated Dec 19, 2026
 
 ## Summary
 
-The platform is called Ludwright, and the benchmark WrightBench. Part 1 sets the foundations: the build process with a human gate at each stage, the benchmark design, and the build plan. Apart from one feasibility test, no code exists yet. You review this before Part 2 starts.
+The platform is called Ludwright, and the benchmark WrightBench. Part 1 sets the foundations: the build process with a human gate at each stage, the benchmark design, and the build plan. This file is the source of truth for what we build and why. PLAN.md has the order of the work, and PROGRESS.md says where it stands.
 
 **What’s already proven**
 
@@ -12,7 +12,19 @@ The platform is called Ludwright, and the benchmark WrightBench. Part 1 sets the
 - A test script built a floor and a player in code, ran 120 physics frames, then checked that the player had landed and moved right. It passed (exit code 0) in about 2.2 seconds.
 - So every check in this plan can be an automatic pass or fail result from the real engine, with no screen and no LLM judging.
 
-**Who it’s for:** beginners learning to make games. The teaching layer is what sets it apart, but the benchmark also scores tools that build games for you, because those are what it competes with.
+**Who it’s for:** beginners learning to make games come first. Advanced developers can use it too, with the explanations turned down (the Guidance choice). The teaching layer is what sets it apart, but the benchmark also scores tools that build games for you, because those are what it competes with.
+
+## What Ludwright is (decided)
+
+Ludwright is a set of skills and scripts that a person adds to their own coding agent to make a game. Everything runs on their own accounts: their agent, their GitHub repo and their itch.io page. It isn’t a hosted service.
+
+- **Onboarding (stage 0).** Once per person, before stage 1, the agent sets up what the loop needs and explains each piece as it goes: a GitHub repo for the game with the agent connected to it, dev builds on GitHub Pages, prod on itch.io with its upload key stored as a GitHub secret, and the developer choices below. Onboarding ends when a hello-world change has gone branch, dev link, merge, itch.io on their own accounts.
+- **Chat first.** The person talks to their agent, and the agent does every task it can from chat: files, git, tests, pull requests, and checks of the dev and prod pages. CI runs the builds and the deploys.
+- **Handoffs for the rest.** Some tasks only a person can do: making an account, verifying an email, storing a secret, changing a setting the agent can’t reach, trying a build on their own phone, and approving a step by merging it. For each one the agent writes a handoff: what’s needed and why, numbered steps with exact links, what they should see when it worked, and what to reply. A secret never goes through chat. The handoff is recorded in PROGRESS.md, and when the person reports back, the agent checks the result itself before it continues.
+- **Every block explained.** Each block of the process (a script, a check, a file the process relies on) comes with what it is, why it’s there, how to see it work and what the person’s part is. Advanced developers can turn the explanations down with the Guidance choice. The gates and handoffs stay the same.
+- **Progress in files.** Every project keeps its plan, progress and decisions in files (see Delivery workflow), so any session, in any agent, picks up where the last one stopped.
+
+Setting up this repo in Part 2 went through each of these handoffs for real: creating the repo, installing the agent’s GitHub app, making the repo public so Pages works on a free plan, turning Pages on, verifying the itch.io email and storing the butler key. They are the first draft of onboarding.
 
 ## Rules that stop a weak scaffold
 
@@ -29,7 +41,7 @@ A weak scaffold is many stages stubbed out with nothing really working end to en
 
 ## The process, end to end
 
-A game moves through six stages. Each stage ends with a running build, an automatic check and a human gate. Stage 4 repeats once for every mechanic.
+A game moves through six stages. Each stage ends with a running build, an automatic check and a human gate. Stage 4 repeats once for every mechanic. A person new to Ludwright goes through onboarding (stage 0) once, before their first game.
 
 ```mermaid
 flowchart LR
@@ -53,14 +65,14 @@ Stages 1 to 3 run once. Stage 4 runs once for every mechanic until all the tests
 
 ## Delivery workflow: dev, approve, prod
 
-Every step ships the way OcaDash does: one feature branch, a dev build you play, your approval, then a merge that publishes prod. You drive all of it from the chat console. Claude Code runs git, CI and the deploys.
+Every step ships the way OcaDash does: one feature branch, a dev build you play, your approval, then a merge that publishes prod. You drive all of it from chat. Your coding agent runs git and opens the pull request; GitHub CI runs the checks and the deploys.
 
 ```mermaid
 flowchart LR
   A[Ask in chat] --> BR[Feature branch] --> CI[CI checks] --> DV[Dev build: GitHub Pages]
   DV --> AP{You approve?}
   AP -->|no: fix on same branch| BR
-  AP -->|yes| M[Merge to main: prod build to itch.io]
+  AP -->|yes: you merge the pull request| M[main: prod build to itch.io]
   M -->|next step| A
 ```
 
@@ -68,23 +80,27 @@ flowchart LR
 2. The agent builds the change along with its test.
 3. CI runs on the branch: every headless test (old and new), a clean boot with no errors, an asset check (size, palette, licence file), and a successful export.
 4. If CI fails, the agent fixes it on the same branch. You never see a red build.
-5. A dev build is published to a private dev link.
-6. Chat posts the dev link, what changed and a short checklist. You play it, then reply “approve” or with fixes.
-7. On approval, the merge request goes into main, CI runs again on main, and the prod build is published.
-8. The progress file gets ticked off, the decision is logged, and the next step starts.
+5. A dev build is published to the branch’s own dev link on GitHub Pages.
+6. Chat posts the handover card: the dev link, the pull request, what changed and a short checklist, ending “Not yet played by a person”. You play it, then reply with fixes, or approve by merging the pull request.
+7. The merge is the approval. CI runs again on main, publishes the prod build, and the agent checks that itch.io serves the merged commit.
+8. The step’s branch has already ticked it in the progress file and logged its decisions, so the merge records them too. The next step starts when you ask for it.
 
 Prod only ever changes through a merge, so every live version can be traced back to a step you approved.
 
-**State files**, the same as the OcaDash conductor:
+**Project files**, the same as the OcaDash conductor. Every Ludwright project keeps them, and so does this repo:
 
-- PLAN.md: the agreed chronology
-- PROGRESS.md: which step we’re on, updated every step
+- AGENTS.md: how agents work in the project, for every agent (CLAUDE.md only imports it)
+- PLAN.md: the agreed chronology (for a game, its steps from the chronology below; for this repo, the build plan’s parts)
+- PROGRESS.md: where we are, every step with its evidence, and what waits on whom; updated every step
 - DECISIONS.md: an append-only log so mistakes aren’t repeated
 - design.md and style-guide.md: the game’s own rules
+- the project config file: the developer choices
 
-A new chat session picks up from PROGRESS.md.
+A new chat session, in any agent, picks up from PROGRESS.md.
 
-**Hosting (decided).** Code lives in a personal GitHub repo, kept separate from Ocado, and GitHub Actions runs Godot headless for CI. Each feature branch’s dev build goes to GitHub Pages: built-in, with no extra keys. A merge to main pushes the prod build to itch.io with butler, its upload tool, using an API key stored as a GitHub secret. To check in Part 2: Godot’s simpler web export (no special browser settings) runs on GitHub Pages.
+**Hosting (decided).** Code lives in a personal GitHub repo, kept separate from Ocado, and GitHub Actions runs Godot headless for CI. Each feature branch’s dev build goes to GitHub Pages: built-in, with no extra keys. A merge to main pushes the prod build to itch.io with butler, its upload tool, using an API key stored as a GitHub secret. Checked in Part 2: Godot’s simpler single-threaded web export runs on GitHub Pages with no special browser settings, on a desktop and on a phone. Pages on a free GitHub plan needs a public repo, so dev builds are public.
+
+**Agent-neutral (decided).** Ludwright runs in any coding agent: Claude Code, Codex, Cursor, Antigravity, Gemini CLI and others. The core is command-line scripts plus an optional MCP server. Instructions live in one AGENTS.md and SKILL.md files in `.agents/skills/` (the Agent Skills standard). Thin adapters cover the exceptions: a CLAUDE.md that imports AGENTS.md, and a Claude Code plugin. Every gate (tests, verdicts, approval, deploy) lives in GitHub CI, not in the agent, so a game built with any agent gets the same protection.
 
 ## Full chronology, concept to launch
 
@@ -102,7 +118,7 @@ A game goes through 23 steps in five phases. Each step goes once through the del
 | 8 | Prototype | Fun gate | Design | All mechanic tests green | Is it fun with boxes? If not, back to step 2 |
 | 9 | Production | Character design sheet | Art | Sizes and palette match the style guide | The look |
 | 10 | Production | Character rig and animation states | Animation | The right state plays for each input | Movement feels right |
-| 11 | Production | Environment: tiles, backgrounds, props | Art | Palette and size lint; tile edges line up | The world look |
+| 11 | Production | Environment kits and scene assembly | Art | Palette and size lint; tile edges line up | The world look |
 | 12 | Production | Levels | Level design | Every level can be finished by a scripted run | Difficulty curve |
 | 13 | Production | UI, HUD, menus | UI | Every screen reachable; no dead buttons | Readability |
 | 14 | Production | Sound effects, then music | Audio | Every event has a sound; volume limits; licences | Mix |
@@ -141,7 +157,56 @@ Frame-by-frame sprite sheets are the alternative when a pixel-art style really n
 
 Every file gets a row in assets.csv with its source and licence. CI fails any asset that has no row.
 
-**Environment (step 11).** Tiles on a fixed grid, background layers that scroll at different speeds for depth, and props, all from the same palette. CI checks tile sizes and palette colours.
+**Environment kits and scene assembly (step 11).** The pipeline generates a kit for each area, not finished scenes: about 40 to 80 reusable pieces (trees, rocks, huts, vines, fog cards, light rays) in one palette, each on its own transparent background. Scenes are then assembled in Godot by placing, scaling, flipping and tinting kit pieces across 10 or more depth layers, the way Ori and Hollow Knight build theirs. Light, fog and particles make each arrangement look unique. CI checks palette, size, edge cleanliness and that platforms which look walkable have matching collision.
+
+**Creatures and bosses.** Bosses default to 2D cut-out rigs, each needing its own rig (a crane, a python or a whirlwind isn’t humanoid) and about 6 to 10 animations: idle, attacks, hurt, defeat. 3D bosses are an option under the Dimension choice.
+
+**Batch approvals.** You approve art in batches so you never become the bottleneck: first the golden set, then one sample scene per kit, then only the exceptions CI flags. Every other piece is held to the approved standard automatically.
+
+**Asset factory.** Art is produced by an automated factory: the agent writes specs and prompts, scripts do the work, CI checks the results, and you approve batches.
+
+- **Pluggable generators:** image tools, 3D tools (Tripo, Meshy, Rodin, Hunyuan), asset packs or an artist’s upload all feed the same pipeline, so better tools can be swapped in.
+- **2D kits:** spec list → generate on a solid key colour (magenta) → automatic cut-out and clean-up → snap to palette → seamless loop for tiling pieces → normal maps for 2D lighting → style score against the golden set → contact sheet → batch approval → Godot import.
+- **2D characters:** reference sheet → rig parts sheet → automatic split into parts → agent proposes joints, factory renders test poses to verify them → Godot skeleton scene with standard animations → feel checks.
+- **3D characters (Dimension option):** generated model with a rig preset → headless Blender for clean-up, triangle budget, rig check and glTF export (exports via Blender’s command line, one model at a time) → Godot import test.
+
+The Kris exploration (December 2026) is the reference: cut-out, rig, run cycle and parallax were all produced by scripts from AI images.
+
+**Movement and animation feel (every game).** Correct animation can still feel lifeless, so these rules and checks apply to every character, whatever the art style:
+
+- Speed, acceleration, deceleration and jump curves live in the tweak panel’s data files. A test checks speed ramps up instead of jumping to full in one frame.
+- Every change between animation states has a blend time. CI fails any bone that rotates more than a set amount in one frame, which catches snapping.
+- Loose parts (hair, cloth, tails) use spring bones for follow-through.
+- Key poses are eased, never linear. Jumps and attacks get anticipation frames.
+- While a foot touches the ground, it moves backwards at the ground’s speed within a small tolerance, so feet don’t slide.
+- The game holds 60 fps on its target device.
+- The handover card includes a 60 fps clip of each new animation, so you can judge the feel on your phone.
+
+**Visuals are swappable (every game).** Gameplay (movement, state machine, collision shapes) is kept separate from the visual that shows it. Visuals use standard animation names such as idle, run, jump and attack. So a cut-out rig can later be replaced by frame-by-frame art or a 3D model shown through a viewport, without changing how the game plays. Gameplay tests read only the state file, so every one of them must still pass after a visual swap.
+
+## Developer choices
+
+Ludwright is a general process, not a recipe for one game. A few rules are always on, and everything else is a choice each developer makes for their game in steps 1 to 3. The choices are saved in one project config file, and each one switches on only its own steps, skills and CI checks.
+
+**Always on, for every game:** the delivery loop (branch, dev build, approval, prod), progress kept in files, handoffs for whatever the agent can’t do from chat, tests that read only the state file, the four verdicts, licence rows for every asset, the movement and animation feel checks, and swappable visuals.
+
+| Choice | Options | Default | What it switches on |
+| --- | --- | --- | --- |
+| Dimension | 2D · 2D world with 3D characters (2.5D) · full 3D | 2D | 3D models, rigging, GPU test runs, desktop builds |
+| Art source | AI generation · human artist · asset packs · a mix | AI plus packs | Golden-set approval always; artist hand-off steps if an artist is involved |
+| Animation | Cut-out rig · frame-by-frame · 3D skeletal | Cut-out rig | Rig parts sheet and joint setup, frame consistency checks, or 3D rig checks |
+| Lighting | Flat · 2D lights with normal maps · 3D lit | 2D lights | Normal map generation and lighting checks |
+| Platform | Web, playable on phones · desktop download | Web | Desktop builds switch the review to 60 fps clips plus a downloadable build |
+| Rigor | Light · standard · heavy | Light | Extra design documents and reviews at higher settings |
+| Mode | Build it for me · teach me | Build it for me | Teaching mode in step 7: the learner writes the code and the agent sets tasks and hints |
+| Team | Solo · team with roles | Solo | Role owners per step and the contribution ledger |
+| Guidance | Explain every block · brief | Explain every block | Brief mode, for developers who know the blocks: shorter explanations, the same gates and handoffs |
+
+A developer can change a choice later. Swappable visuals mean moving from a cut-out rig to 3D characters replaces visuals stage by stage, without rebuilding the gameplay.
+
+**Scope: single-player only (decided).** Multiplayer, whether co-op, online or asymmetric, is out of scope until the single-player process is proven end to end.
+
+**Testing ground:** a 2D side-scroller about child Kris facing a new demon from the stories at each stage. It uses the defaults (2D, AI art, cut-out rig, 2D lights, web), and later tries 3D characters for one boss to prove the 2.5D option.
 
 ## Borrowed from DeviLudo and Claude Code Game Studios
 
@@ -171,6 +236,8 @@ Both projects have already solved parts of our process, so we reuse their ideas 
 
 **What neither of them solves:** branches with separate dev and prod builds, web and itch.io releases, teaching mode, and a cross-tool benchmark. DeviLudo also needs an Apple Silicon Mac with about 140 GB free and ships only to Steam. Claude Code Game Studios hasn’t yet tested its Godot route. Those gaps remain ours.
 
+**Reuse policy.** Proven MIT-licensed skills are adopted as modules, never a whole framework. Each one is copied in with credit and its licence notice, placed at the step where it fits, and wrapped in Ludwright’s gates. It is kept only if it passes our hidden tests. From Claude Code Game Studios that means the brief and prototype skills (steps 1 to 8), the art bible, asset spec and asset audit (steps 9 to 15), the tweak panel (step 17) and seeded replays (CI). Its agent hierarchy is not adopted. Elastic-licensed projects such as DeviLudo contribute ideas only. Timing: Part 4 runs Claude Code Game Studios unchanged as a baseline, and its skills are brought in during Part 5. That way WrightBench shows what Ludwright’s process adds on top of the same skills.
+
 ## WrightBench: benchmark design
 
 The benchmark scores each system by playing the game it makes, using hidden tests it never sees. Simulated key presses were checked in headless Godot 4.8: a test held the right arrow for 60 frames and the game read it every frame.
@@ -186,7 +253,7 @@ The benchmark scores each system by playing the game it makes, using hidden test
 | T5 Bug fix | Find and fix a planted bug in T2, such as a wrong collision layer | Debugging from symptoms |
 | T6 Animation | Character with idle, run and jump animations switching correctly | Animation state handling |
 
-**Interface contract.** Every task prompt requires the game to publish a small state file while it runs: which screen it’s on, whether a session is active, whether input is enabled, its progress values and its control IDs. Hidden tests read only that file and drive the game through real input, checking the START, READY, PROGRESS and COMPLETION points. So no system fails for naming a node differently, and none can pass by using a cheat.
+**Interface contract.** Every task prompt requires the game to publish a small state file while it runs: which screen it’s on, whether a session is active, whether input is enabled, its progress values and its control IDs. Hidden tests read only that file and drive the game through real input, checking the START, READY, PROGRESS and COMPLETION points. So no system fails for naming a node differently, and none can pass by using a cheat. Version 1, built in Part 2, is in `contract/CONTRACT.md`. Version 2 adds each character’s current animation, which T6, the step 10 check and swappable visuals need.
 
 **Scores**
 
@@ -216,18 +283,7 @@ For Part 2’s delivery loop, reuse godot-ci, the open-source template that expo
 
 ## Build plan
 
-The build runs in eight parts. Parts 1 to 7 are 2D only; 3D is added in Part 8, once the 2D pipeline is proven end to end. Each part stops for you to check it against written acceptance criteria. The harness and tests come before any agent work.
-
-| Part | What gets built | Done when | You check |
-| --- | --- | --- | --- |
-| 1 Spec | This doc, plus headless physics and input probes | Probes pass in Godot 4.8 (done) | The plan, below |
-| 2 Harness core | Test runner (launches Godot headless, injects input, reads the log, writes results), plus the delivery loop: repo, CI, dev and prod web hosting, and the conductor’s state files | Runs the probes and returns structured pass or fail; a crashing game and a hanging game are both caught and reported; one dummy step goes branch, dev link, approve, prod from chat | Run it once; read one results file |
-| 3 T1 and T2 tests | Hand-written reference Pong and platformer, plus hidden tests | References pass 100%; every test fails on at least one planted bug (5 per task) | Play both references in the browser |
-| 4 Baseline runs | Plain Claude Code on T1 and T2, 3 runs each | Results table with logs that can be rerun | Do the scores match what you see when you play? |
-| 5 Pipeline v1 | Stages 1 to 4 as Claude Code skills | Beats or matches the baseline on T1 and T2 with less human help | Watch one full run |
-| 6 Full benchmark | T3 to T6, plus the other systems | All systems scored on all tasks | Results and write-up |
-| 7 Teaching mode | Learner writes code in stage 4; agent sets tasks and hints | A beginner finishes T1 without the agent writing the game code | A real beginner tries it |
-| 8 3D level | 3D art pipeline (modelling in Blender, AI model generation such as Tripo or Meshy, rigging, animation), checks for camera, lighting and performance, a T7 3D platformer task in the benchmark, and test runs on a machine with a GPU | T7 reference passes 100%; a rigged 3D character plays the right animation for each input; the 3D web build holds its target frame rate; screenshots render reliably in CI | Play the 3D build; judge the character and camera |
+The build runs in parts. Parts 1 to 7 are 2D only; 3D is added in Part 8, once the 2D pipeline is proven end to end. Each part stops for you to check it against written acceptance criteria, and the harness and tests come before any agent work. The parts, what each builds, its done-when criteria and its status are in PLAN.md.
 
 ## Part 1 review checklist
 
@@ -238,12 +294,14 @@ Tick these off, or comment on the ones you’d change. Part 2 starts once they�
 - [ ] The task ladder (T1 to T6) is the right difficulty spread
 - [ ] The interface contract is a fair rule for the hidden tests
 - [ ] The list of systems to test is complete
-- [ ] Part 2’s scope and done-when criteria are clear
+- [ ] Part 2’s scope and done-when criteria (PLAN.md) are clear
 
 ## Open decisions
 
-- **Who’s the learner?** Teens and adult hobbyists need different task sizes and a different teaching tone. This shapes T1 and Part 7.
+- **Who’s the learner?** Decided: beginners first, advanced developers too. Still open: teens or adult hobbyists, who need different task sizes and a different teaching tone. This shapes T1 and Part 7.
 - **2D only to start?** Decided: 2D for Parts 1 to 7, 3D in Part 8. Godot is strongest in 2D, and 2D tests are cheaper and more reliable. 3D needs a modelling pipeline and GPU rendering for screenshots.
-- **Budget per benchmark round.** 6 systems × 6 tasks × 3 runs is about 108 runs, so the cost per run needs a cap before Part 4.
+- **Budget per benchmark round.** 8 systems × 6 tasks × 3 runs is 144 runs, so the cost per run needs a cap before Part 4.
 - **Where runs happen.** Most systems can run in the cloud workspace. Summer Engine and anything that needs a live editor window may have to run on your own machine.
-- **Open source or not.** A public benchmark builds credibility, but it should be built on your own time and equipment, kept apart from Ocado work.
+- **Open source or not.** Decided for the code: the repo is public, because Pages needs it on a free plan. Still open: the licence. Without one, others can read the code but may not reuse it, so it’s needed before the first outside user (Part 5). Recommended: MIT, the same as Claude Code Game Studios. The benchmark should still be built on your own time and equipment, kept apart from Ocado work.
+- **Where the production pipeline goes.** The asset factory, the feel checks and the Kris testing ground (stages 5 and 6 for real games) have no part in the build plan yet. Recommended: a new Part 6, so the whole process runs end to end before the full benchmark (see PLAN.md).
+- **Which agent Ludwright is benchmarked in.** It runs in any agent, but a benchmark row needs one fixed setup. Recommended: Claude Code with the same model as the baseline; other agents are optional extra rows.
