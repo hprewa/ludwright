@@ -1,0 +1,211 @@
+name: game
+
+# Ludwright's checks and deploys for one game, called from the game repo's own CI at
+# a pinned Ludwright commit:
+#
+#   on:
+#     push:
+#       branches-ignore: [gh-pages]
+#     workflow_dispatch:
+#   jobs:
+#     game:
+#       uses: hprewa/ludwright/.github/workflows/game.yml@<Ludwright commit>
+#       permissions:
+#         contents: write
+#       secrets:
+#         BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+#
+# ludwright.json, at the game repo's root, names the game, its tests and its itch.io
+# page (tools/game.py). Each job checks Ludwright out into .ludwright/ at the commit
+# this file came from, so the game gets the scripts of the version it pins.
+#   tests   the pinned Godot, then the game's tests through Ludwright's runner
+#   web     a single-threaded web export
+#   dev     plays the export in headless Chromium with each web test, with the keyboard
+#           and on an emulated phone by touch, publishes it to GitHub Pages under
+#           dev/<branch>/, then plays the live page the same two ways
+#   prod    the default branch only, after dev passes, when ludwright.json names an
+#           itch.io page: pushes the same export there with butler and waits until
+#           itch.io serves it
+on:
+  workflow_call:
+    secrets:
+      BUTLER_API_KEY:
+        description: The itch.io API key butler pushes with; needed for prod.
+        required: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    container:
+      image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
+    outputs:
+      game: ${{ steps.config.outputs.game }}
+      itch: ${{ steps.config.outputs.itch }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Which Ludwright
+        env:
+          LUDWRIGHT: ${{ job.workflow_repository }}@${{ job.workflow_sha }}
+        run: |
+          # GitHub names the repository and commit this file came from: the Ludwright
+          # commit the game pins. Without them a checkout would quietly take the default branch.
+          [[ "$LUDWRIGHT" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}$ ]] || { echo "GitHub did not say which Ludwright commit this is: '$LUDWRIGHT'" >&2; exit 1; }
+          echo "Ludwright $LUDWRIGHT"
+      - name: Ludwright, at the pinned commit
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ludwright
+      - name: Install Python
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 > /dev/null
+      - name: Godot 4.8, pinned
+        run: .ludwright/tools/check_godot.sh
+      - name: Read ludwright.json
+        id: config
+        run: |
+          python3 .ludwright/tools/game.py check
+          echo "game=$(python3 .ludwright/tools/game.py get game)" >> "$GITHUB_OUTPUT"
+          echo "itch=$(python3 .ludwright/tools/game.py get itch)" >> "$GITHUB_OUTPUT"
+      - name: The game's tests, through Ludwright's runner
+        run: python3 .ludwright/tools/game.py test
+      - name: Keep results and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results
+          path: results/
+          if-no-files-found: ignore
+
+  web:
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    container:
+      image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ludwright, at the pinned commit
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ludwright
+      - name: Web export
+        env:
+          GAME: ${{ needs.tests.outputs.game }}
+        run: |
+          # Actions sets HOME to /github/home; godot-ci keeps the templates under /root.
+          mkdir -p ~/.local/share/godot/export_templates
+          ln -sfn /root/.local/share/godot/export_templates/4.8.stable ~/.local/share/godot/export_templates/4.8.stable
+          .ludwright/tools/export_web.sh "$GAME" "$GITHUB_REF_NAME" "${GITHUB_SHA::7}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: build/web/
+
+  dev:
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ludwright, at the pinned commit
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ludwright
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: build/web/
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Play the export locally (no cross-origin isolation, as on Pages)
+        run: |
+          (cd build/web && python3 -m http.server 8000 > /dev/null 2>&1 &)
+          sleep 1
+          while IFS= read -r test; do
+            name="$(basename "$test" .js)"
+            node .ludwright/tools/check_web.js http://localhost:8000/ "$test" "$name-local.png"
+            node .ludwright/tools/check_web.js http://localhost:8000/ "$test" "$name-local-phone.png" --phone
+          done < <(python3 .ludwright/tools/game.py get web_tests)
+      - name: Publish to GitHub Pages
+        id: deploy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          url="$(.ludwright/tools/deploy_pages.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Play the live dev build
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          # Wait for Pages to serve this commit's build.
+          for _ in $(seq 1 30); do
+            grep -q "^commit ${GITHUB_SHA::7}$" <<< "$(curl -fsS "${URL}build.txt" 2>/dev/null)" && break
+            sleep 10
+          done
+          grep -q "^commit ${GITHUB_SHA::7}$" <<< "$(curl -fsS "${URL}build.txt")" || { echo "Pages is not serving this commit at $URL. Is Pages on, from the gh-pages branch?"; exit 1; }
+          while IFS= read -r test; do
+            name="$(basename "$test" .js)"
+            node .ludwright/tools/check_web.js "$URL" "$test" "$name-live.png"
+            node .ludwright/tools/check_web.js "$URL" "$test" "$name-live-phone.png" --phone
+          done < <(python3 .ludwright/tools/game.py get web_tests)
+          echo "### Dev build: $URL" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: "*.png"
+          if-no-files-found: ignore
+
+  prod:
+    needs: [tests, dev]
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && needs.tests.outputs.itch != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    concurrency:
+      group: itch
+      cancel-in-progress: false
+    container:
+      image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
+    steps:
+      - name: Ludwright, at the pinned commit
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ludwright
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: build/web/
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH: ${{ needs.tests.outputs.itch }}
+        run: |
+          .ludwright/tools/push_itch.sh "$ITCH" "${GITHUB_SHA::7}" | tee prod.txt
+          grep '^prod:' prod.txt | sed 's/^prod: /### Prod: /' >> "$GITHUB_STEP_SUMMARY"

@@ -24,7 +24,6 @@ from pathlib import Path
 
 REPO = "hprewa/ludwright"
 PAGES = "https://hprewa.github.io/ludwright"
-ITCH = "https://hprewa.itch.io/ludwright-demo"
 PROGRESS = Path("PROGRESS.md")
 ITEM = re.compile(r"^- \[( |x)\] (.*)$")
 STEP_ID = re.compile(r"^(\d+\.\d+[a-z]?) (.*)$")
@@ -75,6 +74,18 @@ def branch_name(item):
 
 def dev_url(branch):
     return f"{PAGES}/dev/{re.sub(r'[^A-Za-z0-9._-]', '-', branch)}/"
+
+
+def is_prod_job(name):
+    """The prod job, also inside the game workflow, where GitHub names it 'game / prod'."""
+    return name.split(" / ")[-1] == "prod"
+
+
+def itch_page():
+    """The itch.io page ludwright.json names (tools/game.py reads it)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from game import load
+    return load(".")["page"] or "none: ludwright.json names no itch.io page"
 
 
 def handover(step, pr_url, dev, ci, lines):
@@ -195,14 +206,14 @@ def cmd_prod(args):
     jobs = gh(f"repos/{REPO}/actions/runs/{run['id']}/jobs")["jobs"]
     for job in jobs:
         print(f"  {job['name']}: {job['conclusion'] or job['status']}")
-    prod = next((j for j in jobs if j["name"] == "prod"), None)
+    prod = next((j for j in jobs if is_prod_job(j["name"])), None)
     if prod and prod["conclusion"] == "success":
         log = sh("gh", "api", f"repos/{REPO}/actions/jobs/{prod['id']}/logs", check=False)
         served = [ln.split("prod: ", 1)[1] for ln in log.splitlines() if "prod: " in ln and "serves" in ln]
         print(f"Prod: {served[-1] if served else 'pushed, but no serves line in the log'}")
         if served and not served[-1].endswith(run["head_sha"][:7]):
             sys.exit("Prod does not serve main's commit.")
-    print(f"Dev build of main: {dev_url('main')}\nItch.io: {ITCH}")
+    print(f"Dev build of main: {dev_url('main')}\nItch.io: {itch_page()}")
 
 
 def main(argv=None):

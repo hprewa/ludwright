@@ -3,7 +3,7 @@
 import unittest
 from pathlib import Path
 
-from tools.conductor import branch_name, dev_url, handover, next_step, parse_progress, waiting_on_harsh
+from tools.conductor import branch_name, dev_url, handover, is_prod_job, next_step, parse_progress, waiting_on_harsh
 
 SAMPLE = """# Progress
 
@@ -41,6 +41,13 @@ class ConductorTest(unittest.TestCase):
         self.assertEqual(branch_name(step), "claude/part2-9a-dummy-step-run-by")
         self.assertEqual(dev_url("claude/part2-9a-dummy-step-run-by"),
                          "https://hprewa.github.io/ludwright/dev/claude-part2-9a-dummy-step-run-by/")
+
+    def test_prod_job_inside_the_game_workflow(self):
+        # Jobs of a called workflow are named "<calling job> / <job>".
+        self.assertTrue(is_prod_job("game / prod"))
+        self.assertTrue(is_prod_job("prod"))
+        self.assertFalse(is_prod_job("game / tests"))
+        self.assertFalse(is_prod_job("game / production"))
 
     def test_handover_card(self):
         step = next_step(parse_progress(SAMPLE))

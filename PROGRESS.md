@@ -7,10 +7,10 @@ PLAN.md has what each part builds; DECISIONS.md has the reasons.
 
 ## Now
 
-- Last step: 2.11 Agent-neutral skills layout (PR #15).
-- Next step: 2.12 Game repos, part 1
+- Last step: 2.12 Game repos, part 1 (PR #16).
+- Next step: 2.13 Game repos, part 2
 - Waiting on Harsh: the Part 1 review checklist in SPEC.md, and two open decisions at the end of SPEC.md: where the production pipeline goes, and where WrightBench's tasks live (needed before Part 3).
-- Prod: https://hprewa.itch.io/ludwright-demo served 4aad2e9 (the merge of 2.10a) when last checked, on 2026-12-19. Every merge to main replaces it.
+- Prod: https://hprewa.itch.io/ludwright-demo served fd812ec (the merge of 2.11) when last checked, on 2026-12-19. Every merge to main replaces it.
 - Dev builds: https://hprewa.github.io/ludwright/ lists every branch's build.
 
 ## Part 1: Spec
@@ -54,8 +54,9 @@ Status: in progress. Done when, and Harsh's gate: PLAN.md.
 - [x] 2.10a Game repos, licence, benchmark agent and learner decided: every game gets its own repo and this one holds none; MIT; Ludwright is benchmarked in Claude Code; teens first
   - PR #14, merged 2026-12-19; prod served 4aad2e9. Harsh's answers to 2.10's open decisions. LICENSE (MIT). SPEC.md, PLAN.md, AGENTS.md and README.md updated for a repo per game and for teens. Part 2 gains 2.12 and 2.13 to move the demo into its own repo; the later steps become 2.14 to 2.17.
 - [x] 2.11 Agent-neutral skills layout: the conductor skill moves to .agents/skills/ (the Agent Skills standard), Claude Code reaches it through a thin adapter, and a test checks every skill is valid and reachable from the adapter
-  - PR #15. The conductor skill moved to .agents/skills/conductor/. Claude Code reaches it through a relative symlink, .claude/skills/conductor, which its docs allow for project skills; AGENTS.md lists the skills for other agents. tests/test_skills.py checks the standard's rules and both routes, and agrees with the standard's reference validator (skills-ref 0.1.1) on 12 planted cases. It found the conductor's description was invalid YAML (an unquoted ': '), now quoted.
-- [ ] 2.12 Game repos, part 1: Ludwright's checks and deploys become reusable CI that any game repo calls at a pinned version, with its own config file (where the game is, its itch.io page); this repo's CI calls it the same way and gets the same results
+  - PR #15, merged 2026-12-19; prod served fd812ec. The conductor skill moved to .agents/skills/conductor/. Claude Code reaches it through a relative symlink, .claude/skills/conductor, which its docs allow for project skills; AGENTS.md lists the skills for other agents. tests/test_skills.py checks the standard's rules and both routes, and agrees with the standard's reference validator (skills-ref 0.1.1) on 12 planted cases. It found the conductor's description was invalid YAML (an unquoted ': '), now quoted.
+- [x] 2.12 Game repos, part 1: Ludwright's checks and deploys become reusable CI that any game repo calls at a pinned version, with its own config file (where the game is, its itch.io page); this repo's CI calls it the same way and gets the same results
+  - PR #16. The checks and deploys are now one reusable workflow, .github/workflows/game.yml, which a game repo calls at a pinned Ludwright commit. Its ludwright.json names the game, its tests, its web tests and its itch.io page; tools/game.py reads it and says what to fix. Every job checks Ludwright out into .ludwright/ at that commit. This repo's CI is Ludwright's own job, then the same workflow for the demo. tests/test_game_config.py runs the demo from a game repo that isn't Ludwright, with a planted failing test, and catches 19 planted config mistakes. tools/check_web.js now plays any game's web test; the demo's plan moved to contract/demo_web.js. One game per repo, so a dev build is the game itself, at dev/<branch>/.
 - [ ] 2.13 Game repos, part 2: the demo moves to its own repo, hprewa/ludwright-demo, with its project files, and goes branch, dev link, merge, itch.io from there; this repo stops deploying games, and its CI fails if a game or a game asset lands here
 - [ ] 2.14 Process gates in CI, for this repo and every game repo: DECISIONS.md may only grow at the bottom, and main only takes merges whose checks are green (a GitHub ruleset)
 - [ ] 2.15 Evaluator for reading runs: a page on a repo's Pages site with every CI run in a table with filters, and for each run the verdict, reason, checkpoint timeline, final state, the log with errors highlighted, a screenshot and a play link; a note on a run opens a prefilled GitHub issue
