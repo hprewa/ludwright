@@ -39,9 +39,10 @@ the source of the loop; AGENTS.md's rules still hold.
    body to a file and run `python3 tools/conductor.py pr --title "Part <id>: ..." --body-file <file>`.
    It reuses the open pull request if there is one. The body has the headings What it does,
    Checked and Not yet checked, and ends with the attribution lines.
-5. **Wait for green.** `python3 tools/conductor.py status` lists the run's jobs (tests, web,
-   dev). Wait until they finish; if one fails, read its log (`gh api
-   repos/hprewa/ludwright/actions/jobs/<id>/logs`), fix on the same branch, and go back to 4.
+5. **Wait for green.** `python3 tools/conductor.py status` lists the run's jobs: ludwright,
+   then the game workflow's game / tests, game / web and game / dev. Wait until they finish; if
+   one fails, read its log (`gh api repos/hprewa/ludwright/actions/jobs/<id>/logs`), fix on the
+   same branch, and go back to 4.
 6. **Hand over.** `python3 tools/conductor.py handover --step <id> --line "built: ..." --line "not assessed: ..."`
    prints the card: dev link, pull request, CI, one line per check marked built, missing,
    broken or not assessed, ending "Not yet played by a person." (`--step`, because the branch

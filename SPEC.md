@@ -95,7 +95,7 @@ Prod only ever changes through a merge, so every live version can be traced back
 - PROGRESS.md: where we are, every step with its evidence, and what waits on whom; updated every step
 - DECISIONS.md: an append-only log so mistakes aren’t repeated
 - design.md and style-guide.md: the game’s own rules (game repos only)
-- the project config file: the game’s settings and developer choices (game repos only)
+- the project config file, `ludwright.json`: where the game, its tests and its itch.io page are, then the game’s settings and developer choices (game repos only)
 
 A new chat session, in any agent, picks up from PROGRESS.md.
 

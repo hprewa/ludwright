@@ -23,7 +23,7 @@ log and appends one JSON line to `results/results.jsonl`. Python 3 standard libr
 ```
 export GODOT=$(tools/get_godot.sh)       # downloads Godot 4.8 and checks its SHA-512
 python3 -m runner.run spikes/probe.gd    # prints the JSON line; exit code by verdict, below
-python3 -m unittest discover tests       # the runner's own tests (run real Godot)
+python3 -m unittest discover tests       # the tests of the runner and the tools (run real Godot)
 ```
 
 Every run ends with one **verdict**, which says what to do next:
@@ -47,30 +47,90 @@ state), `godot` (version) and `started_at`. BLOCKED runs are recorded too.
 
 ## CI
 
-GitHub Actions (`.github/workflows/tests.yml`) runs `tools/ci.sh` on every push to every branch.
-It runs inside the godot-ci image (`barichello/godot-ci:4.8`, pinned by digest), checks that the
-Godot binary is the official 4.8 build (version and SHA-512), runs the runner's tests, then runs the
-probes and the demo through the runner. `results/` is kept as the run's `results` artifact. Run the
-same thing locally with `GODOT=$(tools/get_godot.sh) tools/ci.sh`.
+Every push to every branch runs `.github/workflows/tests.yml`, in the godot-ci image
+(`barichello/godot-ci:4.8`, pinned by digest), as two jobs:
+
+- `ludwright`: Ludwright's own checks (`tools/ci.sh`). The Godot binary must be the official 4.8
+  build (version and SHA-512, `tools/check_godot.sh`); then the tests of the runner and the tools
+  run, then the probes through the runner. `results/` is kept as the `ludwright-results` artifact.
+- `game`: the game workflow (below), for the demo that `ludwright.json` names. A game repo calls
+  it at a pinned commit; this repo calls the copy in the same commit, so every change is checked
+  the way a game will use it.
+
+Both run locally:
+
+```
+export GODOT=$(tools/get_godot.sh)
+tools/ci.sh                  # Ludwright's own checks
+python3 tools/game.py test   # the game's tests, as the game workflow runs them
+```
+
+## Game repos
+
+Each game lives in a repo of its own. Its CI calls Ludwright's game workflow
+(`.github/workflows/game.yml`) at a pinned Ludwright commit, and passes it the itch.io key:
+
+```yaml
+on:
+  push:
+    branches-ignore: [gh-pages]
+  workflow_dispatch:
+jobs:
+  game:
+    uses: hprewa/ludwright/.github/workflows/game.yml@<Ludwright commit>
+    permissions:
+      contents: write
+    secrets:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+```
+
+A `ludwright.json` at the repo's root says where things are; paths start at the root.
+`python3 .ludwright/tools/game.py check` says what is wrong with one.
+
+```json
+{
+  "game": "game",
+  "tests": ["tests/game_test.gd"],
+  "web_tests": ["tests/game_web.js"],
+  "itch": "https://you.itch.io/your-game"
+}
+```
+
+- `game`: the Godot project, the folder with `project.godot`. It needs a Web export preset.
+- `tests`: hidden tests, run headless by the runner (`contract/CONTRACT.md`).
+- `web_tests`: the same plans, played in a browser by `tools/check_web.js`.
+- `itch`: the game's itch.io page. Without it there is no prod.
+
+Every job checks Ludwright out into `.ludwright/` at the pinned commit, so a game runs the scripts
+of the version it pins, and moves to a newer Ludwright by changing that commit. Godot skips
+folders whose names start with a dot, so `.ludwright/` never gets into the game. The jobs:
+
+- `tests`: checks the pinned Godot and `ludwright.json`, then runs the game's tests through the
+  runner. `results/` is kept as the `results` artifact.
+- `web`: exports the game with Godot's single-threaded Web export (`tools/export_web.sh`) to
+  `build/web/`, with `build.txt` naming the branch and commit.
+- `dev`: plays each web test on the export in headless Chromium, with the keyboard and on an
+  emulated phone by touch, publishes it (below), waits until Pages serves this commit, and plays
+  the live page the same two ways.
+- `prod`: on the default branch, after `dev` passes, if `ludwright.json` names an itch.io page:
+  publishes the same build there (below).
+
+This repo's `ludwright.json` names the demo, until step 2.13 moves it into a repo of its own.
 
 ## Dev builds
 
-After the tests pass, CI exports every game in `games/` that has an `export_presets.cfg`, using
-Godot's single-threaded Web export (`tools/export_web.sh`). It plays the export in headless Chromium
-(`tools/check_web.js`, the same four checkpoints, read from `window.wrightState`; once with the
-keyboard, once on an emulated phone holding a finger on the game) and publishes it
-to the `gh-pages` branch under `dev/<branch>/` (`tools/deploy_pages.sh`). Then it plays the live
-page as well. The dev link is
-`https://hprewa.github.io/ludwright/dev/<branch, with / as ->/`, and is shown in the run's summary.
-https://hprewa.github.io/ludwright/ lists every branch's build.
+The `dev` job publishes each branch's build to the `gh-pages` branch under `dev/<branch>/`
+(`tools/deploy_pages.sh`). Its link, `https://<owner>.github.io/<repo>/dev/<branch, with / as ->/`,
+is in the run's summary, and `https://<owner>.github.io/<repo>/` lists every branch's build. For
+this repo: https://hprewa.github.io/ludwright/.
 
 ## Prod builds
 
-When a pull request is merged into `main` and its dev build passes, CI pushes the same web build to
-itch.io with butler (`tools/push_itch.sh`). It goes to the `html5` channel, tagged with the commit,
-and CI waits until itch.io serves that build. A game opts in with `games/<game>/itch_target`, one
-line naming its page as `<user>/<game>`. Every branch's CI checks those files offline. The butler
-key is the GitHub Actions secret `BUTLER_API_KEY` and never appears in the code.
+When a pull request is merged into `main` and its dev build passes, the `prod` job pushes the same
+build to the game's itch.io page with butler (`tools/push_itch.sh`): the `html5` channel, tagged
+with the commit. It waits until itch.io serves that build. This repo's page is
+https://hprewa.itch.io/ludwright-demo. The butler key is the repo's GitHub Actions secret
+`BUTLER_API_KEY` and never appears in the code.
 
 ## Conductor
 
@@ -91,8 +151,9 @@ checks each skill against the standard's rules and checks that both routes reach
 ## State contract
 
 Hidden tests read only a JSON state file the game publishes, drive it with real keys and check
-START, READY, PROGRESS and COMPLETION. See `contract/CONTRACT.md`. `games/contract_demo` is the
-smallest game that keeps it:
+START, READY, PROGRESS and COMPLETION; web tests play the same plan in a browser. See
+`contract/CONTRACT.md`. `games/contract_demo` is the smallest game that keeps it, with
+`contract/demo_test.gd` and `contract/demo_web.js`:
 
 ```
 python3 -m runner.run contract/demo_test.gd --project games/contract_demo

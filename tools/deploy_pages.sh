@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Publish build/web to the gh-pages branch under dev/<branch-slug>/, keeping the
-# other branches' folders, and print the dev URL. Run by CI with GITHUB_TOKEN set
-# to a token that can push; GitHub Pages serves the gh-pages branch.
+# other branches' folders, and print the dev URL. Run from the game repo's root by CI,
+# with GITHUB_TOKEN set to a token that can push; GitHub Pages serves the gh-pages branch.
 #   GITHUB_TOKEN=... tools/deploy_pages.sh <branch> <owner/repo>
 set -euo pipefail
-cd "$(dirname "$0")/.."
-BRANCH="$1"
-REPO="$2"
+BRANCH="${1:?usage: deploy_pages.sh <branch> <owner/repo>}"
+REPO="${2:?usage: deploy_pages.sh <branch> <owner/repo>}"
 SLUG="$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '-')"
 SRC="$PWD/build/web"
 WORK="$(mktemp -d)"
@@ -20,8 +19,8 @@ for attempt in 1 2 3 4; do
   else
     git init -q -b gh-pages "$WORK" && git -C "$WORK" remote add origin "$URL"
   fi
-  rm -rf "$WORK/dev/$SLUG" && mkdir -p "$WORK/dev/$SLUG"
-  cp -r "$SRC/." "$WORK/dev/$SLUG/"
+  rm -rf "$WORK/dev/${SLUG:?}" && mkdir -p "$WORK/dev/$SLUG"
+  cp -R "$SRC/." "$WORK/dev/$SLUG/"
   touch "$WORK/.nojekyll"
   links=""
   for d in "$WORK"/dev/*/; do
@@ -30,9 +29,9 @@ for attempt in 1 2 3 4; do
   done
   cat > "$WORK/index.html" <<HTML
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Ludwright dev builds</title>
+<html lang="en"><head><meta charset="utf-8"><title>${REPO#*/} dev builds</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}</style>
-</head><body><h1>Ludwright dev builds</h1><p>One per branch.</p><ul>$links</ul></body></html>
+</head><body><h1>${REPO#*/} dev builds</h1><p>One per branch.</p><ul>$links</ul></body></html>
 HTML
   git -C "$WORK" add -A
   git -C "$WORK" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
