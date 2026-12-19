@@ -12,13 +12,14 @@ The platform is called Ludwright, and the benchmark WrightBench. Part 1 sets the
 - A test script built a floor and a player in code, ran 120 physics frames, then checked that the player had landed and moved right. It passed (exit code 0) in about 2.2 seconds.
 - So every check in this plan can be an automatic pass or fail result from the real engine, with no screen and no LLM judging.
 
-**Who it’s for:** beginners learning to make games come first. Advanced developers can use it too, with the explanations turned down (the Guidance choice). The teaching layer is what sets it apart, but the benchmark also scores tools that build games for you, because those are what it competes with.
+**Who it’s for:** teenage beginners learning to make games come first. Advanced developers can use it too, with the explanations turned down (the Guidance choice). The teaching layer is what sets it apart, but the benchmark also scores tools that build games for you, because those are what it competes with.
 
 ## What Ludwright is (decided)
 
-Ludwright is a set of skills and scripts that a person adds to their own coding agent to make a game. Everything runs on their own accounts: their agent, their GitHub repo and their itch.io page. It isn’t a hosted service.
+Ludwright is a set of skills and scripts that a person adds to their own coding agent to make games. Everything runs on their own accounts: their agent, their GitHub and their itch.io. It isn’t a hosted service.
 
-- **Onboarding (stage 0).** Once per person, before stage 1, the agent sets up what the loop needs and explains each piece as it goes: a GitHub repo for the game with the agent connected to it, dev builds on GitHub Pages, prod on itch.io with its upload key stored as a GitHub secret, and the developer choices below. Onboarding ends when a hello-world change has gone branch, dev link, merge, itch.io on their own accounts.
+- **One repo per game.** Each game gets a GitHub repo of its own. Its code, assets, project files, dev builds and itch.io page all belong to that repo, under a licence its developer picks. The Ludwright repo holds only the platform (skills, scripts, CI, docs) and the WrightBench harness. No game and no game assets ever go into it; its own tests use tiny Godot projects with no assets.
+- **Onboarding (stage 0).** Once per person, before stage 1, the agent sets up what the loop needs and explains each piece as it goes: a repo for their first game with the agent connected to it, dev builds on GitHub Pages, prod on itch.io with its upload key stored as a GitHub secret, and the developer choices below. Onboarding ends when a hello-world change has gone branch, dev link, merge, itch.io on their own accounts. Every later game starts the same way, with a new repo. Because teens come first, a handoff that needs an adult, such as paying for an AI tool, goes to a parent or guardian, and onboarding suggests a handle rather than a real name, since repos and builds are public.
 - **Chat first.** The person talks to their agent, and the agent does every task it can from chat: files, git, tests, pull requests, and checks of the dev and prod pages. CI runs the builds and the deploys.
 - **Handoffs for the rest.** Some tasks only a person can do: making an account, verifying an email, storing a secret, changing a setting the agent can’t reach, trying a build on their own phone, and approving a step by merging it. For each one the agent writes a handoff: what’s needed and why, numbered steps with exact links, what they should see when it worked, and what to reply. A secret never goes through chat. The handoff is recorded in PROGRESS.md, and when the person reports back, the agent checks the result itself before it continues.
 - **Every block explained.** Each block of the process (a script, a check, a file the process relies on) comes with what it is, why it’s there, how to see it work and what the person’s part is. Advanced developers can turn the explanations down with the Guidance choice. The gates and handoffs stay the same.
@@ -87,18 +88,18 @@ flowchart LR
 
 Prod only ever changes through a merge, so every live version can be traced back to a step you approved.
 
-**Project files**, the same as the OcaDash conductor. Every Ludwright project keeps them, and so does this repo:
+**Project files**, the same as the OcaDash conductor. Every game repo keeps them, and so does the Ludwright repo for its own build:
 
 - AGENTS.md: how agents work in the project, for every agent (CLAUDE.md only imports it)
-- PLAN.md: the agreed chronology (for a game, its steps from the chronology below; for this repo, the build plan’s parts)
+- PLAN.md: the agreed chronology (for a game, its steps from the chronology below; for the Ludwright repo, the build plan’s parts)
 - PROGRESS.md: where we are, every step with its evidence, and what waits on whom; updated every step
 - DECISIONS.md: an append-only log so mistakes aren’t repeated
-- design.md and style-guide.md: the game’s own rules
-- the project config file: the developer choices
+- design.md and style-guide.md: the game’s own rules (game repos only)
+- the project config file: the game’s settings and developer choices (game repos only)
 
 A new chat session, in any agent, picks up from PROGRESS.md.
 
-**Hosting (decided).** Code lives in a personal GitHub repo, kept separate from Ocado, and GitHub Actions runs Godot headless for CI. Each feature branch’s dev build goes to GitHub Pages: built-in, with no extra keys. A merge to main pushes the prod build to itch.io with butler, its upload tool, using an API key stored as a GitHub secret. Checked in Part 2: Godot’s simpler single-threaded web export runs on GitHub Pages with no special browser settings, on a desktop and on a phone. Pages on a free GitHub plan needs a public repo, so dev builds are public.
+**Hosting (decided).** Ludwright’s code lives in a personal GitHub repo, kept separate from Ocado, and each game lives in a repo of its own. GitHub Actions runs Godot headless for CI in each of them, and every game repo reuses Ludwright’s checks and deploys at a pinned version. Each feature branch’s dev build goes to its repo’s GitHub Pages: built-in, with no extra keys. A merge to a game’s main pushes its prod build to its itch.io page with butler, its upload tool, using an API key stored as a GitHub secret in that game’s repo. Checked in Part 2: Godot’s simpler single-threaded web export runs on GitHub Pages with no special browser settings, on a desktop and on a phone. Pages on a free GitHub plan needs a public repo, so dev builds are public.
 
 **Agent-neutral (decided).** Ludwright runs in any coding agent: Claude Code, Codex, Cursor, Antigravity, Gemini CLI and others. The core is command-line scripts plus an optional MCP server. Instructions live in one AGENTS.md and SKILL.md files in `.agents/skills/` (the Agent Skills standard). Thin adapters cover the exceptions: a CLAUDE.md that imports AGENTS.md, and a Claude Code plugin. Every gate (tests, verdicts, approval, deploy) lives in GitHub CI, not in the agent, so a game built with any agent gets the same protection.
 
@@ -206,7 +207,7 @@ A developer can change a choice later. Swappable visuals mean moving from a cut-
 
 **Scope: single-player only (decided).** Multiplayer, whether co-op, online or asymmetric, is out of scope until the single-player process is proven end to end.
 
-**Testing ground:** a 2D side-scroller about child Kris facing a new demon from the stories at each stage. It uses the defaults (2D, AI art, cut-out rig, 2D lights, web), and later tries 3D characters for one boss to prove the 2.5D option.
+**Testing ground:** a 2D side-scroller about child Kris facing a new demon from the stories at each stage, in a repo of its own. It uses the defaults (2D, AI art, cut-out rig, 2D lights, web), and later tries 3D characters for one boss to prove the 2.5D option.
 
 ## Borrowed from DeviLudo and Claude Code Game Studios
 
@@ -298,10 +299,11 @@ Tick these off, or comment on the ones you’d change. Part 2 starts once they�
 
 ## Open decisions
 
-- **Who’s the learner?** Decided: beginners first, advanced developers too. Still open: teens or adult hobbyists, who need different task sizes and a different teaching tone. This shapes T1 and Part 7.
+- **Who’s the learner?** Decided: teenage beginners first, advanced developers too. Task sizes, starting with T1, and the teaching tone in Part 7 are set for teens.
 - **2D only to start?** Decided: 2D for Parts 1 to 7, 3D in Part 8. Godot is strongest in 2D, and 2D tests are cheaper and more reliable. 3D needs a modelling pipeline and GPU rendering for screenshots.
 - **Budget per benchmark round.** 8 systems × 6 tasks × 3 runs is 144 runs, so the cost per run needs a cap before Part 4.
 - **Where runs happen.** Most systems can run in the cloud workspace. Summer Engine and anything that needs a live editor window may have to run on your own machine.
-- **Open source or not.** Decided for the code: the repo is public, because Pages needs it on a free plan. Still open: the licence. Without one, others can read the code but may not reuse it, so it’s needed before the first outside user (Part 5). Recommended: MIT, the same as Claude Code Game Studios. The benchmark should still be built on your own time and equipment, kept apart from Ocado work.
+- **Open source or not.** Decided: the Ludwright repo is public, because Pages needs it on a free plan, and MIT-licensed (LICENSE), the same as Claude Code Game Studios. The benchmark should still be built on your own time and equipment, kept apart from Ocado work.
 - **Where the production pipeline goes.** The asset factory, the feel checks and the Kris testing ground (stages 5 and 6 for real games) have no part in the build plan yet. Recommended: a new Part 6, so the whole process runs end to end before the full benchmark (see PLAN.md).
-- **Which agent Ludwright is benchmarked in.** It runs in any agent, but a benchmark row needs one fixed setup. Recommended: Claude Code with the same model as the baseline; other agents are optional extra rows.
+- **Which agent Ludwright is benchmarked in.** Decided: Claude Code, with the same model as the baseline. Other agents can be extra rows later.
+- **Where WrightBench’s tasks live.** Each task folder holds a reference game and hidden tests. In the public Ludwright repo the tests wouldn’t be hidden: a system under test could read them, and they could leak into future models’ training data. The reference games are games too, which now belong outside the Ludwright repo. Recommended: the task folders go in a private repo of their own, and the Ludwright repo keeps only the harness. Needed before Part 3.

@@ -3,6 +3,8 @@
 - **Ludwright**: a gated process for making Godot 4.8 games with agents, one step at a time.
 - **WrightBench**: a benchmark that scores agent systems by playing the games they make, using hidden tests.
 
+Games made with Ludwright live in repos of their own; this one holds the platform and the benchmark harness.
+
 Start with `AGENTS.md` (how to work here), then `SPEC.md` (what we build and why), `PLAN.md` (the
 parts, in order) and `PROGRESS.md` (where we are, step by step). `DECISIONS.md` logs every
 non-obvious choice. `spikes/` holds the headless physics and input probes that proved Godot runs
@@ -88,3 +90,7 @@ smallest game that keeps it:
 ```
 python3 -m runner.run contract/demo_test.gd --project games/contract_demo
 ```
+
+## Licence
+
+MIT: see `LICENSE`. Each game made with Ludwright lives in its own repo, under a licence its developer chooses.
