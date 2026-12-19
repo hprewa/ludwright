@@ -1,26 +1,69 @@
 # Progress
 
-Updated after every step. Do only the first unchecked item.
+Where the whole project stands, step by step. Read "Now" first. Every step's branch updates this
+file before its pull request, so Harsh's merge approves the step and records it at once. Under
+each done step, an indented line gives its evidence. Items that name Harsh are his to do.
+PLAN.md has what each part builds; DECISIONS.md has the reasons.
 
-## Part 1: Spec (done, awaiting Harsh's review checklist in SPEC.md)
+## Now
+
+- Last step: 2.10 Lock the process (PR #13). Its merge also approves PLAN.md and Part 2's new steps 2.11 to 2.15.
+- Next step: 2.11 Agent-neutral skills layout
+- Waiting on Harsh: the Part 1 review checklist in SPEC.md, and the open decisions at the end of SPEC.md (none of them blocks Part 2).
+- Prod: https://hprewa.itch.io/ludwright-demo served bc62f29 (the merge of 2.9a) when last checked, on 2026-12-19. Every merge to main replaces it.
+- Dev builds: https://hprewa.github.io/ludwright/ lists every branch's build.
+
+## Part 1: Spec
+
+Status: done. Harsh's review checklist in SPEC.md is still open.
 
 - [x] Process, chronology, art pipeline, delivery workflow and benchmark design written (SPEC.md)
+  - 2026-12-18, in the kickoff. Updated 2026-12-19 in 2.10 from Harsh's new spec: asset factory, feel rules, developer choices, agent-neutral, single-player scope, the locked process.
 - [x] Headless physics probe passes in Godot 4.8 (spikes/probe.gd)
+  - Exit 0 in about 2.2 s. CI runs it again on every push (tools/ci.sh).
 - [x] Headless input probe passes in Godot 4.8 (spikes/input_probe.gd)
+  - A held right arrow is read on every frame. CI runs it again on every push.
 - [ ] Harsh ticks the Part 1 review checklist
 
 ## Part 2: Harness core and delivery loop
 
-Done when: the runner returns structured pass/fail for the probes; a crashing game and a hanging game are both caught and reported; one dummy step goes branch, dev link, approve, prod from chat.
+Status: in progress. Done when, and Harsh's gate: PLAN.md.
 
 - [x] 2.1 Create the GitHub repo; commit SPEC.md, CLAUDE.md, PROGRESS.md, DECISIONS.md, spikes/
+  - PR #1, merged 2026-12-18. hprewa/ludwright, default branch main. The repo was empty, so one starting commit (README and .gitignore) went straight to main to create it.
 - [x] 2.2 Test runner: launch Godot headless with a timeout, run one test script, capture exit code and log, write one JSON line of results
+  - PR #2, merged 2026-12-18. runner/run.py, Python standard library only. tests/test_runner.py.
 - [x] 2.3 Prove the runner catches failure cases: a test that fails, a game that crashes, a game that hangs (timeout)
+  - PR #3, merged 2026-12-18. Planted fixtures in tests/fixtures/ give the outcomes fail, crash and timeout. tests/test_failure_cases.py.
 - [x] 2.4 State-file contract: a minimal game that publishes screen, session_active, input_enabled and progress values; a test reads it at START, READY, PROGRESS, COMPLETION
+  - PR #4, merged 2026-12-18. contract/CONTRACT.md (v1), contract/wright_test.gd, games/contract_demo. Six planted bugs, each caught at its checkpoint (tests/test_state_contract.py).
 - [x] 2.5 Verdict types in results: PASS, FAIL, REPLAN, BLOCKED
+  - PR #5, merged 2026-12-18. PASS exits 0, FAIL 1, BLOCKED 2 and REPLAN 3, each with a one-line reason. tests/test_verdicts.py.
 - [x] 2.6 CI: GitHub Actions runs the runner on every branch (reuse godot-ci)
+  - PR #6, merged 2026-12-18. .github/workflows/tests.yml in the godot-ci image, pinned by digest; Godot's version and SHA-512 checked on every run. First green run: 50350859792.
 - [x] 2.7 Dev build: web export of each branch to GitHub Pages; confirm single-threaded export runs there
+  - PRs #7 and #8, merged 2026-12-18. Each branch is published to dev/<branch>/ on the gh-pages branch and played in Chromium, locally and live, with crossOriginIsolated=false (run 50367637684). #7 was merged before its live check had passed; #8 finished the step. The repo was made public so Pages works on a free plan.
 - [x] 2.8 Prod: merge to main pushes to itch.io with butler (needs Harsh's itch.io page and API key as a GitHub secret)
+  - PRs #9 and #10, merged 2026-12-18. butler pushes main's web build to hprewa/ludwright-demo, channel html5, tagged with the commit. The first push failed until Harsh verified his itch.io email. #10 reads butler status by its VERSION column. Prod served 0c449c0 (build #2768365).
 - [x] 2.9 Conductor: a skill and helper that take one step from chat through branch, dev link, approval and itch.io
+  - PR #11, merged 2026-12-18. .claude/skills/conductor/SKILL.md and tools/conductor.py (next, start, pr, status, handover, prod). tests/test_conductor.py. Prod served c252448.
 - [x] 2.9a Dummy step, run by the conductor from chat: the demo's win screen says "You win! Delivered by the conductor."
-- [ ] 2.10 Gate: Harsh runs it once and reads one results file
+  - PR #12, merged 2026-12-19. Harsh played the first handover on his phone and found no keyboard and an arrow that drew as an empty box. The fix added touch controls, scaling to the screen, words instead of symbols, and a CI check that plays each build on an emulated phone, locally and live. Prod served bc62f29 (run 50416683465).
+- [x] 2.10 Lock the process: what Ludwright is, onboarding, chat first with handoffs, and the project files (AGENTS.md, PLAN.md, a detailed PROGRESS.md)
+  - PR #13. SPEC.md now comes from Harsh's 2026-12-19 spec, plus the locked process. AGENTS.md is the one instruction file (CLAUDE.md imports it). PLAN.md holds the parts. This file gained Now and evidence lines, and tests/test_project_files.py makes CI check both.
+- [ ] 2.11 Agent-neutral skills layout: the conductor skill moves to .agents/skills/ (the Agent Skills standard), Claude Code reaches it through a thin adapter, and a test checks every skill is valid and reachable from the adapter
+- [ ] 2.12 Process gates in CI: DECISIONS.md may only grow at the bottom, and main only takes merges whose checks are green (a GitHub ruleset)
+- [ ] 2.13 Evaluator for reading runs: a page on the Pages site with every CI run in a table with filters, and for each run the verdict, reason, checkpoint timeline, final state, the log with errors highlighted, a screenshot and a play link; a note on a run opens a prefilled GitHub issue
+- [ ] 2.14 Block cards: one page per block built so far (runner, verdicts, state contract, CI, dev builds, prod, conductor, evaluator) saying what it is, why it's there, how to see it work (its planted bug failing, opened in the evaluator), the person's part, and how to check it
+- [ ] 2.15 Gate: Harsh opens a run in the evaluator, judges it, and reads the block cards
+
+## Later parts
+
+Not started. A part's steps are written here when it starts; PLAN.md has what each part builds.
+
+- Part 3: T1 and T2 tests
+- Part 4: Baseline runs
+- Part 5: Pipeline v1 (onboarding, then stages 1 to 4)
+- Part 6: Full benchmark
+- Part 7: Teaching mode
+- Part 8: 3D level

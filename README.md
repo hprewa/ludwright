@@ -3,7 +3,8 @@
 - **Ludwright**: a gated process for making Godot 4.8 games with agents, one step at a time.
 - **WrightBench**: a benchmark that scores agent systems by playing the games they make, using hidden tests.
 
-Start with `SPEC.md` (the plan), then `PROGRESS.md` (where we are). `DECISIONS.md` logs every
+Start with `AGENTS.md` (how to work here), then `SPEC.md` (what we build and why), `PLAN.md` (the
+parts, in order) and `PROGRESS.md` (where we are, step by step). `DECISIONS.md` logs every
 non-obvious choice. `spikes/` holds the headless physics and input probes that proved Godot runs
 in the cloud workspace:
 
@@ -73,8 +74,10 @@ key is the GitHub Actions secret `BUTLER_API_KEY` and never appears in the code.
 
 Each PROGRESS.md step runs through the same loop from chat: the conductor skill
 (`.claude/skills/conductor/SKILL.md`) with its helper `tools/conductor.py` (`next`, `start`, `pr`,
-`status`, `handover`, `prod`). The step's branch ticks it in PROGRESS.md, so Harsh's merge both
-approves and records it, and then publishes prod.
+`status`, `handover`, `prod`). The step's branch records it in PROGRESS.md, so Harsh's merge both
+approves and records it, and then publishes prod. CI checks that record
+(`tests/test_project_files.py`): every done step has an evidence line, and "Now" names the next
+step.
 
 ## State contract
 

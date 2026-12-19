@@ -7,7 +7,7 @@ description: Run the next PROGRESS.md step of Ludwright through the delivery loo
 
 One step from PROGRESS.md at a time, the same way every time. `tools/conductor.py` does the
 mechanical parts; this skill says the order and the rules. SPEC.md ("Delivery workflow") is
-the source of the loop; CLAUDE.md's rules still hold.
+the source of the loop; AGENTS.md's rules still hold.
 
 ## Rules
 
@@ -17,19 +17,24 @@ the source of the loop; CLAUDE.md's rules still hold.
 - **Harsh never sees a red build.** If CI fails, fix it on the same branch before the handover.
 - **Tests first** (SPEC rules 1, 4, 6): the step's test exists, is shown failing on the missing
   or broken feature, then passes, and every earlier test still passes.
-- **State lives in files.** The branch ticks its own step in PROGRESS.md and logs non-obvious
-  choices in DECISIONS.md, so the merge that approves the step also records it.
+- **State lives in files.** The branch records its own step in PROGRESS.md (tick, evidence
+  line, Now) and logs non-obvious choices in DECISIONS.md, so the merge that approves the step
+  also records it.
+- **Hand off what you can't do from chat** (AGENTS.md, "Chat first, then handoffs"), and check
+  the result yourself before going on.
 - **Don't start the next step until Harsh asks.**
 
 ## The loop
 
-1. **Find the step.** `python3 tools/conductor.py next`. Say which step it is, and what waits
-   on Harsh. If it prints no step, stop and say so.
+1. **Find the step.** Read PROGRESS.md's Now, then run `python3 tools/conductor.py next`. Say
+   which step it is, and what waits on Harsh. If it prints no step, stop and say so.
 2. **Branch.** `python3 tools/conductor.py start` makes `claude/part<id>-<words>` from
    `origin/main`. (Needs a clean tree.)
 3. **Build it.** The smallest change for this step, with its test. Show the test failing first,
-   then passing. Run everything: `GODOT=$(tools/get_godot.sh) tools/ci.sh`. Tick the step in
-   PROGRESS.md; add DECISIONS.md lines for anything non-obvious.
+   then passing. Run everything: `GODOT=$(tools/get_godot.sh) tools/ci.sh`. Update PROGRESS.md
+   (AGENTS.md, "Keep the record up to date"): tick the step, add its evidence line, rewrite Now,
+   and add the previous step's merge and prod result to its line. Add DECISIONS.md lines for
+   anything non-obvious.
 4. **Push and open the pull request.** Commit, `git push -u origin <branch>`, then write the
    body to a file and run `python3 tools/conductor.py pr --title "Part <id>: ..." --body-file <file>`.
    It reuses the open pull request if there is one. The body has the headings What it does,
@@ -37,12 +42,14 @@ the source of the loop; CLAUDE.md's rules still hold.
 5. **Wait for green.** `python3 tools/conductor.py status` lists the run's jobs (tests, web,
    dev). Wait until they finish; if one fails, read its log (`gh api
    repos/hprewa/ludwright/actions/jobs/<id>/logs`), fix on the same branch, and go back to 4.
-6. **Hand over.** `python3 tools/conductor.py handover --line "built: ..." --line "not assessed: ..."`
+6. **Hand over.** `python3 tools/conductor.py handover --step <id> --line "built: ..." --line "not assessed: ..."`
    prints the card: dev link, pull request, CI, one line per check marked built, missing,
-   broken or not assessed, ending "Not yet played by a person." Post it to Harsh with what to
-   try on the dev build.
+   broken or not assessed, ending "Not yet played by a person." (`--step`, because the branch
+   has already ticked its step.) Post it to Harsh with what to try on the dev build, and explain
+   each new or changed block: what it is, why it's there, how to see it work.
 7. **Harsh decides.** Fixes: back to 3 on the same branch, then a new handover. Approval: he
    merges the pull request.
 8. **Check prod.** When he says it is merged: `python3 tools/conductor.py prod`. Wait for main's
    run to finish; it must show prod serving main's commit on itch.io. If anything failed, say
-   what, and fix it on a fresh branch from main (CLAUDE.md: start fresh after a merge).
+   what, and fix it on a fresh branch from main (AGENTS.md: start fresh after a merge). The next
+   step's branch adds the merge date and what prod serves to this step's evidence line.
