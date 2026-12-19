@@ -1,7 +1,7 @@
 """The conductor's mechanics: one PROGRESS.md step through branch, PR, dev link and prod.
 
 Run from the repo root. Each command prints what it found; the conductor skill
-(.claude/skills/conductor/SKILL.md) says when to run which.
+(.agents/skills/conductor/SKILL.md) says when to run which.
 
     python3 tools/conductor.py next              the next step, and what waits on Harsh
     python3 tools/conductor.py start             a fresh branch for it from origin/main
