@@ -1,14 +1,15 @@
 name: tests
 
 # Every push to every branch:
-#   tests   the runner's tests, then the probes and the demo through the runner
-#   web     a single-threaded web export of every game; checks each itch.io target
-#   dev     plays the export in headless Chromium, with the keyboard and on an
-#           emulated phone by touch, publishes it to GitHub Pages under
-#           dev/<branch>/, then plays the live page the same two ways
-#   prod    main only, after dev passes: pushes the same export to itch.io with
-#           butler and waits until itch.io serves it
-# Godot comes from the godot-ci image, pinned by digest; tools/ci.sh checks its
+#   ludwright   Ludwright's own checks (tools/ci.sh): the pinned Godot, the tests of
+#               the runner and the tools, then the probes through the runner
+#   game        then the game workflow, as every game repo calls it, for the demo that
+#               ludwright.json names: its tests, web export, dev build on GitHub Pages,
+#               and prod on itch.io from main. A game repo calls it at a pinned commit,
+#               hprewa/ludwright/.github/workflows/game.yml@<commit>; this repo calls
+#               the copy in the same commit, so every change is checked the way a game
+#               would use it.
+# Godot comes from the godot-ci image, pinned by digest; tools/check_godot.sh checks its
 # version and SHA-512.
 on:
   push:
@@ -20,7 +21,7 @@ defaults:
     shell: bash
 
 jobs:
-  tests:
+  ludwright:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     container:
@@ -35,104 +36,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: results
+          name: ludwright-results
           path: results/
           if-no-files-found: ignore
 
-  web:
-    needs: tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    container:
-      image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
-    steps:
-      - uses: actions/checkout@v7
-      - name: Web export
-        run: |
-          # Actions sets HOME to /github/home; godot-ci keeps the templates under /root.
-          mkdir -p ~/.local/share/godot/export_templates
-          ln -sfn /root/.local/share/godot/export_templates/4.8.stable ~/.local/share/godot/export_templates/4.8.stable
-          git config --global --add safe.directory "$PWD"
-          tools/export_web.sh "$GITHUB_REF_NAME" "${GITHUB_SHA::7}"
-      - name: Check the itch.io targets
-        run: tools/push_itch.sh --check
-      - uses: actions/upload-artifact@v7
-        with:
-          name: web
-          path: build/web/
-
-  dev:
-    needs: web
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+  game:
+    needs: ludwright
+    uses: ./.github/workflows/game.yml
     permissions:
       contents: write
-    concurrency:
-      group: gh-pages
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: web
-          path: build/web/
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - name: Install Playwright and Chromium
-        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
-      - name: Play the export locally (no cross-origin isolation, as on Pages)
-        run: |
-          (cd build/web && python3 -m http.server 8000 > /dev/null 2>&1 &)
-          sleep 1
-          node tools/check_web.js http://localhost:8000/contract_demo/ local.png
-          node tools/check_web.js http://localhost:8000/contract_demo/ local-phone.png --phone
-      - name: Publish to GitHub Pages
-        id: deploy
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          url="$(tools/deploy_pages.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY")"
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-      - name: Play the live dev build
-        run: |
-          url="${{ steps.deploy.outputs.url }}"
-          # Wait for Pages to serve this commit's build.
-          for i in $(seq 1 30); do
-            curl -fsS "$url" 2>/dev/null | grep -q "${GITHUB_SHA::7}" && break
-            sleep 10
-          done
-          curl -fsS "$url" | grep -q "${GITHUB_SHA::7}" || { echo "Pages is not serving $url. Is Pages on, from the gh-pages branch?"; exit 1; }
-          node tools/check_web.js "${url}contract_demo/" live.png
-          node tools/check_web.js "${url}contract_demo/" live-phone.png --phone
-          echo "### Dev build: $url" >> "$GITHUB_STEP_SUMMARY"
-      - name: Keep screenshots
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: screenshots
-          path: "*.png"
-          if-no-files-found: ignore
-
-  prod:
-    if: github.ref == 'refs/heads/main'
-    needs: dev
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    concurrency:
-      group: itch
-      cancel-in-progress: false
-    container:
-      image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: web
-          path: build/web/
-      - name: Push to itch.io
-        env:
-          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-        run: |
-          tools/push_itch.sh "${GITHUB_SHA::7}" | tee prod.txt
-          grep '^prod:' prod.txt | sed 's/^prod: /### Prod: /' >> "$GITHUB_STEP_SUMMARY"
+    secrets:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}

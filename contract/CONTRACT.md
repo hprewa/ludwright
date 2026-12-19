@@ -79,3 +79,31 @@ func plan() -> void:
 ```
 
 Run it with the runner: `python3 -m runner.run contract/demo_test.gd --project games/contract_demo`.
+
+In a game repo, CI checks Ludwright out into `.ludwright/`, so a test extends the base by its path
+from the test: `extends "../.ludwright/contract/wright_test.gd"` for a test in `tests/`. The repo's
+`ludwright.json` lists its tests (README.md, "Game repos").
+
+## Writing a web test
+
+A web test plays the same plan on the web build, in headless Chromium, for `tools/check_web.js`.
+It is a module exporting an async function, which gets `checkpoint(name, reached, seconds)`,
+`validState`, `hold(control)`, `touch(x, y)` and `phone`. CI runs each web test twice, with the
+keyboard and on an emulated phone, which has no keyboard, so there the test touches the game
+instead. Limits are in seconds, not frames, because a browser's frame rate varies.
+`contract/demo_web.js`:
+
+```js
+module.exports = async ({ checkpoint, validState, hold, touch, phone }) => {
+  await checkpoint("START", validState, 60);
+  await checkpoint("READY", (s) => s.session_active && s.input_enabled && s.progress.x === 0, 10);
+  if (phone) await touch(0.5, 0.5); // the demo moves while a finger is held on it
+  else await hold("move_right");
+  await checkpoint("PROGRESS", (s) => s.progress.x > 0, 5);
+  await checkpoint("COMPLETION", (s) => s.screen === "won" && !s.session_active, 15);
+};
+```
+
+The same plan rules hold: a missed checkpoint exits 1, and a wrong plan prints
+`VERDICT REPLAN <reason>` and exits 3. Run it on a served build:
+`node tools/check_web.js <url> contract/demo_web.js [screenshot.png] [--phone]` (needs Playwright).
