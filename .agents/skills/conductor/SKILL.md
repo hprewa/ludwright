@@ -1,6 +1,6 @@
 ---
 name: conductor
-description: Run the next PROGRESS.md step of Ludwright through the delivery loop, from chat: fresh branch, the change and its test, pull request, green CI, dev link with a handover card, Harsh's approval (his merge), then a check that prod on itch.io serves the merge. Use when Harsh asks for the next step, to start or continue a step, for a step's status or dev link, or to check prod after he merges.
+description: "Run the next PROGRESS.md step of Ludwright through the delivery loop, from chat: fresh branch, the change and its test, pull request, green CI, dev link with a handover card, Harsh's approval (his merge), then a check that prod on itch.io serves the merge. Use when Harsh asks for the next step, to start or continue a step, for a step's status or dev link, or to check prod after he merges."
 ---
 
 # Conductor

@@ -59,10 +59,24 @@ and records it at once:
 Evidence lines are indented so the conductor's parser skips them. Don't name Harsh in an open
 step's own line: the conductor treats items that name him as his to do.
 
+## Skills
+
+Skills live once, in `.agents/skills/<name>/SKILL.md`, and follow the Agent Skills standard
+(agentskills.io). Claude Code finds each one through a symlink,
+`.claude/skills/<name>` → `../../.agents/skills/<name>`. In an agent that doesn't load skills,
+read the skill's SKILL.md when its task comes up, and follow it.
+
+| Skill | Use it to |
+| --- | --- |
+| `conductor` (`.agents/skills/conductor/SKILL.md`) | Run the next PROGRESS.md step through branch, pull request, CI, dev link, Harsh's merge and the prod check |
+
+A new skill gets its folder, its symlink and a row here. CI checks all three, and the
+standard's rules (`tests/test_skills.py`).
+
 ## How a step runs: the conductor
 
-Run each step with the conductor skill (`.claude/skills/conductor/SKILL.md`; in an agent that
-doesn't load skills, read it and follow it) and its helper `tools/conductor.py`: find the step,
+Run each step with the conductor skill (`.agents/skills/conductor/SKILL.md`) and its helper
+`tools/conductor.py`: find the step,
 branch, build the change with its test, push, open the pull request, wait for green CI, post
 the handover card with the dev link, and after Harsh merges, check that prod serves the merge.
 

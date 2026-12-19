@@ -75,11 +75,18 @@ key is the GitHub Actions secret `BUTLER_API_KEY` and never appears in the code.
 ## Conductor
 
 Each PROGRESS.md step runs through the same loop from chat: the conductor skill
-(`.claude/skills/conductor/SKILL.md`) with its helper `tools/conductor.py` (`next`, `start`, `pr`,
+(`.agents/skills/conductor/SKILL.md`) with its helper `tools/conductor.py` (`next`, `start`, `pr`,
 `status`, `handover`, `prod`). The step's branch records it in PROGRESS.md, so Harsh's merge both
 approves and records it, and then publishes prod. CI checks that record
 (`tests/test_project_files.py`): every done step has an evidence line, and "Now" names the next
 step.
+
+## Skills
+
+Skills live in `.agents/skills/`, one folder each, in the Agent Skills format (agentskills.io),
+an open standard shared by coding agents. Claude Code reaches them through symlinks in
+`.claude/skills/`; AGENTS.md lists them for agents that don't load skills. `tests/test_skills.py`
+checks each skill against the standard's rules and checks that both routes reach it.
 
 ## State contract
 
