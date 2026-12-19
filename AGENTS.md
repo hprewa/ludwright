@@ -11,6 +11,11 @@ This repo builds two things:
 2. **WrightBench**: a benchmark that scores agent systems by playing the games they make, using
    hidden tests.
 
+Games never live here. Each game made with Ludwright has its own repo, with its own assets,
+project files, dev builds and itch.io page. This repo holds only the platform and the WrightBench
+harness; its tests use tiny Godot projects with no assets, in `tests/fixtures/`. The demo in
+`games/contract_demo` is the one game still here, until step 2.13 moves it to its own repo.
+
 Harsh owns the repo and approves every step by merging its pull request.
 
 ## Start of every session
@@ -127,7 +132,7 @@ the same gates and handoffs.
 ## Hosting
 
 - Code: `hprewa/ludwright` on GitHub, a personal repo kept separate from any employer work.
-  Public, because GitHub Pages needs that on a free plan.
+  Public, because GitHub Pages needs that on a free plan. Each game has a repo of its own.
 - CI: GitHub Actions running Godot headless in the godot-ci image (barichello/godot-ci), pinned
   by digest. Reuse godot-ci rather than writing export plumbing.
 - Dev builds: GitHub Pages, one per branch, at
@@ -137,8 +142,9 @@ the same gates and handoffs.
 - Prod: a merge to `main` pushes the web build to https://hprewa.itch.io/ludwright-demo with
   butler. The key lives in the GitHub secret `BUTLER_API_KEY`, never in code or chat.
 
-## Licences of projects we borrow from
+## Licences
 
+- Ludwright: MIT (`LICENSE`). Each game's repo has its own licence, chosen by its developer.
 - Claude Code Game Studios: MIT. Skills may be adapted with credit.
 - DeviLudo: Elastic License 2.0. Take ideas only; write our own code.
 - GameDevBench: Apache-2.0. Its tasks may be reused with attribution.

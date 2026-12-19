@@ -7,10 +7,10 @@ PLAN.md has what each part builds; DECISIONS.md has the reasons.
 
 ## Now
 
-- Last step: 2.10 Lock the process (PR #13). Its merge also approves PLAN.md and Part 2's new steps 2.11 to 2.15.
+- Last step: 2.10a Game repos, licence, benchmark agent and learner decided (PR #14).
 - Next step: 2.11 Agent-neutral skills layout
-- Waiting on Harsh: the Part 1 review checklist in SPEC.md, and the open decisions at the end of SPEC.md (none of them blocks Part 2).
-- Prod: https://hprewa.itch.io/ludwright-demo served bc62f29 (the merge of 2.9a) when last checked, on 2026-12-19. Every merge to main replaces it.
+- Waiting on Harsh: the Part 1 review checklist in SPEC.md, and two open decisions at the end of SPEC.md: where the production pipeline goes, and where WrightBench's tasks live (needed before Part 3).
+- Prod: https://hprewa.itch.io/ludwright-demo served 3b11e68 (the merge of 2.10) when last checked, on 2026-12-19. Every merge to main replaces it.
 - Dev builds: https://hprewa.github.io/ludwright/ lists every branch's build.
 
 ## Part 1: Spec
@@ -50,12 +50,16 @@ Status: in progress. Done when, and Harsh's gate: PLAN.md.
 - [x] 2.9a Dummy step, run by the conductor from chat: the demo's win screen says "You win! Delivered by the conductor."
   - PR #12, merged 2026-12-19. Harsh played the first handover on his phone and found no keyboard and an arrow that drew as an empty box. The fix added touch controls, scaling to the screen, words instead of symbols, and a CI check that plays each build on an emulated phone, locally and live. Prod served bc62f29 (run 50416683465).
 - [x] 2.10 Lock the process: what Ludwright is, onboarding, chat first with handoffs, and the project files (AGENTS.md, PLAN.md, a detailed PROGRESS.md)
-  - PR #13. SPEC.md now comes from Harsh's 2026-12-19 spec, plus the locked process. AGENTS.md is the one instruction file (CLAUDE.md imports it). PLAN.md holds the parts. This file gained Now and evidence lines, and tests/test_project_files.py makes CI check both.
+  - PR #13, merged 2026-12-19; prod served 3b11e68. SPEC.md now comes from Harsh's 2026-12-19 spec, plus the locked process. AGENTS.md is the one instruction file (CLAUDE.md imports it). PLAN.md holds the parts. This file gained Now and evidence lines, and tests/test_project_files.py makes CI check both.
+- [x] 2.10a Game repos, licence, benchmark agent and learner decided: every game gets its own repo and this one holds none; MIT; Ludwright is benchmarked in Claude Code; teens first
+  - PR #14. Harsh's answers to 2.10's open decisions. LICENSE (MIT). SPEC.md, PLAN.md, AGENTS.md and README.md updated for a repo per game and for teens. Part 2 gains 2.12 and 2.13 to move the demo into its own repo; the later steps become 2.14 to 2.17.
 - [ ] 2.11 Agent-neutral skills layout: the conductor skill moves to .agents/skills/ (the Agent Skills standard), Claude Code reaches it through a thin adapter, and a test checks every skill is valid and reachable from the adapter
-- [ ] 2.12 Process gates in CI: DECISIONS.md may only grow at the bottom, and main only takes merges whose checks are green (a GitHub ruleset)
-- [ ] 2.13 Evaluator for reading runs: a page on the Pages site with every CI run in a table with filters, and for each run the verdict, reason, checkpoint timeline, final state, the log with errors highlighted, a screenshot and a play link; a note on a run opens a prefilled GitHub issue
-- [ ] 2.14 Block cards: one page per block built so far (runner, verdicts, state contract, CI, dev builds, prod, conductor, evaluator) saying what it is, why it's there, how to see it work (its planted bug failing, opened in the evaluator), the person's part, and how to check it
-- [ ] 2.15 Gate: Harsh opens a run in the evaluator, judges it, and reads the block cards
+- [ ] 2.12 Game repos, part 1: Ludwright's checks and deploys become reusable CI that any game repo calls at a pinned version, with its own config file (where the game is, its itch.io page); this repo's CI calls it the same way and gets the same results
+- [ ] 2.13 Game repos, part 2: the demo moves to its own repo, hprewa/ludwright-demo, with its project files, and goes branch, dev link, merge, itch.io from there; this repo stops deploying games, and its CI fails if a game or a game asset lands here
+- [ ] 2.14 Process gates in CI, for this repo and every game repo: DECISIONS.md may only grow at the bottom, and main only takes merges whose checks are green (a GitHub ruleset)
+- [ ] 2.15 Evaluator for reading runs: a page on a repo's Pages site with every CI run in a table with filters, and for each run the verdict, reason, checkpoint timeline, final state, the log with errors highlighted, a screenshot and a play link; a note on a run opens a prefilled GitHub issue
+- [ ] 2.16 Block cards: one page per block built so far (runner, verdicts, state contract, CI, dev builds, prod, conductor, game repos, evaluator) saying what it is, why it's there, how to see it work (its planted bug failing, opened in the evaluator), the person's part, and how to check it
+- [ ] 2.17 Gate: Harsh opens a run in the evaluator, judges it, and reads the block cards
 
 ## Later parts
 
