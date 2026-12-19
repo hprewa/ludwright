@@ -3,8 +3,9 @@ name: tests
 # Every push to every branch:
 #   tests   the runner's tests, then the probes and the demo through the runner
 #   web     a single-threaded web export of every game; checks each itch.io target
-#   dev     plays the export in headless Chromium, publishes it to GitHub Pages
-#           under dev/<branch>/, then plays the live page too
+#   dev     plays the export in headless Chromium, with the keyboard and on an
+#           emulated phone by touch, publishes it to GitHub Pages under
+#           dev/<branch>/, then plays the live page the same two ways
 #   prod    main only, after dev passes: pushes the same export to itch.io with
 #           butler and waits until itch.io serves it
 # Godot comes from the godot-ci image, pinned by digest; tools/ci.sh checks its
@@ -85,6 +86,7 @@ jobs:
           (cd build/web && python3 -m http.server 8000 > /dev/null 2>&1 &)
           sleep 1
           node tools/check_web.js http://localhost:8000/contract_demo/ local.png
+          node tools/check_web.js http://localhost:8000/contract_demo/ local-phone.png --phone
       - name: Publish to GitHub Pages
         id: deploy
         env:
@@ -102,6 +104,7 @@ jobs:
           done
           curl -fsS "$url" | grep -q "${GITHUB_SHA::7}" || { echo "Pages is not serving $url. Is Pages on, from the gh-pages branch?"; exit 1; }
           node tools/check_web.js "${url}contract_demo/" live.png
+          node tools/check_web.js "${url}contract_demo/" live-phone.png --phone
           echo "### Dev build: $url" >> "$GITHUB_STEP_SUMMARY"
       - name: Keep screenshots
         if: always()

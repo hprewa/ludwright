@@ -54,7 +54,8 @@ same thing locally with `GODOT=$(tools/get_godot.sh) tools/ci.sh`.
 
 After the tests pass, CI exports every game in `games/` that has an `export_presets.cfg`, using
 Godot's single-threaded Web export (`tools/export_web.sh`). It plays the export in headless Chromium
-(`tools/check_web.js`, the same four checkpoints, read from `window.wrightState`) and publishes it
+(`tools/check_web.js`, the same four checkpoints, read from `window.wrightState`; once with the
+keyboard, once on an emulated phone holding a finger on the game) and publishes it
 to the `gh-pages` branch under `dev/<branch>/` (`tools/deploy_pages.sh`). Then it plays the live
 page as well. The dev link is
 `https://hprewa.github.io/ludwright/dev/<branch, with / as ->/`, and is shown in the run's summary.
