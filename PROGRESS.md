@@ -8,8 +8,8 @@ PLAN.md has what each part builds; DECISIONS.md has the reasons.
 ## Now
 
 - Last step: 2.16 Block cards (PR #20).
-- Next step: 2.17 Gate, after the demo moves its pin to 2.16's merge, which brings the evaluator's fixes.
-- Waiting on Harsh: the Part 1 review checklist in SPEC.md, and one open decision at the end of SPEC.md: where the production pipeline goes.
+- Next step: none of ours. The demo moves its pin to 2.16's merge, which brings the evaluator's fixes.
+- Waiting on Harsh: 2.17, Part 2's gate: open a run in the evaluator, judge it, and read the block cards (blocks/README.md). Also the Part 1 review checklist in SPEC.md, and one open decision at the end of SPEC.md: where the production pipeline goes.
 - Prod: this repo has none. The demo's, https://hprewa.itch.io/ludwright-demo, served 7f88b9e (the merge of its step 1.3) when last checked, on 2026-12-20.
 - Dev builds: none from this repo. The demo's: https://hprewa.github.io/ludwright-demo/.
 - Runs: none published from this repo. The demo's, with its planted runs: https://hprewa.github.io/ludwright-demo/evaluator/.
