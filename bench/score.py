@@ -1,14 +1,16 @@
 """Score one WrightBench run: play the game it made with the task's hidden tests, and read the
 session that made it.
 
-A run is what bench/handback.sh packs: <run id>/work/, the folder the system worked in, and
+A run is what bench/handback.ps1 packs: <run id>/work/, the folder the system worked in, and
 <run id>/transcript/, its Claude Code session. Scoring needs the task's folder from the private
 task repo, with its ludwright.json naming the hidden tests:
 
     python3 bench/score.py <run id>.tar.gz --task <task repo>/t1-pong --out <task repo>/runs
 
-It unpacks the run to <out>/<run id>/, plays the game there and writes result.json beside it, and
-appends the same line to <out>/results.jsonl. To score a kept run again, pass its folder:
+It unpacks the run to <out>/<run id>/ (without the run's .git, which the archive keeps), plays the
+game there and writes result.json beside it, and appends the same line to <out>/results.jsonl.
+The web build it played is kept in <out>/<run id>/web/build/; it can be made again, so the task
+repo doesn't commit it. To score a kept run again, pass its folder:
 
     python3 bench/score.py <out>/<run id> --task <task repo>/t1-pong --out <task repo>/runs
 
@@ -70,7 +72,10 @@ def unpack(source, out):
     if not RUN_ID.match(run.name):
         raise ScoreError(f"{run.name} is not a run id (like t1-pong-plain-1)")
     if not (run / "work").is_dir():
-        raise ScoreError(f"{run} has no work/ folder: is it what handback.sh packed?")
+        raise ScoreError(f"{run} has no work/ folder: is it what handback.ps1 packed?")
+    # The run's own git history stays in the archive: a .git folder kept inside the task repo
+    # would be taken for a repo of its own.
+    shutil.rmtree(run / "work" / ".git", ignore_errors=True)
     return run
 
 
@@ -101,7 +106,13 @@ def session(transcript, run):
     entries = {f: _entries(f) for f in files}
     started = [f for f in files if f.parent == root and _first_prompt(entries[f]).startswith(f"WrightBench run {run}")]
     kept = [f for f in files if f in started or any(f.is_relative_to(root / s.stem) for s in started)]
-    lines = sorted((d for f in kept for d in entries[f]), key=lambda d: d.get("timestamp", ""))
+    # Claude Code can write one session into more than one file (when it is resumed, for one),
+    # repeating its lines: each line counts once, by its uuid.
+    unique = {}
+    for f in kept:
+        for i, d in enumerate(entries[f]):
+            unique.setdefault(d.get("uuid") or (str(f), i), d)
+    lines = sorted(unique.values(), key=lambda d: d.get("timestamp", ""))
     done_at = next((d["timestamp"] for d in lines if d.get("type") == "assistant"
                     and f"{DONE} {run}" in _text(_msg(d)) and d.get("timestamp")), None)
     run_lines = [d for d in lines if not done_at or d.get("timestamp", "") <= done_at]

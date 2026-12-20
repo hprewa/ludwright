@@ -51,6 +51,7 @@ class BenchTest(unittest.TestCase):
         (folder / "work").mkdir(parents=True)
         (folder / "transcript").mkdir()
         (folder / "transcript" / "s.jsonl").write_text(TRANSCRIPT.replace("fixture-plain-1", run))
+        (folder / "work" / ".git").mkdir()  # the run's own history, left in the archive
         if with_game:
             shutil.copytree(FIXTURE / "game", folder / "work" / "my_game")
             (folder / "work" / "ludwright.json").write_text(json.dumps({"game": "my_game"}))
@@ -70,6 +71,7 @@ class BenchTest(unittest.TestCase):
         kept = self.out / "fixture-plain-1"
         self.assertEqual(json.loads((kept / "result.json").read_text())["pass_rate"], 1.0)
         self.assertTrue((kept / "logs" / "boot.log").is_file())
+        self.assertFalse((kept / "work" / ".git").exists())
         self.assertEqual(len((self.out / "results.jsonl").read_text().splitlines()), 1)
         # Scored again from the kept folder: a second line, the same score.
         again = score(kept, self.task, self.out, timeout=30, with_web=False)
@@ -119,6 +121,19 @@ class BenchTest(unittest.TestCase):
         self.assertEqual(s["typed_after_done"], 1)
         self.assertEqual(s["minutes"], 30.0)
         self.assertEqual((s["sessions"], s["other_sessions"]), (1, 1))
+
+    def test_a_session_written_twice_counts_once(self):
+        # As in t1-pong-plain-1: Claude Code wrote the session into two files, both starting
+        # with the run's prompt, the second going on after it.
+        folder = self.tmp / "transcript"
+        folder.mkdir()
+        with_ids = "".join(json.dumps({**json.loads(l), "uuid": f"u{i}"}) + "\n" for i, l in enumerate(TRANSCRIPT.splitlines()))
+        (folder / "a.jsonl").write_text(with_ids)
+        (folder / "b.jsonl").write_text(with_ids + line(uuid="u99", type="user", timestamp="2026-12-20T10:40:00Z", message={"role": "user", "content": "did you upload?"}))
+        s = session(folder, "fixture-plain-1")
+        self.assertEqual(s["human_help"], 1)
+        self.assertEqual(s["tokens"]["output"], 22)
+        self.assertEqual(s["typed_after_done"], 1)
 
 
 if __name__ == "__main__":

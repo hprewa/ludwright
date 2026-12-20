@@ -40,10 +40,12 @@ Git, Python 3 and Godot 4.8, and nothing else.
    `powershell -ExecutionPolicy Bypass -File $HOME\wrightbench\<run id>\.ludwright\bench\handback.ps1 <run id>`
    It writes `%USERPROFILE%\wrightbench\<run id>.tar.gz`: the folder the system worked in and its
    session's transcript. To pack again, delete that file first.
-6. Move that file to your own Windows user, and upload it to the task repo on GitHub: Add file,
-   Upload files, into a folder `inbox/`, then "Create a new branch" named `run/<run id>` and press
-   the green button to commit. It's there when
-   `https://github.com/hprewa/wrightbench-tasks/tree/run/<run id>/inbox` shows it. Then say so.
+6. Say the run id. Claude makes a branch `claude/run-<run id>` in the task repo with an empty
+   `inbox/`, and gives you its upload page,
+   `https://github.com/hprewa/wrightbench-tasks/upload/claude/run-<run id>/inbox`.
+7. Move the archive to your own Windows user, open that page, drag the archive onto it, and press
+   Commit changes, leaving "Commit directly to the claude/run-<run id> branch" selected. Then say
+   so: Claude scores it on that branch and opens its pull request.
 
 ## Scoring one
 
@@ -53,7 +55,8 @@ From the task repo's checkout, with Ludwright beside it:
 python3 ../ludwright/bench/score.py inbox/<run id>.tar.gz --task <task> --out runs
 ```
 
-It unpacks the run into `runs/<run id>/` and plays the game the system made on a fresh copy, with
+It unpacks the run into `runs/<run id>/`, without the run's own `.git`, which the archive in
+`inbox/` keeps. It plays the game the system made on a fresh copy, with
 the task's hidden tests and Ludwright's standard web export preset:
 
 - each headless hidden test through the runner;
@@ -62,8 +65,9 @@ the task's hidden tests and Ludwright's standard web export preset:
 - its scripts' size (code health).
 
 From the transcript it reads the model, tokens, minutes, turns and the times a person stepped in.
-The result goes to `runs/<run id>/result.json` and a line in `runs/results.jsonl`. The logs,
-screenshots and web build are kept beside it. To score a kept run again, pass its folder
+The result goes to `runs/<run id>/result.json` and a line in `runs/results.jsonl`. The logs and
+screenshots are kept beside it, and so is the web build it played (`web/build/`, which the task
+repo doesn't commit, as scoring makes it again). To score a kept run again, pass its folder
 `runs/<run id>` in place of the archive.
 
 `--no-web` skips the browser plays. Ludwright's tests (`tests/test_bench.py`) use it, with stand-in
