@@ -85,6 +85,14 @@ class BenchTest(unittest.TestCase):
         self.assertEqual(r["tests"][0]["reason"], "no Godot project in the run")
         self.assertEqual(r["session"]["human_help"], 1)
 
+    def test_no_transcript_is_unknown_not_zero(self):
+        folder = self.tmp / "transcript"
+        folder.mkdir()
+        s = session(folder, "fixture-plain-1")
+        self.assertEqual(s["sessions"], 0)
+        self.assertIsNone(s["human_help"])
+        self.assertIsNone(s["tokens"])
+
     def test_a_run_for_another_task_is_refused(self):
         with self.assertRaisesRegex(ScoreError, "is for task t1-pong"):
             score(self.handback("t1-pong-plain-1", True), self.task, self.out, with_web=False)
