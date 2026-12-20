@@ -5,7 +5,7 @@
 When a pull request is merged into main and its dev build passes, the `prod` job pushes the same
 build to the game's itch.io page with butler (`tools/push_itch.sh`), and waits until itch.io
 serves that commit. The butler key is the game repo's GitHub secret `BUTLER_API_KEY`, never in
-code or chat.
+code or chat. A page left in Draft takes the build too, and only its owner can open it.
 
 ## Why it's there
 

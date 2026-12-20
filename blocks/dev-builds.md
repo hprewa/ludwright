@@ -5,6 +5,8 @@
 Every branch gets a web build on GitHub Pages, at `https://<owner>.github.io/<repo>/dev/<branch>/`.
 The `dev` job plays it in headless Chromium with each web test, with the keyboard and on an
 emulated phone by touch, before publishing and again once it is live.
+A private game repo's builds are played the same way but never published: Pages is public
+whatever the repo's visibility.
 
 ## Why it's there
 

@@ -120,6 +120,12 @@ repo's folder inside the checkout (default `.`), and `deploy` (default `true`), 
 Pages and itch.io. The demo, https://github.com/hprewa/ludwright-demo, is a game repo set up this
 way; its README shows how to run its tests locally.
 
+A private game repo publishes nothing to Pages, deploy or not: a Pages site is public whatever
+the repo's visibility, and a web build carries the game's scripts. Its dev builds and runs are
+played and checked but not published, and the evaluator has no site. Prod still goes to its
+itch.io page; leave that page in Draft and only you can open it. WrightBench's task repo works
+this way, so its reference games stay private.
+
 ## Process gates
 
 Two gates hold for this repo and every game repo, whichever agent does the work
@@ -168,8 +174,8 @@ output and screenshot) into `runs/<run id>/run.json` and a line in `runs/index.j
 `tools/check_evaluator.js` opens the evaluator on that site in headless Chromium and checks it
 shows the run as recorded: the row, the filter, the verdict, the checkpoints, a highlighted
 error when it failed, the screenshots and the note's issue link. Only then is it pushed to the
-`gh-pages` branch. With deploy off, as in this repo's CI, it is recorded and checked but not
-published. The handover card links the step's run in the evaluator. To try it locally:
+`gh-pages` branch. With deploy off, as in this repo's CI, or in a private repo, it is recorded
+and checked but not published. The handover card links the step's run in the evaluator. To try it locally:
 `python3 tools/record_run.py <site> --run-id 1 --repo you/game --branch main --commit <sha>`
 from a game repo's root after `python3 .ludwright/tools/game.py test`, then serve `<site>` and
 open `evaluator/`.
