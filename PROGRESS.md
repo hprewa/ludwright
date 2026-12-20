@@ -8,7 +8,7 @@ PLAN.md has what each part builds; DECISIONS.md has the reasons.
 ## Now
 
 - Last step: 3.4 T2 Platformer in the task repo (hprewa/wrightbench-tasks PR #3, and this repo's PR that ticks it).
-- Next step: 3.5 Gate: Harsh plays both references in the browser.
+- Next step: none of ours. Harsh's gate 3.5 is next: play both references in the browser.
 - Waiting on Harsh: merge hprewa/wrightbench-tasks PR #3 and then this step's PR; that merge pushes T2 to its draft page. Then play both references from their draft pages, signed in to itch.io, on a computer and a phone. The demo can still move its pin and get its own plants.json.
 - Prod: this repo has none. The demo's, https://hprewa.itch.io/ludwright-demo, served f8bdd50 (the merge of its step 1.5) when last checked, on 2026-12-20.
 - Dev builds: none from this repo. The demo's: https://hprewa.github.io/ludwright-demo/.
