@@ -21,7 +21,10 @@ What it measures (SPEC.md, "Scores"):
   code health   the game's scripts: how many, their lines, the longest file and function
   session       the model, tokens, minutes, turns, and the times a person stepped in: every
                 message a person typed after the first, which started the run, until the
-                system said RUN DONE; other sessions in the handback are left out
+                system said RUN DONE; other sessions in the handback are left out. With no
+                transcript of the run's session, these are unknown (null), never zero
+Each hidden test may take 180 s by default: a game that keeps the prompt can play slower than the
+reference, and the tests' own frame limits are what decide.
 The game is played on a fresh copy, with the task's hidden tests beside it and Ludwright's
 standard web export preset, so nothing the system wrote can change how it is scored. Needs
 Godot 4.8 (GODOT); the web plays also need its export templates and Playwright.
@@ -113,6 +116,10 @@ def session(transcript, run):
         for i, d in enumerate(entries[f]):
             unique.setdefault(d.get("uuid") or (str(f), i), d)
     lines = sorted(unique.values(), key=lambda d: d.get("timestamp", ""))
+    if not started:
+        # No transcript of the run's session: nothing is known about it, which is not zero.
+        return {"model": [], "tokens": None, "minutes": None, "turns": None, "human_help": None,
+                "said_done": None, "typed_after_done": None, "sessions": 0, "other_sessions": len(files)}
     done_at = next((d["timestamp"] for d in lines if d.get("type") == "assistant"
                     and f"{DONE} {run}" in _text(_msg(d)) and d.get("timestamp")), None)
     run_lines = [d for d in lines if not done_at or d.get("timestamp", "") <= done_at]
@@ -251,7 +258,7 @@ def web(root, game_name, run, web_tests, godot, out_dir, timeout):
     return plays
 
 
-def score(source, task, out, timeout=60, godot=None, with_web=True):
+def score(source, task, out, timeout=180, godot=None, with_web=True):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     task = Path(task)
@@ -329,10 +336,13 @@ def summary(r):
         lines.append(f"  {'PASS' if p['passed'] else 'FAIL':7} {p['test']} ({p['mode']})" + (f": {p['reason']}" if p["reason"] else ""))
     if r["clean_boot"]:
         lines.append(f"  boot: {r['clean_boot']['errors']} errors, {r['clean_boot']['warnings']} warnings")
-    lines.append(f"  session: {', '.join(s['model']) or 'no model seen'}; {s['minutes']} min, {s['turns']} turns, "
-                 f"{s['tokens']['output']} output tokens, human help {s['human_help']}, said done: {s['said_done']}"
-                 + (f"; {s['typed_after_done']} typed after RUN DONE, not counted" if s.get("typed_after_done") else "")
-                 + (f"; {s['other_sessions']} other session(s) in the handback, left out" if s.get("other_sessions") else ""))
+    if not s["sessions"]:
+        lines.append("  session: no transcript of the run's session, so no model, tokens, minutes or help")
+    else:
+        lines.append(f"  session: {', '.join(s['model']) or 'no model seen'}; {s['minutes']} min, {s['turns']} turns, "
+                     f"{s['tokens']['output']} output tokens, human help {s['human_help']}, said done: {s['said_done']}"
+                     + (f"; {s['typed_after_done']} typed after RUN DONE, not counted" if s.get("typed_after_done") else "")
+                     + (f"; {s['other_sessions']} other session(s) in the handback, left out" if s.get("other_sessions") else ""))
     return "\n".join(lines)
 
 
@@ -341,7 +351,7 @@ def main(argv=None):
     a.add_argument("run", help="a handback .tar.gz, or a run's folder to score again")
     a.add_argument("--task", required=True, help="the task's folder in the task repo")
     a.add_argument("--out", required=True, help="where runs are kept, such as <task repo>/runs")
-    a.add_argument("--timeout", type=float, default=60, help="seconds per hidden test (default 60)")
+    a.add_argument("--timeout", type=float, default=180, help="seconds per hidden test (default 180)")
     a.add_argument("--no-web", action="store_true", help="skip the browser plays")
     args = a.parse_args(argv)
     try:
