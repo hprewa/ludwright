@@ -44,16 +44,15 @@ on:
         description: The itch.io API key butler pushes with; needed for prod.
         required: false
 
-defaults:
-  run:
-    shell: bash
-
+# Each job sets its own defaults (bash, from the game repo's root): a job's defaults.run
+# replaces the workflow's, rather than adding to it.
 jobs:
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
+        shell: bash
         working-directory: ${{ inputs.path }}
     permissions:
       contents: read
@@ -104,6 +103,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
+        shell: bash
         working-directory: ${{ inputs.path }}
     permissions:
       contents: read
@@ -136,6 +136,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
+        shell: bash
         working-directory: ${{ inputs.path }}
     permissions:
       contents: write
@@ -208,6 +209,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
+        shell: bash
         working-directory: ${{ inputs.path }}
     permissions:
       contents: read
