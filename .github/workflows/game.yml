@@ -27,6 +27,9 @@ name: game
 #           dev/<branch>/, then plays the live page the same two ways
 #   record  after every run, passed or not: records it for the evaluator (tools/record_run.py),
 #           checks the evaluator shows it, and publishes it to GitHub Pages under runs/
+# A private game repo publishes nothing to Pages, which is public whatever the repo's
+# visibility: its dev builds and runs are played and checked, never published. Its prod
+# still goes to itch.io, where a page left in Draft only its owner can open.
 #   prod    the default branch only, after dev passes, when ludwright.json names an
 #           itch.io page: pushes the same export there with butler and waits until
 #           itch.io serves it
@@ -40,7 +43,7 @@ on:
         type: string
         default: .
       deploy:
-        description: Publish dev builds to GitHub Pages and prod to itch.io.
+        description: Publish dev builds to GitHub Pages (public repos only) and prod to itch.io.
         type: boolean
         default: true
     secrets:
@@ -185,7 +188,7 @@ jobs:
             node .ludwright/tools/check_web.js http://localhost:8000/ "$test" "web/$name-local-phone.png" --phone | tee "web/$name-local-phone.log"
           done < <(python3 .ludwright/tools/game.py get web_tests)
       - name: Publish to GitHub Pages
-        if: inputs.deploy
+        if: inputs.deploy && !github.event.repository.private
         id: deploy
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -193,7 +196,7 @@ jobs:
           url="$(.ludwright/tools/deploy_pages.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY")"
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Play the live dev build
-        if: inputs.deploy
+        if: inputs.deploy && !github.event.repository.private
         env:
           URL: ${{ steps.deploy.outputs.url }}
         run: |
@@ -255,7 +258,7 @@ jobs:
       - name: Record this run for the evaluator
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          DEPLOY: ${{ inputs.deploy }}
+          DEPLOY: ${{ inputs.deploy && !github.event.repository.private }}
           JOBS: tests=${{ needs.tests.result }},web=${{ needs.web.result }},dev=${{ needs.dev.result }}
           LUDWRIGHT: ${{ job.workflow_repository }}@${{ job.workflow_sha }}
         run: |
