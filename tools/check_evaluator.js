@@ -31,12 +31,21 @@ async function main(url, id, verdict, screenshot) {
     const chips = await page.locator(".cp").count();
     const expected = [...run.tests, ...run.web].reduce((n, t) => n + t.timeline.length, 0);
     if (chips < expected) fail(`the timelines show ${chips} checkpoints, not ${expected}`);
-    if (verdict !== "PASS") {
-      await page.locator("pre.log span.err").first().waitFor({ timeout: 5000 }).catch(() => fail("no error line is highlighted in an open log"));
+    // A run that stopped before any test has no log to highlight: the reason says to read CI's.
+    const hasErrors = [...run.tests, ...run.web].some((t) => t.verdict !== "PASS" && t.log);
+    if (hasErrors) {
+      await page.locator("pre.log span.err.end").first().waitFor({ timeout: 5000 }).catch(() => fail("no open log ends with why it failed, highlighted"));
     }
     const shots = await page.locator(".plays img").count();
+    // Each screenshot must load, not only be on the page: a broken link still makes an <img>.
+    for (const img of await page.locator(".plays img").all()) {
+      await img.scrollIntoViewIfNeeded();
+      const loaded = await img.evaluate((i) => i.complete ? i.naturalWidth > 0 : new Promise((ok) => {
+        i.addEventListener("load", () => ok(i.naturalWidth > 0)); i.addEventListener("error", () => ok(false)); }));
+      if (!loaded) fail(`a screenshot doesn't load: ${await img.getAttribute("src")}`);
+    }
     if (shots !== run.web.filter((w) => w.screenshot).length) fail(`${shots} screenshots shown, not ${run.web.filter((w) => w.screenshot).length}`);
-    console.log(`run: ${verdict}, ${chips} checkpoints, ${shots} screenshots${verdict !== "PASS" ? ", errors highlighted" : ""}`);
+    console.log(`run: ${verdict}, ${chips} checkpoints, ${shots} screenshots${hasErrors ? ", errors highlighted" : ""}`);
 
     await page.evaluate(() => { window.open = (u) => { window.__opened = u; }; });
     await page.getByLabel("Note").fill("Checked by check_evaluator.js");

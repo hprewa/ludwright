@@ -37,6 +37,7 @@
   pre.log { max-height: 28rem; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .5rem 0; margin: .4rem 0 0; }
   pre.log span { display: block; padding: 0 .6rem; white-space: pre-wrap; word-break: break-word; }
   pre.log span.err { background: var(--hl); color: var(--fail); font-weight: 600; } pre.log span.cpl { background: var(--ok); }
+  pre.log span.end { font-style: italic; margin-top: .4rem; }
   .plays { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
   .plays img { width: 100%; border: 1px solid var(--line); border-radius: 4px; background: #000; }
   textarea { width: 100%; min-height: 5rem; }
@@ -116,13 +117,16 @@ function timeline(steps) {
   return chips.length ? el("div", { class: "timeline", "aria-label": "Checkpoint timeline" }, chips) : el("p", { class: "muted" }, "No checkpoint was reached.");
 }
 
-function logBlock(base, name, open) {
+// A failed log ends with the verdict's reason, marked as Ludwright's: a game that hangs or
+// crashes may print nothing that says so.
+function logBlock(base, name, open, reason) {
   const pre = el("pre", { class: "log" }, "Loading...");
   const d = el("details", { open }, el("summary", {}, "Log, errors highlighted"), pre);
   getText(base + name).then((text) => {
     if (text == null) { pre.textContent = "The log was not kept."; return; }
     pre.replaceChildren(...text.replace(/\n$/, "").split("\n").map((line) =>
-      el("span", { class: ERROR_LINE.test(line) ? "err" : /^CHECKPOINT /.test(line) ? "cpl" : null }, line || " ")));
+      el("span", { class: ERROR_LINE.test(line) ? "err" : /^CHECKPOINT /.test(line) ? "cpl" : null }, line || " ")),
+      ...(reason ? [el("span", { class: "err end" }, `[Ludwright] The log ends here. ${reason}`)] : []));
   });
   return d;
 }
@@ -166,14 +170,14 @@ async function showRun(id) {
     run.tests.length ? el("div", {}, run.tests.map((t) => el("div", { class: "card" },
       el("h3", {}, badge(t.verdict), " ", el("code", {}, t.test)),
       t.reason ? el("p", { class: "why" }, t.reason) : null,
-      timeline(t.timeline), stateBlock(base, t.state), logBlock(base, t.log, t.verdict !== "PASS"))))
+      timeline(t.timeline), stateBlock(base, t.state), logBlock(base, t.log, t.verdict !== "PASS", t.verdict !== "PASS" && t.reason))))
       : el("p", { class: "muted" }, "No test ran in this run: see the reason above."),
     el("h2", {}, "Web plays"),
     run.web.length ? el("div", { class: "plays" }, run.web.map((w) => el("div", { class: "card" },
       el("h3", {}, badge(w.verdict), ` ${w.where}, ${w.device}`),
       w.screenshot ? el("a", { href: base + w.screenshot, target: "_blank" }, el("img", { src: base + w.screenshot, alt: `Screenshot: ${w.test}, ${w.where}, ${w.device}`, loading: "lazy" }))
         : el("p", { class: "muted" }, "No screenshot."),
-      w.reason ? el("p", {}, w.reason) : null, timeline(w.timeline), logBlock(base, w.log, w.verdict !== "PASS"))))
+      w.reason ? el("p", {}, w.reason) : null, timeline(w.timeline), logBlock(base, w.log, w.verdict !== "PASS", w.verdict !== "PASS" && w.reason))))
       : el("p", { class: "muted" }, "No web play ran: they run after the tests and the export pass."),
     el("h2", {}, "Your note"),
     el("div", { class: "card" }, note, el("p", {}, el("button", { onclick: openIssue }, "Open a GitHub issue with this note"))));

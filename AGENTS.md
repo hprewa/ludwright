@@ -148,7 +148,9 @@ the same gates and handoffs.
   the player landed and moved. `spikes/input_probe.gd` holds the right arrow through
   `Input.parse_input_event` and exits 0 if the game read it.
 - README.md says how each block runs: the runner, CI, dev builds, prod, the evaluator, the
-  conductor and the state contract.
+  conductor and the state contract. `blocks/` has a card per block for a person: what it is, why
+  it's there, how to see it work, their part and how to check it. A new block gets a card, and
+  if CI can show it failing, a plant in `tools/plant.py` and a run of it linked from the card.
 
 ## Hosting
 

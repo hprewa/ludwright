@@ -255,11 +255,11 @@ jobs:
           JOBS: tests=${{ needs.tests.result }},web=${{ needs.web.result }},dev=${{ needs.dev.result }}
           LUDWRIGHT: ${{ job.workflow_repository }}@${{ job.workflow_sha }}
         run: |
-          out="$(.ludwright/tools/record_pages.sh "$DEPLOY" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" \
+          # tee, so the check's output shows in the log when it fails.
+          .ludwright/tools/record_pages.sh "$DEPLOY" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" \
             --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --commit "$GITHUB_SHA" \
-            --ludwright "$LUDWRIGHT" --jobs "$JOBS")"
-          echo "$out"
-          url="$(tail -n 1 <<< "$out")"
+            --ludwright "$LUDWRIGHT" --jobs "$JOBS" | tee "$RUNNER_TEMP/record.txt"
+          url="$(tail -n 1 "$RUNNER_TEMP/record.txt")"
           [[ "$url" == https://* ]] && echo "### Evaluator: $url" >> "$GITHUB_STEP_SUMMARY" || true
 
   prod:
