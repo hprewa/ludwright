@@ -7,9 +7,9 @@ PLAN.md has what each part builds; DECISIONS.md has the reasons.
 
 ## Now
 
-- Last step: 2.16a The production pipeline gets Part 6 (PR #21).
-- Next step: none of ours.
-- Waiting on Harsh: 2.17, Part 2's gate: open a run in the evaluator, judge it, and read the block cards (blocks/README.md). Also the Part 1 review checklist in SPEC.md.
+- Last step: 2.17 Part 2's gate, passed (PR #22).
+- Next step: 3.1 Planted bugs from a file.
+- Waiting on Harsh: merge pull request #22, which records the gate and Part 3's steps; then, before 3.2, create the private task repo (Part 3's list).
 - Prod: this repo has none. The demo's, https://hprewa.itch.io/ludwright-demo, served f8bdd50 (the merge of its step 1.5) when last checked, on 2026-12-20.
 - Dev builds: none from this repo. The demo's: https://hprewa.github.io/ludwright-demo/.
 - Runs: none published from this repo. The demo's, with its planted runs: https://hprewa.github.io/ludwright-demo/evaluator/.
@@ -17,7 +17,7 @@ PLAN.md has what each part builds; DECISIONS.md has the reasons.
 
 ## Part 1: Spec
 
-Status: done. Harsh's review checklist in SPEC.md is still open.
+Status: done.
 
 - [x] Process, chronology, art pipeline, delivery workflow and benchmark design written (SPEC.md)
   - 2026-12-18, in the kickoff. Updated 2026-12-19 in 2.10 from Harsh's new spec: asset factory, feel rules, developer choices, agent-neutral, single-player scope, the locked process.
@@ -25,11 +25,12 @@ Status: done. Harsh's review checklist in SPEC.md is still open.
   - Exit 0 in about 2.2 s. CI runs it again on every push (tools/ci.sh).
 - [x] Headless input probe passes in Godot 4.8 (spikes/input_probe.gd)
   - A held right arrow is read on every frame. CI runs it again on every push.
-- [ ] Harsh ticks the Part 1 review checklist
+- [x] Harsh ticks the Part 1 review checklist
+  - 2026-12-20, at Part 2's gate: every item ticked, none changed.
 
 ## Part 2: Harness core and delivery loop
 
-Status: in progress. Done when, and Harsh's gate: PLAN.md.
+Status: done. Done when, and Harsh's gate: PLAN.md.
 
 - [x] 2.1 Create the GitHub repo; commit SPEC.md, CLAUDE.md, PROGRESS.md, DECISIONS.md, spikes/
   - PR #1, merged 2026-12-18. hprewa/ludwright, default branch main. The repo was empty, so one starting commit (README and .gitignore) went straight to main to create it.
@@ -69,13 +70,25 @@ Status: in progress. Done when, and Harsh's gate: PLAN.md.
   - PR #20. blocks/ has the nine cards and an index, each with What it is, Why it's there, See it work, Your part and How to check it; tests/test_blocks.py checks the sections, the index, and that each plant is on its block's card with a run (it fails on a card missing a section and on a card naming the wrong plant). tools/plant.py has seven planted bugs; tests/test_plant.py checks each gives its verdict here (hang FAIL, unknown-checkpoint REPLAN, no-progress-state FAIL at START, never-wins FAIL at COMPLETION, web-only PASS headless, missing-test stops the config check, old-decision-edited rewrites an old line), and fails when the plant tool doesn't write. Each plant ran on a demo branch claude/planted-<name>, never merged, and each run is in the demo's evaluator: hang 50619218315, unknown-checkpoint 50618606144, no-progress-state 50618609401, never-wins 50618612473, web-only 50618616328 (hidden test PASS, first browser play FAIL at PROGRESS), old-decision-edited 50619221347, missing-test 50619223813; check_evaluator.js passes on each, on the live page. Prod and the conductor have no plant: their cards say why. The planted runs found that 2.15's record job refused runs with no error line to highlight (a run stopped before any test, a hung game), so they were never published: a failed log now ends with a [Ludwright] line saying why, and the check asks for it only when a failed test or play has a log (a page without it fails the check). The hang, old-decision-edited and missing-test branches were re-run with Ludwright at this branch's 740c8bf for that. The check also makes sure each screenshot loads (it fails on a missing one), and the record step shows its output when it fails. This PR's first CI run then failed its record job on a page error, "Failed to fetch": the page asks the dev build's build.txt whether it is still the run's build, and a host it can't reach (this repo's Pages are off) threw instead of answering "no build there now". 2.15's run passed only because its check ended sooner. Reproduced with a dev URL nothing serves: the old page fails the check, the fixed one passes. Merged 2026-12-20; main's run green (50624519843). The demo's step 1.4 (hprewa/ludwright-demo#5) moved its pin to 16d9b98; its run passed the evaluator check on the live page, and so did the planted hang run; prod served 2b9a716. Then demo step 1.5 (#6) centred the goal, from Harsh's note in the evaluator (issue #4, closed by the merge): note, issue, step, dev build, merge and prod served f8bdd50, the first change to go round that whole loop.
 - [x] 2.16a The production pipeline gets Part 6 in PLAN.md, and SPEC.md says how the asset factory runs: Harsh's answer to SPEC.md's open decision
   - PR #21. PLAN.md: Part 6 Production pipeline (the asset factory, contact-sheet batch approval, cost tracking, feel checks as CI tests, swappable visuals, proven on a Kris level in its own repo, starting with a spike on clips and phone frame rate), before the full benchmark; the full benchmark, teaching mode and the 3D level become Parts 7 to 9, and 2D runs through Part 8. The "Not placed yet" section is gone. SPEC.md: a "How the factory runs" section from Harsh's Part 1 doc, which hadn't been carried over, settled: generation from the agent's session through APIs and never in CI; keys in the session's environment; spec, generate, review on a contact sheet page, ship by merge; two-speed generation with the model pinned per asset; the golden set on every request; the agent's pre-screen; a cost ledger against a budget cap in ludwright.json; assets.csv provenance checked by CI; the handoffs Part 6 will need (a Drive service account, a budget cap, the Kris repo). "Where assets live" now sends batch review to the contact sheet; Drive keeps the working files. The open decision is marked decided, and the other Part numbers in SPEC.md follow. No code changes.
-- [ ] 2.17 Gate: Harsh opens a run in the evaluator, judges it, and reads the block cards
+- [x] 2.17 Gate: Harsh opens a run in the evaluator, judges it, and reads the block cards
+  - Passed 2026-12-20. 2.16a (PR #21) merged first; main's run green (50641621703). Against PLAN.md's done-when: the probes run through the runner on every CI run; tests/test_failure_cases.py catches a crash and a hang, and the planted hang run shows it in the evaluator; the demo has taken five steps from chat in its own repo, the last (1.5) from Harsh's note in the evaluator to prod; tests/test_no_game.py keeps games out of this repo; Harsh opened runs in the demo's evaluator, judged them, and read the block cards.
+
+## Part 3: T1 and T2 tests
+
+Status: in progress. Done when, and Harsh's gate: PLAN.md. The tasks live in a private repo of their own (SPEC.md, "Where WrightBench's tasks live"), so their hidden tests stay hidden.
+
+- [ ] 3.1 Planted bugs from a file: tools/plant.py reads each game's own plants.json (the fixture's and the demo's seven move there), and a new check runs every plant and fails unless every hidden test fails on at least one plant and every plant is caught by at least one test
+- [ ] Harsh creates the private repo hprewa/wrightbench-tasks, with the Claude GitHub app given access to it
+- [ ] 3.2 T1 Pong in the task repo: its prompt, a hand-written reference game, hidden tests (headless and in the browser, through the state contract) and 5 planted bugs; the repo's CI runs Ludwright's game workflow on the reference with nothing published, and passes only if the reference passes 100% and the plants check passes
+- [ ] Harsh creates two itch.io pages left in Draft, which only he can open (wrightbench-t1-pong and wrightbench-t2-platformer), and adds the task repo's BUTLER_API_KEY secret
+- [ ] 3.3 References playable in private: a merge in the task repo pushes each reference to its draft itch.io page; nothing from the task repo goes to GitHub Pages, which is public whatever the repo's visibility
+- [ ] 3.4 T2 Platformer in the task repo, the same way: run, jump, coins, a pit that kills, a flag that wins; 5 planted bugs
+- [ ] 3.5 Gate: Harsh plays both references in the browser
 
 ## Later parts
 
 Not started. A part's steps are written here when it starts; PLAN.md has what each part builds.
 
-- Part 3: T1 and T2 tests
 - Part 4: Baseline runs
 - Part 5: Pipeline v1 (onboarding, then stages 1 to 4)
 - Part 6: Production pipeline (the asset factory, feel checks and the Kris testing ground)
