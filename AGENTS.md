@@ -150,7 +150,8 @@ the same gates and handoffs.
 - README.md says how each block runs: the runner, CI, dev builds, prod, the evaluator, the
   conductor and the state contract. `blocks/` has a card per block for a person: what it is, why
   it's there, how to see it work, their part and how to check it. A new block gets a card, and
-  if CI can show it failing, a plant in `tools/plant.py` and a run of it linked from the card.
+  if CI can show it failing, a plant in the fixture's `plants.json` (read by `tools/plant.py`) and a run of it linked
+  from the card. Every game repo, WrightBench's tasks included, lists its planted bugs in its own `plants.json`.
 
 ## Hosting
 

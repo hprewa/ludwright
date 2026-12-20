@@ -1,11 +1,13 @@
 """Block cards (blocks/): one per block built so far, each with the same five sections, and each
 planted bug shown on its block's card by a run in the demo's evaluator."""
 
+import json
 import re
 import unittest
 from pathlib import Path
 
-from tools.plant import PLANTS
+# The plants the cards show: the fixture's, which are the demo's.
+PLANTS = json.loads((Path(__file__).resolve().parent / "fixtures" / "game_repo" / "plants.json").read_text())
 
 BLOCKS = Path(__file__).resolve().parent.parent / "blocks"
 CARDS = {"runner": "Runner", "verdicts": "Verdicts", "state-contract": "State contract", "ci": "CI",
@@ -42,7 +44,7 @@ class BlockCardsTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn(f"`plant.py {name}`", see)
                 self.assertRegex(see, RUN)
-                self.assertIn(p["verdict"], see)
+                self.assertIn(p.get("expect", {}).get("verdict", "FAIL"), see)  # a run stopped by CI is a FAIL
 
     def test_a_card_without_a_plant_says_why(self):
         planted = {p["block"].lower() for p in PLANTS.values()}

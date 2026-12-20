@@ -176,13 +176,27 @@ open `evaluator/`.
 
 ## Planted bugs
 
-`tools/plant.py` puts a known mistake in a game repo laid out like the demo, one per block that CI
-can show failing: a game that hangs (runner), a test with an unknown checkpoint (verdicts), a game
-that stops publishing its progress (state contract), an edited old decision (CI), input broken only
-in the web export (dev builds), a missing test in ludwright.json (game repos) and a game that never
-says you won (evaluator). `python3 .ludwright/tools/plant.py --list` lists them with what CI says.
-On a branch of its own, never merged, its run shows the block catching it in the evaluator; the
-block cards link one run of each from the demo. `tests/test_plant.py` checks each gives its verdict.
+A planted bug is a known mistake put in a game on purpose, to show its tests catch it (rule 6: a
+test must fail first). Each game repo lists its own in `plants.json`, at its root: what each
+breaks, the exact text it changes in which file, what catches it (the hidden tests, the
+ludwright.json check, the browser plays or the DECISIONS.md gate) and, for the tests, what the
+first failing test should say. `tools/plant.py` reads it, from the game repo's root:
+
+```
+python3 .ludwright/tools/plant.py --list      # the plants
+python3 .ludwright/tools/plant.py never-wins  # plant one; commit it on a branch of its own, never merged
+python3 .ludwright/tools/plant.py check       # needs Godot
+```
+
+`check` runs the hidden tests on a fresh copy of the repo, then once per plant on a fresh copy with
+that plant in. It passes only when the tests pass on the game as it is, every plant is caught and
+says what it should, and every hidden test fails on at least one plant: a test no plant makes fail
+may be one that never fails. Plants the browser plays or the DECISIONS.md gate catch are listed,
+not run; CI shows them on a branch of their own. The game workflow's tests job runs `check`
+whenever a game has a `plants.json`. `tests/fixtures/game_repo/plants.json` has the seven plants the
+block cards show, one per block CI can show failing; `tests/test_plant.py` checks the check passes
+on it and fails on a plant no test catches, a test no plant fails, a plant that says the wrong
+thing, and a game that doesn't pass to begin with.
 
 ## Conductor
 

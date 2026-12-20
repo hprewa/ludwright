@@ -16,8 +16,9 @@ see it work, your part, and how to check it. Read them in this order; each build
 | [Evaluator](evaluator.md) | Every CI run on a page, with why it passed or failed |
 
 "See it work" opens a run of a **planted bug**: a known mistake put in the demo on purpose, on a
-branch of its own that is never merged, so you can watch the block catch it. `tools/plant.py`
-makes each one; `python3 .ludwright/tools/plant.py --list` lists them. In a game repo:
+branch of its own that is never merged, so you can watch the block catch it. A game repo lists
+its plants in `plants.json`; `tools/plant.py` makes each one, and `python3 .ludwright/tools/plant.py
+--list` lists them. In a game repo:
 
 ```
 git checkout -b claude/planted-never-wins
