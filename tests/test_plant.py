@@ -1,80 +1,69 @@
-"""Planted bugs (tools/plant.py): each one gives the verdict it promises, on a copy of the fixture.
+"""Planted bugs (tools/plant.py): each game repo's plants.json, and the check that its hidden tests
+catch every plant and that every test fails on at least one.
 
-The block cards (blocks/) show each plant failing in the demo's evaluator; these tests show the
-same plants fail the same way here, so a card's run is not a one-off. Needs Godot 4.8 for the
-plants the runner catches (see tests/test_runner.py).
+The fixture game repo has the seven plants the block cards show. The check must pass on it, and
+must fail on a plant no test catches, a test no plant makes fail, a plant that says the wrong
+thing, and a game whose tests don't pass to begin with. Needs Godot 4.8 for the check.
 """
 
 import json
 import os
 import shutil
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from tools.plant import PLANTS, PlantError, plant
+from tools.plant import PlantError, check, load, plant
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURE = REPO / "tests" / "fixtures" / "game_repo"
 GODOT = os.environ.get("GODOT") or shutil.which("godot")
+NEVER_WINS = json.loads((FIXTURE / "plants.json").read_text())["never-wins"]
 
 
 class PlantTest(unittest.TestCase):
-    def game_repo(self):
-        root = Path(tempfile.mkdtemp(prefix="ludwright-plant-")) / "repo"
+    def game_repo(self, plants=None):
+        """A copy of the fixture game repo, with `plants` as its plants.json if given."""
+        root = Path(tempfile.mkdtemp(prefix="ludwright-plant-test-")) / "repo"
         self.addCleanup(shutil.rmtree, root.parent, True)
         shutil.copytree(FIXTURE, root, ignore=shutil.ignore_patterns(".godot"))
-        (root / ".ludwright").symlink_to(REPO)
+        if plants is not None:
+            (root / "plants.json").write_text(json.dumps(plants))
         return root
 
-    def run_test(self, root, timeout=15):
-        """The game's first test through the runner; its record."""
-        test = json.loads((root / "ludwright.json").read_text())["tests"][0]
-        results = root / "results.jsonl"
-        subprocess.run([sys.executable, str(REPO / "runner" / "run.py"), test, "--project", "game",
-                        "--timeout", str(timeout), "--results", str(results), "--godot", GODOT],
-                       cwd=root, capture_output=True, text=True)
-        return json.loads(results.read_text().splitlines()[-1])
+    def check(self, root):
+        return check(root, timeout=15, godot=GODOT, out=lambda line: None)
 
-    def test_every_plant_names_a_block_and_what_ci_says(self):
-        for name, p in PLANTS.items():
-            self.assertTrue(p["block"] and p["breaks"] and p["reason"], name)
-            self.assertIn(p["verdict"], ("FAIL", "REPLAN", "BLOCKED"), name)
+    def test_the_fixture_lists_its_plants(self):
+        plants = load(FIXTURE)
+        self.assertEqual(len(plants), 7)
+        for name, p in plants.items():
+            self.assertTrue(p["block"] and p["breaks"], name)
+            if p["caught_by"] == "tests":
+                self.assertIn(p["expect"]["verdict"], ("FAIL", "REPLAN"), name)
 
-    @unittest.skipUnless(GODOT, "needs Godot 4.8: set GODOT")
-    def test_the_runner_catches_each_game_and_test_plant(self):
-        self.assertEqual(self.run_test(self.game_repo())["verdict"], "PASS")
-        for name in ("hang", "unknown-checkpoint", "no-progress-state", "never-wins"):
-            with self.subTest(name):
+    def test_a_broken_plants_file_is_explained(self):
+        cases = {
+            "not JSON": "{",
+            "no plants": "{}",
+            "a plant missing its text": json.dumps({"x": {"breaks": "b", "file": "f", "old": "o"}}),
+            "an unknown catcher": json.dumps({"x": {**NEVER_WINS, "caught_by": "luck"}}),
+            "an expected PASS": json.dumps({"x": {**NEVER_WINS, "expect": {"verdict": "PASS"}}}),
+        }
+        for case, text in cases.items():
+            with self.subTest(case):
                 root = self.game_repo()
-                plant(root, name)
-                record = self.run_test(root, timeout=5 if name == "hang" else 15)
-                self.assertEqual(record["verdict"], PLANTS[name]["verdict"])
-                self.assertTrue(record["reason"].startswith(PLANTS[name]["reason"]), record["reason"])
+                (root / "plants.json").write_text(text)
+                with self.assertRaises(PlantError):
+                    load(root)
+        with self.assertRaises(PlantError):
+            load(self.game_repo().parent)
 
-    @unittest.skipUnless(GODOT, "needs Godot 4.8: set GODOT")
-    def test_the_web_only_plant_passes_headless(self):
-        # Only the browser plays of the dev job can catch it: that is the dev builds' point.
+    def test_planting_edits_one_file_by_exact_text(self):
         root = self.game_repo()
-        plant(root, "web-only")
-        self.assertEqual(self.run_test(root)["verdict"], "PASS")
-
-    def test_the_config_plant_stops_the_tests_job(self):
-        root = self.game_repo()
-        plant(root, "missing-test")
-        run = subprocess.run([sys.executable, ".ludwright/tools/game.py", "check"], cwd=root, capture_output=True, text=True)
-        self.assertEqual(run.returncode, 1)
-        self.assertIn("tests/missing_test.gd is not found", run.stderr)
-
-    def test_the_decisions_plant_edits_an_old_line(self):
-        root = self.game_repo()
-        before = (root / "DECISIONS.md").read_text()
-        plant(root, "old-decision-edited")
-        after = (root / "DECISIONS.md").read_text()
-        self.assertFalse(after.startswith(before))
-        self.assertEqual(len(after.splitlines()), len(before.splitlines()))
+        before = (root / "game" / "main.gd").read_text()
+        plant(root, "never-wins")
+        self.assertEqual((root / "game" / "main.gd").read_text(), before.replace(NEVER_WINS["old"], NEVER_WINS["new"], 1))
 
     def test_a_plant_stops_when_the_game_has_changed(self):
         root = self.game_repo()
@@ -83,10 +72,35 @@ class PlantTest(unittest.TestCase):
         with self.assertRaises(PlantError):
             plant(root, "never-wins")
         self.assertIn('screen = "done"', main.read_text())
-
-    def test_an_unknown_plant(self):
         with self.assertRaises(PlantError):
-            plant(self.game_repo(), "no-such-plant")
+            plant(root, "no-such-plant")
+
+    @unittest.skipUnless(GODOT, "needs Godot 4.8: set GODOT")
+    def test_the_check_passes_on_the_fixture(self):
+        self.assertEqual(self.check(self.game_repo()), [])
+
+    @unittest.skipUnless(GODOT, "needs Godot 4.8: set GODOT")
+    def test_the_check_fails_on_holes_in_the_tests(self):
+        harmless = {"breaks": "a comment changes", "file": "game/main.gd", "old": "extends Node2D\n", "new": "extends Node2D\n# planted\n"}
+        config_only = {"breaks": "a missing test", "file": "ludwright.json", "old": '"tests": [', "new": '"tests": ["tests/missing_test.gd", ', "caught_by": "config"}
+        cases = {
+            "a plant no test catches": ({"harmless": harmless, "never-wins": NEVER_WINS}, "harmless: no test caught it"),
+            "a test no plant fails": ({"missing-test": config_only}, "tests/game_test.gd failed on no plant"),
+            "a plant that says the wrong thing": ({"never-wins": {**NEVER_WINS, "expect": {"verdict": "REPLAN", "reason": "x"}}}, "never-wins: tests/game_test.gd says FAIL"),
+            "a config plant the config check lets through": ({"never-wins": NEVER_WINS, "harmless": {**harmless, "caught_by": "config"}}, "harmless: the config check let it through"),
+        }
+        for case, (plants, problem) in cases.items():
+            with self.subTest(case):
+                problems = self.check(self.game_repo(plants))
+                self.assertTrue(any(p.startswith(problem) for p in problems), problems)
+
+    @unittest.skipUnless(GODOT, "needs Godot 4.8: set GODOT")
+    def test_the_check_needs_the_game_to_pass_first(self):
+        root = self.game_repo()
+        plant(root, "never-wins")
+        problems = self.check(root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("every test must pass before plants mean anything", problems[0])
 
 
 if __name__ == "__main__":

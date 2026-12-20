@@ -1,0 +1,74 @@
+{
+  "hang": {
+    "breaks": "the game freezes forever once play starts",
+    "file": "game/main.gd",
+    "old": "\tframes += 1\n",
+    "new": "\tframes += 1\n\twhile frames > 40:\n\t\tpass\n",
+    "caught_by": "tests",
+    "expect": {
+      "verdict": "FAIL",
+      "reason": "still running after"
+    },
+    "block": "runner"
+  },
+  "unknown-checkpoint": {
+    "breaks": "the test names a checkpoint the contract doesn't have",
+    "file": "tests/game_test.gd",
+    "old": "checkpoint(\"COMPLETION\"",
+    "new": "checkpoint(\"FINISHED\"",
+    "caught_by": "tests",
+    "expect": {
+      "verdict": "REPLAN",
+      "reason": "unknown checkpoint FINISHED"
+    },
+    "block": "verdicts"
+  },
+  "no-progress-state": {
+    "breaks": "the game stops publishing its progress",
+    "file": "game/main.gd",
+    "old": "\t\t\"progress\": {\"x\": snappedf(x, 0.1), \"goal_x\": GOAL_X},\n",
+    "new": "",
+    "caught_by": "tests",
+    "expect": {
+      "verdict": "FAIL",
+      "reason": "START not reached"
+    },
+    "block": "state contract"
+  },
+  "never-wins": {
+    "breaks": "the box reaches the goal but the game never says you won",
+    "file": "game/main.gd",
+    "old": "\t\t\tscreen = \"won\"\n",
+    "new": "\t\t\tpass\n",
+    "caught_by": "tests",
+    "expect": {
+      "verdict": "FAIL",
+      "reason": "COMPLETION not reached"
+    },
+    "block": "evaluator"
+  },
+  "web-only": {
+    "breaks": "input is ignored in the web export only; headless, the game still works",
+    "file": "game/main.gd",
+    "old": "Input.is_action_pressed(\"move_right\")",
+    "new": "Input.is_action_pressed(\"move_right\") and not OS.has_feature(\"web\")",
+    "caught_by": "web",
+    "block": "dev builds"
+  },
+  "old-decision-edited": {
+    "breaks": "an old line of DECISIONS.md is rewritten",
+    "file": "DECISIONS.md",
+    "old": "\n- 20",
+    "new": "\n- (rewritten) 20",
+    "caught_by": "gates",
+    "block": "CI"
+  },
+  "missing-test": {
+    "breaks": "ludwright.json names a test file that isn't there",
+    "file": "ludwright.json",
+    "old": "\"tests\": [",
+    "new": "\"tests\": [\"tests/missing_test.gd\", ",
+    "caught_by": "config",
+    "block": "game repos"
+  }
+}

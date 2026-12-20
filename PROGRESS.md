@@ -7,9 +7,9 @@ PLAN.md has what each part builds; DECISIONS.md has the reasons.
 
 ## Now
 
-- Last step: 2.17 Part 2's gate, passed (PR #22).
-- Next step: 3.1 Planted bugs from a file.
-- Waiting on Harsh: merge pull request #22, which records the gate and Part 3's steps; then, before 3.2, create the private task repo (Part 3's list).
+- Last step: 3.1 Planted bugs from a file (PR #23).
+- Next step: 3.2 T1 Pong, once the task repo exists.
+- Waiting on Harsh: merge pull request #23, and create the private repo hprewa/wrightbench-tasks with the Claude GitHub app given access, which 3.2 needs. After the merge, the demo moves its pin and gets its own plants.json, which its CI then checks.
 - Prod: this repo has none. The demo's, https://hprewa.itch.io/ludwright-demo, served f8bdd50 (the merge of its step 1.5) when last checked, on 2026-12-20.
 - Dev builds: none from this repo. The demo's: https://hprewa.github.io/ludwright-demo/.
 - Runs: none published from this repo. The demo's, with its planted runs: https://hprewa.github.io/ludwright-demo/evaluator/.
@@ -77,7 +77,8 @@ Status: done. Done when, and Harsh's gate: PLAN.md.
 
 Status: in progress. Done when, and Harsh's gate: PLAN.md. The tasks live in a private repo of their own (SPEC.md, "Where WrightBench's tasks live"), so their hidden tests stay hidden.
 
-- [ ] 3.1 Planted bugs from a file: tools/plant.py reads each game's own plants.json (the fixture's and the demo's seven move there), and a new check runs every plant and fails unless every hidden test fails on at least one plant and every plant is caught by at least one test
+- [x] 3.1 Planted bugs from a file: tools/plant.py reads each game's own plants.json (the fixture's and the demo's seven move there), and a new check runs every plant and fails unless every hidden test fails on at least one plant and every plant is caught by at least one test
+  - PR #23. tools/plant.py now reads the game repo's plants.json: each plant's file, exact old and new text, what catches it (tests, config, web or gates), and for the tests what the first failing test says. `check` runs the hidden tests on a fresh copy of the repo, then once per plant; it passes only if the game passes as it is, every plant the tests or the config check should catch is caught and says what it should, and every hidden test fails on at least one plant. Plants for the browser plays and the DECISIONS.md gate are listed, not run. The game workflow's tests job runs it when a game has plants.json. The seven built-in plants moved to tests/fixtures/game_repo/plants.json, unchanged; `check` passes on it (four caught by the test, one by the config check, two left to CI). tests/test_plant.py: the check passes on the fixture and fails on a plant no test catches, a test no plant fails (it fails if that rule is taken out of the check), a plant that says the wrong thing, a config plant the config check lets through, and a game that fails to begin with; a broken plants.json is explained. tests/test_blocks.py reads the fixture's plants. Also fixed: `conductor.py start` read the next step from the working tree, so it started 3.1 from PR #22's branch before #22 was merged; it now reads PROGRESS.md as main has it, and tests/test_conductor.py fails on the old code.
 - [ ] Harsh creates the private repo hprewa/wrightbench-tasks, with the Claude GitHub app given access to it
 - [ ] 3.2 T1 Pong in the task repo: its prompt, a hand-written reference game, hidden tests (headless and in the browser, through the state contract) and 5 planted bugs; the repo's CI runs Ludwright's game workflow on the reference with nothing published, and passes only if the reference passes 100% and the plants check passes
 - [ ] Harsh creates two itch.io pages left in Draft, which only he can open (wrightbench-t1-pong and wrightbench-t2-platformer), and adds the task repo's BUTLER_API_KEY secret

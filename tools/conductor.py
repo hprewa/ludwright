@@ -187,12 +187,13 @@ def cmd_next(args):
 
 
 def cmd_start(args):
-    step = next_step(parse_progress(PROGRESS.read_text()))
-    if not step:
-        sys.exit("No open step of ours: see `next`.")
     if sh("git", "status", "--porcelain"):
         sys.exit("The working tree has changes: commit or drop them first.")
     sh("git", "fetch", "-q", "origin", "main")
+    # The step comes from PROGRESS.md as main has it: a step on an unmerged branch isn't started.
+    step = next_step(parse_progress(sh("git", "show", f"origin/main:{PROGRESS}")))
+    if not step:
+        sys.exit("No open step of ours on main: see `next`. Is the pull request that adds it merged?")
     branch = branch_name(step)
     sh("git", "checkout", "-q", "-B", branch, "origin/main")
     print(f"Step {step['id']}: {step['text']}\nBranch {branch}, from origin/main {sh('git', 'rev-parse', '--short', 'HEAD')}")

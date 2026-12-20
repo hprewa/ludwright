@@ -1,10 +1,16 @@
 """The conductor's offline parts: reading PROGRESS.md, naming branches and links, the handover card."""
 
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 from tools.conductor import (branch_name, dev_url, handover, is_prod_job, next_step, parse_progress,
                              repo_from_url, waiting_on_harsh)
+
+REPO = Path(__file__).resolve().parent.parent
 
 SAMPLE = """# Progress
 
@@ -83,6 +89,24 @@ class ConductorTest(unittest.TestCase):
         self.assertEqual(card.splitlines()[-1], "Merging the pull request is your approval.")
         no_itch = handover(step, "https://pr/1", "https://dev/", [], ["built: a check"])
         self.assertEqual(no_itch.splitlines()[-1], "Play the dev build. Merging the pull request is your approval.")
+
+    def test_start_takes_the_step_from_main_not_from_an_unmerged_branch(self):
+        root = Path(tempfile.mkdtemp(prefix="ludwright-start-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        git = lambda *a, cwd=root / "work": subprocess.run(["git", *a], cwd=cwd, capture_output=True, text=True, check=True)
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(root / "origin.git")], check=True)
+        subprocess.run(["git", "clone", "-q", str(root / "origin.git"), str(root / "work")], check=True, capture_output=True)
+        git("config", "user.email", "t@example.com"), git("config", "user.name", "t")
+        progress = root / "work" / "PROGRESS.md"
+        progress.write_text("# Progress\n\n## Part 2: Harness\n\n- [x] 2.1 Done already\n")
+        git("add", "-A"), git("commit", "-qm", "main"), git("push", "-q", "origin", "HEAD:main")
+        git("checkout", "-qb", "claude/unmerged")
+        progress.write_text(progress.read_text() + "- [ ] 2.2 Written on a branch not merged yet\n")
+        git("commit", "-qam", "unmerged")
+        run = subprocess.run([sys.executable, str(REPO / "tools" / "conductor.py"), "start"], cwd=root / "work", capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("No open step of ours on main", run.stderr)
+        self.assertEqual(git("branch", "--show-current").stdout.strip(), "claude/unmerged")
 
     def test_handover_refuses_an_unknown_mark(self):
         step = next_step(parse_progress(SAMPLE))
