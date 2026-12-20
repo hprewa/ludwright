@@ -86,6 +86,12 @@ def dev_url(repo, branch):
     return f"https://{owner.lower()}.github.io/{name}/dev/{re.sub(r'[^A-Za-z0-9._-]', '-', branch)}/"
 
 
+def evaluator_url(repo, run_id):
+    """The run's page in the evaluator on the repo's GitHub Pages site (tools/record_pages.sh)."""
+    owner, name = repo.split("/")
+    return f"https://{owner.lower()}.github.io/{name}/evaluator/#run={run_id}"
+
+
 def is_prod_job(name):
     """The prod job, also inside the game workflow, where GitHub names it 'game / prod'."""
     return name.split(" / ")[-1] == "prod"
@@ -103,12 +109,15 @@ def game_config():
         sys.exit(str(e))
 
 
-def handover(step, pr_url, dev, ci, lines, itch=None):
+def handover(step, pr_url, dev, ci, lines, itch=None, evaluator=None):
     """The message posted when a step is ready. `lines` are 'mark: text', mark one of MARKS.
-    `dev` is the dev link, None in a repo with no game; `itch` the prod page, if any."""
+    `dev` is the dev link, None in a repo with no game; `itch` the prod page, if any;
+    `evaluator` the run's page in the evaluator, in a game repo."""
     out = [f"**Step {step['id']}: {step['text']}**", ""]
     if dev:
         out.append(f"- Dev build: {dev}")
+    if evaluator:
+        out.append(f"- This run in the evaluator: {evaluator}")
     out.append(f"- Pull request: {pr_url}")
     out.append("- CI: " + (", ".join(f"{name} {result}" for name, result in ci) if ci else "no run yet"))
     out += ["", "| Check | State |", "| --- | --- |"]
@@ -222,7 +231,8 @@ def cmd_handover(args):
     pr = open_pr(repo, branch)
     run = latest_run(repo, branch)
     print(handover(step, pr["html_url"] if pr else "none open", dev_url(repo, branch) if game else None,
-                   run_jobs(repo, run) if run else [], args.line, itch=game["page"] if game else None))
+                   run_jobs(repo, run) if run else [], args.line, itch=game["page"] if game else None,
+                   evaluator=evaluator_url(repo, run["id"]) if game and run else None))
 
 
 def cmd_prod(args):

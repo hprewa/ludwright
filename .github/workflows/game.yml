@@ -24,6 +24,8 @@ name: game
 #   dev     plays the export in headless Chromium with each web test, with the keyboard
 #           and on an emulated phone by touch, publishes it to GitHub Pages under
 #           dev/<branch>/, then plays the live page the same two ways
+#   record  after every run, passed or not: records it for the evaluator (tools/record_run.py),
+#           checks the evaluator shows it, and publishes it to GitHub Pages under runs/
 #   prod    the default branch only, after dev passes, when ludwright.json names an
 #           itch.io page: pushes the same export there with butler and waits until
 #           itch.io serves it
@@ -169,12 +171,14 @@ jobs:
         run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - name: Play the export locally (no cross-origin isolation, as on Pages)
         run: |
+          # Each play's output and screenshot go to web/, for the record job.
           (cd build/web && python3 -m http.server 8000 > /dev/null 2>&1 &)
           sleep 1
+          mkdir -p web
           while IFS= read -r test; do
             name="$(basename "$test" .js)"
-            node .ludwright/tools/check_web.js http://localhost:8000/ "$test" "$name-local.png"
-            node .ludwright/tools/check_web.js http://localhost:8000/ "$test" "$name-local-phone.png" --phone
+            node .ludwright/tools/check_web.js http://localhost:8000/ "$test" "web/$name-local.png" | tee "web/$name-local.log"
+            node .ludwright/tools/check_web.js http://localhost:8000/ "$test" "web/$name-local-phone.png" --phone | tee "web/$name-local-phone.log"
           done < <(python3 .ludwright/tools/game.py get web_tests)
       - name: Publish to GitHub Pages
         if: inputs.deploy
@@ -197,17 +201,66 @@ jobs:
           grep -q "^commit ${GITHUB_SHA::7}$" <<< "$(curl -fsS "${URL}build.txt")" || { echo "Pages is not serving this commit at $URL. Is Pages on, from the gh-pages branch?"; exit 1; }
           while IFS= read -r test; do
             name="$(basename "$test" .js)"
-            node .ludwright/tools/check_web.js "$URL" "$test" "$name-live.png"
-            node .ludwright/tools/check_web.js "$URL" "$test" "$name-live-phone.png" --phone
+            node .ludwright/tools/check_web.js "$URL" "$test" "web/$name-live.png" | tee "web/$name-live.log"
+            node .ludwright/tools/check_web.js "$URL" "$test" "web/$name-live-phone.png" --phone | tee "web/$name-live-phone.log"
           done < <(python3 .ludwright/tools/game.py get web_tests)
           echo "### Dev build: $URL" >> "$GITHUB_STEP_SUMMARY"
-      - name: Keep screenshots
+      - name: Keep the web plays
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: screenshots
-          path: ${{ inputs.path }}/*.png
+          name: web-plays
+          path: ${{ inputs.path }}/web/
           if-no-files-found: ignore
+
+  record:
+    needs: [tests, web, dev]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.path }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ludwright, at the pinned commit
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: ${{ inputs.path }}/.ludwright
+      # Either may be missing when a job stopped early; the record says what ran.
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: results
+          path: ${{ inputs.path }}/results/
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: web-plays
+          path: ${{ inputs.path }}/web/
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Record this run for the evaluator
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY: ${{ inputs.deploy }}
+          JOBS: tests=${{ needs.tests.result }},web=${{ needs.web.result }},dev=${{ needs.dev.result }}
+          LUDWRIGHT: ${{ job.workflow_repository }}@${{ job.workflow_sha }}
+        run: |
+          out="$(.ludwright/tools/record_pages.sh "$DEPLOY" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" \
+            --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --commit "$GITHUB_SHA" \
+            --ludwright "$LUDWRIGHT" --jobs "$JOBS")"
+          echo "$out"
+          url="$(tail -n 1 <<< "$out")"
+          [[ "$url" == https://* ]] && echo "### Evaluator: $url" >> "$GITHUB_STEP_SUMMARY" || true
 
   prod:
     needs: [tests, dev]

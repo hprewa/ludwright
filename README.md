@@ -138,7 +138,8 @@ Two gates hold for this repo and every game repo, whichever agent does the work
 
 The `dev` job publishes each branch's build to the `gh-pages` branch under `dev/<branch>/`
 (`tools/deploy_pages.sh`). Its link, `https://<owner>.github.io/<repo>/dev/<branch, with / as ->/`,
-is in the run's summary, and `https://<owner>.github.io/<repo>/` lists every branch's build. For
+is in the run's summary, and `https://<owner>.github.io/<repo>/` lists every branch's build and
+links the evaluator. For
 the demo: https://hprewa.github.io/ludwright-demo/. This repo publishes none.
 
 ## Prod builds
@@ -148,6 +149,28 @@ build to the game's itch.io page with butler (`tools/push_itch.sh`): the `html5`
 with the commit. It waits until itch.io serves that build. The demo's page is
 https://hprewa.itch.io/ludwright-demo. The butler key is the game repo's GitHub Actions secret
 `BUTLER_API_KEY` and never appears in the code. This repo has no prod.
+
+## Evaluator
+
+Every run of a game repo's CI, passed or not, is recorded for the evaluator, a page on the repo's
+Pages site: `https://<owner>.github.io/<repo>/evaluator/`. It lists every run in a table, newest
+first, with filters by verdict and branch and a search. Opening a run shows its verdict and why,
+links to the CI run, the commit and the branch's dev build (saying whether that's still this
+run's build), and for each test and each web play (keyboard and phone, local and live) its
+checkpoint timeline, final state, log with the errors highlighted, and screenshot. A note on a
+run opens a GitHub issue in the game's repo, prefilled with the run, its verdict and the note.
+
+The game workflow's `record` job does it, after the other jobs (`tools/record_pages.sh`):
+`tools/record_run.py` turns the runner's `results/` and the dev job's `web/` (each web play's
+output and screenshot) into `runs/<run id>/run.json` and a line in `runs/index.json`, and
+`tools/check_evaluator.js` opens the evaluator on that site in headless Chromium and checks it
+shows the run as recorded: the row, the filter, the verdict, the checkpoints, a highlighted
+error when it failed, the screenshots and the note's issue link. Only then is it pushed to the
+`gh-pages` branch. With deploy off, as in this repo's CI, it is recorded and checked but not
+published. The handover card links the step's run in the evaluator. To try it locally:
+`python3 tools/record_run.py <site> --run-id 1 --repo you/game --branch main --commit <sha>`
+from a game repo's root after `python3 .ludwright/tools/game.py test`, then serve `<site>` and
+open `evaluator/`.
 
 ## Conductor
 

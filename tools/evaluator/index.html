@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluator</title>
+<!-- Ludwright's evaluator: every CI run of this repo, and why it passed or failed.
+     Reads runs/index.json and runs/<id>/run.json, written by tools/record_run.py. -->
+<style>
+  :root { color-scheme: light dark; --bg: #fafaf8; --fg: #1d1d1b; --muted: #6b6b66; --line: #e2e1dc; --card: #fff;
+    --pass: #1a7f45; --fail: #c4321f; --replan: #a35c00; --blocked: #5a5a9e; --hl: #fde8e4; --ok: #e5f4ea; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161615; --fg: #ececea; --muted: #9b9b95; --line: #2f2f2c;
+    --card: #1e1e1c; --pass: #4cc27e; --fail: #ff7a66; --replan: #f0a347; --blocked: #a3a3f0; --hl: #4a201a; --ok: #183524; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .25rem; } h2 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; } h3 { font-size: 1rem; margin: 0; }
+  a { color: inherit; } .muted { color: var(--muted); }
+  .filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+  select, input, textarea, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .35rem .5rem; }
+  button { cursor: pointer; } input[type=search] { flex: 1; min-width: 12rem; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  tbody tr { cursor: pointer; } tbody tr:hover { background: var(--bg); }
+  code, pre { font-family: ui-monospace, monospace; font-size: .85rem; }
+  .badge { display: inline-block; font-weight: 600; font-size: .8rem; padding: .05rem .45rem; border-radius: 4px; color: #fff; }
+  .PASS { background: var(--pass); } .FAIL { background: var(--fail); } .REPLAN { background: var(--replan); } .BLOCKED { background: var(--blocked); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .9rem 1rem; margin: .75rem 0; }
+  .why { font-size: 1.05rem; margin: .4rem 0; }
+  .links { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; font-size: .9rem; }
+  .timeline { display: flex; flex-wrap: wrap; gap: .35rem; margin: .6rem 0; }
+  .cp { border: 1px solid var(--line); border-radius: 999px; padding: .1rem .6rem; font-size: .85rem; }
+  .cp.reached { background: var(--ok); border-color: var(--pass); } .cp.failed { background: var(--hl); border-color: var(--fail); font-weight: 600; }
+  .cp.pending { color: var(--muted); border-style: dashed; }
+  details { margin-top: .5rem; } summary { cursor: pointer; color: var(--muted); }
+  pre.log { max-height: 28rem; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .5rem 0; margin: .4rem 0 0; }
+  pre.log span { display: block; padding: 0 .6rem; white-space: pre-wrap; word-break: break-word; }
+  pre.log span.err { background: var(--hl); color: var(--fail); font-weight: 600; } pre.log span.cpl { background: var(--ok); }
+  .plays { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
+  .plays img { width: 100%; border: 1px solid var(--line); border-radius: 4px; background: #000; }
+  textarea { width: 100%; min-height: 5rem; }
+  .empty { padding: 2rem; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<main id="app"><p class="muted">Loading runs...</p></main>
+<script>
+"use strict";
+const app = document.getElementById("app");
+const ORDER = ["START", "READY", "PROGRESS", "COMPLETION"];
+const ERROR_LINE = /(^|\b)(ERROR|SCRIPT ERROR|CHECKPOINT_FAILED|VERDICT REPLAN|Parse Error|USER ERROR|crash|signal \d+|Traceback|browser errors)/i;
+let runs = [];
+
+// Build elements from data with text only, so nothing in a log or a name can run as code.
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) e.append(kid instanceof Node ? kid : String(kid));
+  return e;
+}
+const badge = (v) => el("span", { class: `badge ${v}` }, v);
+const link = (href, text) => el("a", { href, target: "_blank", rel: "noopener" }, text);
+const short = (sha) => (sha || "").slice(0, 7);
+async function getJSON(url) { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); }
+async function getText(url) { const r = await fetch(url, { cache: "no-store" }); return r.ok ? r.text() : null; }
+
+function route() { const m = location.hash.match(/^#run=(\w+)$/); return m ? showRun(m[1]) : showList(); }
+window.addEventListener("hashchange", route);
+
+// ---------- every run, with filters
+
+function showList() {
+  const branches = [...new Set(runs.map((r) => r.branch))].sort();
+  const verdict = el("select", { "aria-label": "Verdict" }, el("option", { value: "" }, "Every verdict"),
+    ...["PASS", "FAIL", "REPLAN", "BLOCKED"].map((v) => el("option", { value: v }, v)));
+  const branch = el("select", { "aria-label": "Branch" }, el("option", { value: "" }, "Every branch"),
+    ...branches.map((b) => el("option", { value: b }, b)));
+  const search = el("input", { type: "search", placeholder: "Search the reason, commit or run", "aria-label": "Search" });
+  const body = el("tbody");
+  const count = el("p", { class: "muted" });
+  function draw() {
+    const q = search.value.trim().toLowerCase();
+    const shown = runs.filter((r) => (!verdict.value || r.verdict === verdict.value) && (!branch.value || r.branch === branch.value)
+      && (!q || [r.reason, r.commit, String(r.run_id), r.branch].join(" ").toLowerCase().includes(q)));
+    body.replaceChildren(...shown.map((r) => el("tr", { onclick: () => { location.hash = `run=${r.run_id}`; }, "data-run": r.run_id },
+      el("td", {}, r.recorded), el("td", {}, r.branch), el("td", {}, el("code", {}, short(r.commit))),
+      el("td", {}, badge(r.verdict)), el("td", {}, r.reason || el("span", { class: "muted" }, "every check passed")),
+      el("td", {}, r.tests), el("td", {}, r.web))));
+    if (!shown.length) body.append(el("tr", {}, el("td", { colspan: 7, class: "empty" }, "No run matches these filters.")));
+    count.textContent = `${shown.length} of ${runs.length} runs, newest first. Open one to see why it passed or failed.`;
+  }
+  for (const c of [verdict, branch]) c.addEventListener("change", draw);
+  search.addEventListener("input", draw);
+  app.replaceChildren(
+    el("h1", {}, "Evaluator"),
+    el("p", { class: "muted" }, "Every CI run of this repo. The verdict comes from the game's own tests and web plays, never from an agent saying it is done. ",
+      el("a", { href: "../" }, "Dev builds")),
+    el("div", { class: "filters" }, verdict, branch, search), count,
+    el("table", {}, el("thead", {}, el("tr", {}, ...["When", "Branch", "Commit", "Verdict", "Why", "Tests", "Web plays"].map((h) => el("th", {}, h)))), body));
+  draw();
+}
+
+// ---------- one run
+
+function timeline(steps) {
+  const seen = new Set(steps.map((s) => s.name));
+  const chips = steps.map((s) => el("span", { class: `cp ${s.reached ? "reached" : "failed"}`, title: s.reason || "" },
+    s.reached ? `${s.name}, frame ${s.frame}` : `${s.name} not reached`));
+  const failed = steps.some((s) => !s.reached);
+  if (failed) for (const n of ORDER.slice(ORDER.indexOf(steps.find((s) => !s.reached).name) + 1))
+    if (!seen.has(n)) chips.push(el("span", { class: "cp pending" }, `${n} not tried`));
+  return chips.length ? el("div", { class: "timeline", "aria-label": "Checkpoint timeline" }, chips) : el("p", { class: "muted" }, "No checkpoint was reached.");
+}
+
+function logBlock(base, name, open) {
+  const pre = el("pre", { class: "log" }, "Loading...");
+  const d = el("details", { open }, el("summary", {}, "Log, errors highlighted"), pre);
+  getText(base + name).then((text) => {
+    if (text == null) { pre.textContent = "The log was not kept."; return; }
+    pre.replaceChildren(...text.replace(/\n$/, "").split("\n").map((line) =>
+      el("span", { class: ERROR_LINE.test(line) ? "err" : /^CHECKPOINT /.test(line) ? "cpl" : null }, line || " ")));
+  });
+  return d;
+}
+
+function stateBlock(base, name) {
+  if (!name) return el("p", { class: "muted" }, "No state was published.");
+  const pre = el("pre", { class: "log" });
+  getJSON(base + name).then((s) => { pre.replaceChildren(el("span", {}, JSON.stringify(s, null, 2))); })
+    .catch(() => { pre.textContent = "The state file could not be read."; });
+  return el("details", {}, el("summary", {}, "Final state the game published"), pre);
+}
+
+async function showRun(id) {
+  let run;
+  try { run = await getJSON(`../runs/${id}/run.json`); }
+  catch (e) { app.replaceChildren(el("p", {}, el("a", { href: "#" }, "Every run")), el("p", {}, `Run ${id} isn't recorded here.`)); return; }
+  const base = `../runs/${id}/`;
+  const serves = el("span", { class: "muted" });
+  if (run.dev_url) getText(run.dev_url + "build.txt").then((t) => {
+    const c = t && (t.match(/^commit (\w+)/m) || [])[1];
+    serves.textContent = c ? (c === short(run.commit) ? " (this run's build)" : ` (now serves ${c}, a later commit)`) : " (no build there now)";
+  });
+  const note = el("textarea", { placeholder: "What you saw, and what should change. Opens a prefilled GitHub issue.", "aria-label": "Note" });
+  const openIssue = () => {
+    const title = `Run ${run.run_id} (${run.branch}, ${short(run.commit)}): ${run.verdict}`;
+    const body = [`Run: ${run.url}`, `Evaluator: ${location.href}`, `Branch: ${run.branch}, commit ${run.commit}`,
+      `Verdict: ${run.verdict}${run.reason ? `: ${run.reason}` : ""}`, `Ludwright: ${run.ludwright}`, "", "## Note", "", note.value.trim()].join("\n");
+    window.open(`https://github.com/${run.repo}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`, "_blank", "noopener");
+  };
+  app.replaceChildren(
+    el("p", {}, el("a", { href: "#" }, "Every run")),
+    el("h1", {}, `Run ${run.run_id}`, run.attempt > 1 ? `, attempt ${run.attempt}` : ""),
+    el("p", { class: "muted" }, `${run.branch}, commit `, el("code", {}, short(run.commit)), `, recorded ${run.recorded}`),
+    el("div", { class: "card" },
+      el("div", {}, badge(run.verdict)), el("p", { class: "why" }, run.reason || "Every test and web play passed."),
+      el("div", { class: "links" }, link(run.url, "CI run and its jobs"), link(`https://github.com/${run.repo}/commit/${run.commit}`, "The commit"),
+        run.dev_url ? el("span", {}, link(run.dev_url, "Play the dev build"), serves) : el("span", { class: "muted" }, "No dev build"),
+        el("span", { class: "muted" }, `Ludwright ${run.ludwright.replace(/@(\w{7})\w*/, "@$1")}`)),
+      el("p", { class: "muted" }, "Jobs: ", Object.entries(run.jobs).map(([j, r]) => `${j} ${r}`).join(", "))),
+    el("h2", {}, "Hidden tests"),
+    run.tests.length ? el("div", {}, run.tests.map((t) => el("div", { class: "card" },
+      el("h3", {}, badge(t.verdict), " ", el("code", {}, t.test)),
+      t.reason ? el("p", { class: "why" }, t.reason) : null,
+      timeline(t.timeline), stateBlock(base, t.state), logBlock(base, t.log, t.verdict !== "PASS"))))
+      : el("p", { class: "muted" }, "No test ran in this run: see the reason above."),
+    el("h2", {}, "Web plays"),
+    run.web.length ? el("div", { class: "plays" }, run.web.map((w) => el("div", { class: "card" },
+      el("h3", {}, badge(w.verdict), ` ${w.where}, ${w.device}`),
+      w.screenshot ? el("a", { href: base + w.screenshot, target: "_blank" }, el("img", { src: base + w.screenshot, alt: `Screenshot: ${w.test}, ${w.where}, ${w.device}`, loading: "lazy" }))
+        : el("p", { class: "muted" }, "No screenshot."),
+      w.reason ? el("p", {}, w.reason) : null, timeline(w.timeline), logBlock(base, w.log, w.verdict !== "PASS"))))
+      : el("p", { class: "muted" }, "No web play ran: they run after the tests and the export pass."),
+    el("h2", {}, "Your note"),
+    el("div", { class: "card" }, note, el("p", {}, el("button", { onclick: openIssue }, "Open a GitHub issue with this note"))));
+  window.scrollTo(0, 0);
+}
+
+getJSON("../runs/index.json").then((list) => { runs = list; route(); })
+  .catch(() => app.replaceChildren(el("h1", {}, "Evaluator"), el("p", { class: "empty" }, "No run is recorded yet. CI records every run of this repo here.")));
+</script>
+</body>
+</html>

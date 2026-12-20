@@ -62,9 +62,11 @@ class ConductorTest(unittest.TestCase):
     def test_handover_card(self):
         step = next_step(parse_progress(SAMPLE))
         card = handover(step, "https://pr/1", "https://dev/", [("tests", "success"), ("dev", "success")],
-                        ["built: win text changed", "not assessed: how it feels"], itch="https://you.itch.io/game")
+                        ["built: win text changed", "not assessed: how it feels"], itch="https://you.itch.io/game",
+                        evaluator="https://you.github.io/game/evaluator/#run=42")
         self.assertIn("**Step 2.9a: Dummy step, run by the conductor**", card)
         self.assertIn("- Dev build: https://dev/", card)
+        self.assertIn("- This run in the evaluator: https://you.github.io/game/evaluator/#run=42", card)
         self.assertIn("- CI: tests success, dev success", card)
         self.assertIn("| win text changed | built |", card)
         self.assertIn("| how it feels | not assessed |", card)
@@ -77,6 +79,7 @@ class ConductorTest(unittest.TestCase):
         step = next_step(parse_progress(SAMPLE))
         card = handover(step, "https://pr/1", None, [("ludwright", "success")], ["built: a check"])
         self.assertNotIn("Dev build", card)
+        self.assertNotIn("evaluator", card)
         self.assertEqual(card.splitlines()[-1], "Merging the pull request is your approval.")
         no_itch = handover(step, "https://pr/1", "https://dev/", [], ["built: a check"])
         self.assertEqual(no_itch.splitlines()[-1], "Play the dev build. Merging the pull request is your approval.")
