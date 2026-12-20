@@ -6,12 +6,16 @@ Needs Godot 4.8 (see tests/test_runner.py).
 """
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
+import runner.run as runner_run
 from runner.run import main, run_test
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -58,6 +62,15 @@ class FailureCasesTest(unittest.TestCase):
         self.assertIsNone(record["exit_code"])
         self.assertLess(record["duration_s"], 15)
         # The runner killed Godot: nothing is still running the hang game.
+        left = subprocess.run(["pgrep", "-f", str(FIXTURES / "hang_game")], capture_output=True)
+        self.assertEqual(left.stdout, b"")
+
+    def test_hanging_game_is_killed_without_process_groups(self):
+        # As on Windows, where WrightBench's runs happen: no os.killpg.
+        with mock.patch.object(runner_run, "os", SimpleNamespace(**{k: getattr(os, k) for k in dir(os) if k != "killpg"})):
+            record = self.run_game("hang_game", timeout=5)
+        self.assertEqual(record["outcome"], "timeout")
+        self.assertLess(record["duration_s"], 15)
         left = subprocess.run(["pgrep", "-f", str(FIXTURES / "hang_game")], capture_output=True)
         self.assertEqual(left.stdout, b"")
 

@@ -230,6 +230,15 @@ START, READY, PROGRESS and COMPLETION; web tests play the same plan in a browser
 extend `contract/wright_test.gd`. The demo, in its own repo, is the smallest game that keeps it;
 `tests/fixtures/game_repo` is a frozen copy of it, which Ludwright's own tests and CI run.
 
+## WrightBench runs
+
+`bench/` runs a system on a task and scores it (bench/README.md). A run starts with one prompt to
+a fresh Claude Code, pointing at `bench/START.md`, which holds all of its setup; the tasks' prompts
+are in `bench/tasks/`. `bench/handback.ps1` packs what the system made with its session's
+transcript, on Windows, where runs happen; `bench/score.py` plays it with the task's hidden tests
+from the private task repo, headless and in a browser, and reads the transcript for model, tokens,
+minutes and the times a person stepped in.
+
 ## Licence
 
 MIT: see `LICENSE`. Each game made with Ludwright lives in its own repo, under a licence its developer chooses.

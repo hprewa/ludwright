@@ -114,13 +114,17 @@ def _run_godot(godot, test, project_dir, timeout, logs_dir, started):
         cmd = [godot, "--headless", "--path", str(project_dir or empty), "-s", str(test)]
         t0 = time.monotonic()
         with open(log_path, "w") as log:
-            # Own process group, so a timeout kills Godot and anything it started.
+            # Own process group, so a timeout kills Godot and anything it started. Windows has
+            # no process groups to kill (WrightBench's runs happen there): Godot alone is killed.
             proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True, env=env)
             try:
                 exit_code = proc.wait(timeout=timeout)
                 timed_out = False
             except subprocess.TimeoutExpired:
-                os.killpg(proc.pid, signal.SIGKILL)
+                if hasattr(os, "killpg"):
+                    os.killpg(proc.pid, signal.SIGKILL)
+                else:
+                    proc.kill()
                 proc.wait()
                 exit_code = None
                 timed_out = True
