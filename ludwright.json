@@ -1,6 +1,0 @@
-{
-  "game": "games/contract_demo",
-  "tests": ["contract/demo_test.gd"],
-  "web_tests": ["contract/demo_web.js"],
-  "itch": "https://hprewa.itch.io/ludwright-demo"
-}

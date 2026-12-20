@@ -1,9 +1,10 @@
 """ludwright.json: how a game repo tells Ludwright's CI where its game, tests and itch.io page are.
 
 tools/game.py reads it, and runs the game's tests. These tests plant good and bad configs,
-read this repo's own config, and run a game repo that is not Ludwright: the demo copied into
-a temporary repo with Ludwright's contract beside it in .ludwright/, the way the game workflow
-(.github/workflows/game.yml) lays a game repo out. That last test needs Godot 4.8 (GODOT).
+read the config of Ludwright's fixture game repo (tests/fixtures/game_repo), and run that repo
+from outside Ludwright: copied to a temporary folder with Ludwright beside it in .ludwright/,
+the way the game workflow (.github/workflows/game.yml) lays a game repo out. That last test
+needs Godot 4.8 (GODOT).
 """
 
 import json
@@ -18,6 +19,7 @@ from tools.game import ConfigError, load
 
 REPO = Path(__file__).resolve().parent.parent
 GAME_PY = REPO / "tools" / "game.py"
+FIXTURE = REPO / "tests" / "fixtures" / "game_repo"
 WEB_PRESET = '[preset.0]\n\nname="Web"\nplatform="Web"\n'
 GOOD = {
     "game": "game",
@@ -96,13 +98,14 @@ class GameConfigTest(unittest.TestCase):
         (root / "game" / "export_presets.cfg").write_text('[preset.0]\n\nname="Linux"\nplatform="Linux"\n')
         self.assertIn("no Web export preset", self.problem(root))
 
-    def test_this_repos_config(self):
-        config = load(REPO)
-        self.assertEqual(config["game"], "games/contract_demo")
-        self.assertEqual(config["tests"], ["contract/demo_test.gd"])
-        self.assertEqual(config["web_tests"], ["contract/demo_web.js"])
-        self.assertEqual((config["itch"], config["page"]),
-                         ("hprewa/ludwright-demo", "https://hprewa.itch.io/ludwright-demo"))
+    def test_the_fixtures_config(self):
+        self.assertEqual(load(FIXTURE), {
+            "game": "game",
+            "tests": ["tests/game_test.gd"],
+            "web_tests": ["tests/game_web.js"],
+            "itch": "",
+            "page": "",
+        })
 
     def test_cli_for_scripts(self):
         root = self.repo({**GOOD, "web_tests": ["tests/game_web.js", "tests/game_web.js"]})
@@ -116,31 +119,26 @@ class GameConfigTest(unittest.TestCase):
         self.assertIn("the page's address", bad.stderr)
 
     def test_a_game_repo_that_is_not_ludwright(self):
-        """The demo in a repo of its own: its tests extend ../.ludwright/contract/wright_test.gd."""
-        root = self.repo(None)
-        shutil.rmtree(root / "game")
-        shutil.copytree(REPO / "games" / "contract_demo", root / "game", ignore=shutil.ignore_patterns(".godot"))
-        shutil.copytree(REPO / "contract", root / ".ludwright" / "contract")
-        demo = (REPO / "contract" / "demo_test.gd").read_text()
-        self.assertTrue(demo.startswith('extends "wright_test.gd"\n'))
-        demo = demo.replace('extends "wright_test.gd"', 'extends "../.ludwright/contract/wright_test.gd"', 1)
-        (root / "tests" / "game_test.gd").write_text(demo)
+        """The fixture game repo on its own: its test extends ../.ludwright/contract/wright_test.gd."""
+        root = Path(tempfile.mkdtemp(prefix="ludwright-game-")) / "repo"
+        self.addCleanup(shutil.rmtree, root.parent)
+        shutil.copytree(FIXTURE, root, ignore=shutil.ignore_patterns(".godot"))
+        (root / ".ludwright").symlink_to(REPO)
+        test = (root / "tests" / "game_test.gd").read_text()
+        self.assertTrue(test.startswith('extends "../.ludwright/contract/wright_test.gd"\n'))
         # A planted bug in the test's expectations: progress never goes negative.
-        (root / "tests" / "wrong_test.gd").write_text(
-            demo.replace("state.progress.x > 0, 60", "state.progress.x < 0, 30", 1))
-        (root / "ludwright.json").write_text(json.dumps({**GOOD, "tests": ["tests/game_test.gd"]}))
+        (root / "tests" / "wrong_test.gd").write_text(test.replace("state.progress.x > 0, 60", "state.progress.x < 0, 30", 1))
 
-        run = subprocess.run([sys.executable, str(GAME_PY), "test"], cwd=root, capture_output=True, text=True)
+        run = subprocess.run([sys.executable, ".ludwright/tools/game.py", "test"], cwd=root, capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         self.assertIn("PASS tests/game_test.gd: START READY PROGRESS COMPLETION", run.stdout)
         record = json.loads((root / "results" / "results.jsonl").read_text())
         self.assertEqual((record["test"], record["project"], record["verdict"]), ("tests/game_test.gd", "game", "PASS"))
 
-        (root / "ludwright.json").write_text(json.dumps({**GOOD, "tests": ["tests/game_test.gd", "tests/wrong_test.gd"]}))
-        run = subprocess.run([sys.executable, str(GAME_PY), "test"], cwd=root, capture_output=True, text=True)
+        (root / "ludwright.json").write_text(json.dumps({**GOOD, "itch": None, "tests": ["tests/game_test.gd", "tests/wrong_test.gd"]}))
+        run = subprocess.run([sys.executable, ".ludwright/tools/game.py", "test"], cwd=root, capture_output=True, text=True)
         self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
         self.assertIn("FAIL tests/wrong_test.gd: PROGRESS", run.stdout)
-
 
 if __name__ == "__main__":
     unittest.main()

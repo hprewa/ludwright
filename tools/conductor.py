@@ -1,7 +1,9 @@
 """The conductor's mechanics: one PROGRESS.md step through branch, PR, dev link and prod.
 
-Run from the repo root. Each command prints what it found; the conductor skill
-(.agents/skills/conductor/SKILL.md) says when to run which.
+Works in any repo with a PROGRESS.md: Ludwright's own, or a game's, which also has a
+ludwright.json (tools/game.py), so it has a dev build and, with an itch.io page, prod.
+Run from the repo's root; the repo is origin's. Each command prints what it found; the
+conductor skill (.agents/skills/conductor/SKILL.md) says when to run which.
 
     python3 tools/conductor.py next              the next step, and what waits on Harsh
     python3 tools/conductor.py start             a fresh branch for it from origin/main
@@ -22,8 +24,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO = "hprewa/ludwright"
-PAGES = "https://hprewa.github.io/ludwright"
 PROGRESS = Path("PROGRESS.md")
 ITEM = re.compile(r"^- \[( |x)\] (.*)$")
 STEP_ID = re.compile(r"^(\d+\.\d+[a-z]?) (.*)$")
@@ -72,8 +72,18 @@ def branch_name(item):
     return f"claude/part{item['id'].replace('.', '-')}-{'-'.join(words)}"
 
 
-def dev_url(branch):
-    return f"{PAGES}/dev/{re.sub(r'[^A-Za-z0-9._-]', '-', branch)}/"
+def repo_from_url(url):
+    """owner/name from a git remote URL (https, ssh, or a proxy's path ending in owner/name)."""
+    m = re.search(r"[/:]([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$", url.strip())
+    if not m:
+        raise ValueError(f"not a GitHub repo URL: {url!r}")
+    return f"{m[1]}/{m[2]}"
+
+
+def dev_url(repo, branch):
+    """The branch's dev build on the repo's GitHub Pages site (tools/deploy_pages.sh)."""
+    owner, name = repo.split("/")
+    return f"https://{owner.lower()}.github.io/{name}/dev/{re.sub(r'[^A-Za-z0-9._-]', '-', branch)}/"
 
 
 def is_prod_job(name):
@@ -81,16 +91,25 @@ def is_prod_job(name):
     return name.split(" / ")[-1] == "prod"
 
 
-def itch_page():
-    """The itch.io page ludwright.json names (tools/game.py reads it)."""
+def game_config():
+    """The repo's ludwright.json, checked by tools/game.py, or None in a repo with no game."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from game import load
-    return load(".")["page"] or "none: ludwright.json names no itch.io page"
+    from game import CONFIG, ConfigError, load
+    if not Path(CONFIG).exists():
+        return None
+    try:
+        return load(".")
+    except ConfigError as e:
+        sys.exit(str(e))
 
 
-def handover(step, pr_url, dev, ci, lines):
-    """The message posted with the dev link. `lines` are 'mark: text', mark one of MARKS."""
-    out = [f"**Step {step['id']}: {step['text']}**", "", f"- Dev build: {dev}", f"- Pull request: {pr_url}"]
+def handover(step, pr_url, dev, ci, lines, itch=None):
+    """The message posted when a step is ready. `lines` are 'mark: text', mark one of MARKS.
+    `dev` is the dev link, None in a repo with no game; `itch` the prod page, if any."""
+    out = [f"**Step {step['id']}: {step['text']}**", ""]
+    if dev:
+        out.append(f"- Dev build: {dev}")
+    out.append(f"- Pull request: {pr_url}")
     out.append("- CI: " + (", ".join(f"{name} {result}" for name, result in ci) if ci else "no run yet"))
     out += ["", "| Check | State |", "| --- | --- |"]
     for line in lines:
@@ -99,8 +118,11 @@ def handover(step, pr_url, dev, ci, lines):
         if mark not in MARKS:
             raise ValueError(f"mark must be one of {', '.join(MARKS)}: {line!r}")
         out.append(f"| {text.strip()} | {mark} |")
-    out += ["", "Not yet played by a person.", "",
-            "Play the dev build. Merging the pull request is your approval: it publishes prod to itch.io."]
+    approval = "Merging the pull request is your approval" + (f": it publishes prod to {itch}." if itch else ".")
+    if dev:
+        out += ["", "Not yet played by a person.", "", f"Play the dev build. {approval}"]
+    else:
+        out += ["", approval]
     return "\n".join(out)
 
 
@@ -122,19 +144,25 @@ def current_branch():
     return sh("git", "rev-parse", "--abbrev-ref", "HEAD")
 
 
-def open_pr(branch):
-    owner = REPO.split("/")[0]
-    prs = gh(f"repos/{REPO}/pulls?state=open&head={owner}:{branch}")
+def this_repo():
+    try:
+        return repo_from_url(sh("git", "remote", "get-url", "origin"))
+    except ValueError as e:
+        sys.exit(str(e))
+
+
+def open_pr(repo, branch):
+    prs = gh(f"repos/{repo}/pulls?state=open&head={repo.split('/')[0]}:{branch}")
     return prs[0] if prs else None
 
 
-def latest_run(branch):
-    runs = gh(f"repos/{REPO}/actions/runs?branch={branch}&per_page=1")["workflow_runs"]
+def latest_run(repo, branch):
+    runs = gh(f"repos/{repo}/actions/runs?branch={branch}&per_page=1")["workflow_runs"]
     return runs[0] if runs else None
 
 
-def run_jobs(run):
-    jobs = gh(f"repos/{REPO}/actions/runs/{run['id']}/jobs")["jobs"]
+def run_jobs(repo, run):
+    jobs = gh(f"repos/{repo}/actions/runs/{run['id']}/jobs")["jobs"]
     return [(j["name"], j["conclusion"] or j["status"]) for j in jobs]
 
 
@@ -162,26 +190,27 @@ def cmd_start(args):
 
 
 def cmd_pr(args):
-    branch = current_branch()
-    pr = open_pr(branch)
+    repo, branch = this_repo(), current_branch()
+    pr = open_pr(repo, branch)
     if not pr:
-        pr = gh(f"repos/{REPO}/pulls", "-X", "POST", "-f", "base=main", "-f", f"head={branch}",
+        pr = gh(f"repos/{repo}/pulls", "-X", "POST", "-f", "base=main", "-f", f"head={branch}",
                 "-f", f"title={args.title}", "-F", f"body=@{args.body_file}")
     print(pr["html_url"])
 
 
 def cmd_status(args):
-    branch = args.branch or current_branch()
-    run = latest_run(branch)
-    pr = open_pr(branch)
-    print(f"Branch {branch}")
+    repo, branch = this_repo(), args.branch or current_branch()
+    run = latest_run(repo, branch)
+    pr = open_pr(repo, branch)
+    print(f"{repo}, branch {branch}")
     if run:
         print(f"CI run {run['html_url']} ({run['head_sha'][:7]}): {run['status']} {run['conclusion'] or ''}".rstrip())
-        for name, result in run_jobs(run):
+        for name, result in run_jobs(repo, run):
             print(f"  {name}: {result}")
     else:
         print("CI: no run yet")
-    print(f"Dev build: {dev_url(branch)}")
+    if game_config():
+        print(f"Dev build: {dev_url(repo, branch)}")
     print(f"Pull request: {pr['html_url'] if pr else 'none open'}")
 
 
@@ -189,31 +218,39 @@ def cmd_handover(args):
     step = next_step(parse_progress(PROGRESS.read_text()))
     if args.step:
         step = next(i for i in parse_progress(PROGRESS.read_text()) if i["id"] == args.step)
-    branch = current_branch()
-    pr = open_pr(branch)
-    run = latest_run(branch)
-    print(handover(step, pr["html_url"] if pr else "none open", dev_url(branch),
-                   run_jobs(run) if run else [], args.line))
+    repo, branch, game = this_repo(), current_branch(), game_config()
+    pr = open_pr(repo, branch)
+    run = latest_run(repo, branch)
+    print(handover(step, pr["html_url"] if pr else "none open", dev_url(repo, branch) if game else None,
+                   run_jobs(repo, run) if run else [], args.line, itch=game["page"] if game else None))
 
 
 def cmd_prod(args):
     """The newest run on main, its jobs, and the itch.io build its prod job reported."""
-    run = latest_run("main")
+    repo, game = this_repo(), game_config()
+    run = latest_run(repo, "main")
     if not run:
         sys.exit("No run on main yet.")
     print(f"main {run['head_sha'][:7]}: {run['head_commit']['message'].splitlines()[0]}")
     print(f"CI run {run['html_url']}: {run['status']} {run['conclusion'] or ''}".rstrip())
-    jobs = gh(f"repos/{REPO}/actions/runs/{run['id']}/jobs")["jobs"]
+    jobs = gh(f"repos/{repo}/actions/runs/{run['id']}/jobs")["jobs"]
     for job in jobs:
         print(f"  {job['name']}: {job['conclusion'] or job['status']}")
     prod = next((j for j in jobs if is_prod_job(j["name"])), None)
     if prod and prod["conclusion"] == "success":
-        log = sh("gh", "api", f"repos/{REPO}/actions/jobs/{prod['id']}/logs", check=False)
+        log = sh("gh", "api", f"repos/{repo}/actions/jobs/{prod['id']}/logs", check=False)
         served = [ln.split("prod: ", 1)[1] for ln in log.splitlines() if "prod: " in ln and "serves" in ln]
         print(f"Prod: {served[-1] if served else 'pushed, but no serves line in the log'}")
         if served and not served[-1].endswith(run["head_sha"][:7]):
             sys.exit("Prod does not serve main's commit.")
-    print(f"Dev build of main: {dev_url('main')}\nItch.io: {itch_page()}")
+    if not game:
+        print("No game in this repo, so no dev build and no prod: main's run is the check.")
+        return
+    if not prod and run["status"] != "completed":
+        print("Prod: not started yet; the run is still going. Run this again when it ends.")
+    elif not prod:
+        print("Prod: none in this run" + ("" if game["page"] else ": ludwright.json names no itch.io page"))
+    print(f"Dev build of main: {dev_url(repo, 'main')}\nItch.io: {game['page'] or 'none'}")
 
 
 def main(argv=None):

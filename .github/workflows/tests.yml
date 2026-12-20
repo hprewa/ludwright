@@ -2,13 +2,14 @@ name: tests
 
 # Every push to every branch:
 #   ludwright   Ludwright's own checks (tools/ci.sh): the pinned Godot, the tests of
-#               the runner and the tools, then the probes through the runner
-#   game        then the game workflow, as every game repo calls it, for the demo that
-#               ludwright.json names: its tests, web export, dev build on GitHub Pages,
-#               and prod on itch.io from main. A game repo calls it at a pinned commit,
-#               hprewa/ludwright/.github/workflows/game.yml@<commit>; this repo calls
-#               the copy in the same commit, so every change is checked the way a game
-#               would use it.
+#               the runner and the tools (one of them fails if a game or a game asset
+#               lands in this repo), then the probes through the runner
+#   game        then the game workflow, as every game repo calls it, on the test fixture
+#               tests/fixtures/game_repo: its tests, web export and the export played in
+#               a browser. Deploy is off: this repo publishes nothing, to Pages or itch.io.
+#               A game repo calls the workflow at a pinned commit,
+#               hprewa/ludwright/.github/workflows/game.yml@<commit>; this repo calls the
+#               copy in the same commit, so every change is checked the way a game uses it.
 # Godot comes from the godot-ci image, pinned by digest; tools/check_godot.sh checks its
 # version and SHA-512.
 on:
@@ -43,7 +44,9 @@ jobs:
   game:
     needs: ludwright
     uses: ./.github/workflows/game.yml
+    with:
+      path: tests/fixtures/game_repo
+      deploy: false
+    # The workflow's dev job asks for write, to publish; with deploy off it publishes nothing.
     permissions:
       contents: write
-    secrets:
-      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
