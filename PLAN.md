@@ -7,7 +7,7 @@ the step that starts or finishes the part updates.
 
 Each part ends at a written gate that Harsh checks. A part's steps are written into
 PROGRESS.md when the part starts, and each step goes once through the delivery loop (SPEC.md,
-"Delivery workflow"). Parts 1 to 7 are 2D only; 3D comes in Part 8.
+"Delivery workflow"). Parts 1 to 8 are 2D only; 3D comes in Part 9.
 
 ## Parts
 
@@ -18,18 +18,7 @@ PROGRESS.md when the part starts, and each step goes once through the delivery l
 | 3 T1 and T2 tests | Hand-written reference Pong and platformer, plus hidden tests | References pass 100%; every test fails on at least one planted bug (5 per task) | Play both references in the browser | Not started |
 | 4 Baseline runs | Plain Claude Code, and Claude Code Game Studios unchanged, on T1 and T2, 3 runs each | Results table with logs that can be rerun | Do the scores match what you see when you play? | Not started |
 | 5 Pipeline v1 | Onboarding (stage 0) and stages 1 to 4 as Agent Skills in `.agents/skills/`, with Claude Code Game Studios' brief and prototype skills adopted under the reuse policy; onboarding creates each game's repo and writes the developer choices into its config file | Beats or matches the baseline on T1 and T2 with less human help, measured in Claude Code; a new person is onboarded from chat, with handoffs only where the agent can't act | Watch one full run, onboarding included | Not started |
-| 6 Full benchmark | T3 to T6, plus the other systems | All systems scored on all tasks | Results and write-up | Not started |
-| 7 Teaching mode | Learner writes code in stage 4; agent sets tasks and hints | A teenage beginner finishes T1 without the agent writing the game code | A real teenage beginner tries it | Not started |
-| 8 3D level | 3D art pipeline (modelling in Blender, AI model generation such as Tripo or Meshy, rigging, animation), checks for camera, lighting and performance, a T7 3D platformer task in the benchmark, and test runs on a machine with a GPU | T7 reference passes 100%; a rigged 3D character plays the right animation for each input; the 3D web build holds its target frame rate; screenshots render reliably in CI | Play the 3D build; judge the character and camera | Not started |
-
-## Not placed yet
-
-- **Production pipeline.** Stages 5 and 6 for real games: the asset factory (2D kits and cut-out
-  characters, with pluggable generators), batch approvals, the movement and animation feel
-  checks and swappable visuals, proven on the first level of the Kris testing ground, in its own
-  repo. SPEC.md describes all of it, but no part builds it yet. It would start with a spike,
-  because headless Godot draws nothing: can CI record the 60 fps clips without a GPU (Godot's
-  Movie Maker with a software renderer), and is the frame rate on a phone measured by a handoff
-  (you open the dev build on your phone and report its fps counter) or on a GPU runner?
-  Recommended: a new Part 6, so the whole process runs end to end before the full benchmark;
-  today's Parts 6 to 8 would become 7 to 9. Harsh decides.
+| 6 Production pipeline | Stages 5 and 6 for real games (SPEC.md, "Art pipeline"): the asset factory (2D kits and cut-out characters, pluggable generators, run from the agent's session through APIs), batch approval on a contact sheet page, cost tracking against a budget cap, the movement and animation feel checks as CI tests, and swappable visuals, proven on the first level of the Kris testing ground, in its own repo. It starts with a spike, because headless Godot draws nothing: can CI record the 60 fps clips without a GPU (Godot's Movie Maker with a software renderer), and is the frame rate on a phone measured by a handoff (you open the dev build on your phone and report its fps counter) or on a GPU runner? | A Kris level with an AI-made, rigged and animated character and an assembled scene passes its feel checks and ships to itch.io from its own repo; every shipped asset has its spec, model, cost and licence on record | Play the Kris level on your phone; judge the character, its feel and the scene | Not started |
+| 7 Full benchmark | T3 to T6, plus the other systems | All systems scored on all tasks | Results and write-up | Not started |
+| 8 Teaching mode | Learner writes code in stage 4; agent sets tasks and hints | A teenage beginner finishes T1 without the agent writing the game code | A real teenage beginner tries it | Not started |
+| 9 3D level | 3D art pipeline (modelling in Blender, AI model generation such as Tripo or Meshy, rigging, animation), checks for camera, lighting and performance, a T7 3D platformer task in the benchmark, and test runs on a machine with a GPU | T7 reference passes 100%; a rigged 3D character plays the right animation for each input; the 3D web build holds its target frame rate; screenshots render reliably in CI | Play the 3D build; judge the character and camera | Not started |
