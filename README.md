@@ -105,8 +105,9 @@ of the version it pins, and moves to a newer Ludwright by changing that commit. 
 folders whose names start with a dot, so `.ludwright/` never gets into the game. The jobs:
 
 - `tests`: checks that `DECISIONS.md` only grew at the bottom (below, "Process gates"), the
-  pinned Godot and `ludwright.json`, then runs the game's tests through the runner. `results/` is
-  kept as the `results` artifact.
+  pinned Godot and `ludwright.json`, then runs the game's tests through the runner and, once the
+  game has a `design.md`, the brief check (below, "Stages"). `results/` is kept as the `results`
+  artifact.
 - `web`: exports the game with Godot's single-threaded Web export (`tools/export_web.sh`) to
   `build/web/`, with `build.txt` naming the branch and commit.
 - `dev`: plays each web test on the export in headless Chromium, with the keyboard and on an
@@ -221,6 +222,28 @@ Skills live in `.agents/skills/`, one folder each, in the Agent Skills format (a
 an open standard shared by coding agents. Claude Code reaches them through symlinks in
 `.claude/skills/`; AGENTS.md lists them for agents that don't load skills. `tests/test_skills.py`
 checks each skill against the standard's rules and checks that both routes reach it.
+
+## Stages
+
+A game goes through stages (SPEC.md, "The process, end to end"). Each is a skill, with a check in
+`tools/stages.py` that the game's CI runs, so a stage is checked the same way whichever agent did
+it. In a game repo, the commands run from its root, with Ludwright in `.ludwright/`.
+
+| Stage | Skill | Writes | Its check |
+| --- | --- | --- | --- |
+| 1 Brief | `brief` | `design.md`: the game's one-page brief | `python3 .ludwright/tools/stages.py brief` |
+
+Every stage's skill has the same frame, under its title "Stage <n>: <name>": **Reads and writes**;
+**Explain as you go**, for a beginner unless they want it short; **Steps**; **The check**; **The
+gate**, what the person approves by merging the step; and **Credit**, for what was adapted from
+elsewhere. `tests/test_stages.py` checks the frame, and plants mistakes in a brief that the check
+must catch.
+
+The brief's shape is in `.agents/skills/brief/references/design-template.md`, with a finished
+example beside it. Every mechanic has a check a test can see: a value the game publishes (the
+state contract, below), in backticks, at one of the four checkpoints. Once a game has a
+`design.md`, the game workflow's `tests` job runs the brief check after the tests, even when they
+failed.
 
 ## State contract
 

@@ -20,7 +20,9 @@ name: game
 # this file came from, so the game gets the scripts of the version it pins.
 #   tests   DECISIONS.md only grew at the bottom (tools/gates.py), the pinned Godot,
 #           then the game's tests through Ludwright's runner, and if the game has a
-#           plants.json, that they catch every planted bug (tools/plant.py check)
+#           plants.json, that they catch every planted bug (tools/plant.py check); and
+#           if it has a design.md, the brief check (tools/stages.py brief), which
+#           reports even when the tests failed
 #   web     a single-threaded web export
 #   dev     plays the export in headless Chromium with each web test, with the keyboard
 #           and on an emulated phone by touch, publishes it to GitHub Pages under
@@ -105,6 +107,10 @@ jobs:
       - name: The tests catch every planted bug (when the game has plants.json)
         run: |
           if [ -f plants.json ]; then python3 .ludwright/tools/plant.py check; else echo "No plants.json: nothing to check."; fi
+      - name: The brief check (when the game has design.md)
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f design.md ]; then python3 .ludwright/tools/stages.py brief; else echo "No design.md yet: nothing to check."; fi
       - name: Keep results and logs
         if: always()
         uses: actions/upload-artifact@v7
