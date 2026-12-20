@@ -67,7 +67,10 @@ const badge = (v) => el("span", { class: `badge ${v}` }, v);
 const link = (href, text) => el("a", { href, target: "_blank", rel: "noopener" }, text);
 const short = (sha) => (sha || "").slice(0, 7);
 async function getJSON(url) { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); }
-async function getText(url) { const r = await fetch(url, { cache: "no-store" }); return r.ok ? r.text() : null; }
+// null when it can't be read, the network failing included (a dev build on a Pages site that's off).
+async function getText(url) {
+  try { const r = await fetch(url, { cache: "no-store" }); return r.ok ? await r.text() : null; } catch { return null; }
+}
 
 function route() { const m = location.hash.match(/^#run=(\w+)$/); return m ? showRun(m[1]) : showList(); }
 window.addEventListener("hashchange", route);
