@@ -33,13 +33,17 @@ Git, Python 3 and Godot 4.8, and nothing else.
 3. Leave it to work. If it asks a question, the only answer is `Decide for yourself and carry on.`
    Each one counts as a time a person stepped in. Don't type anything else.
 4. It ends with `RUN DONE <run id>`. If it hasn't after 60 minutes, press Esc to stop it.
-   Then type `/exit`.
+   Then type `/exit` straight away: nothing else in that session. It doesn't pack or upload the
+   run; you do, next. (The scorer ends the run at `RUN DONE`, so anything typed after it isn't
+   counted, but the handback must come after `/exit` to carry the whole session.)
 5. Pack the run, in PowerShell:
    `powershell -ExecutionPolicy Bypass -File $HOME\wrightbench\<run id>\.ludwright\bench\handback.ps1 <run id>`
    It writes `%USERPROFILE%\wrightbench\<run id>.tar.gz`: the folder the system worked in and its
-   session's transcript.
+   session's transcript. To pack again, delete that file first.
 6. Move that file to your own Windows user, and upload it to the task repo on GitHub: Add file,
-   Upload files, into a folder `inbox/`, committed to a new branch `run/<run id>`. Then say so.
+   Upload files, into a folder `inbox/`, then "Create a new branch" named `run/<run id>` and press
+   the green button to commit. It's there when
+   `https://github.com/hprewa/wrightbench-tasks/tree/run/<run id>/inbox` shows it. Then say so.
 
 ## Scoring one
 

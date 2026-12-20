@@ -91,7 +91,7 @@ class BenchTest(unittest.TestCase):
         folder = self.tmp / "transcript"
         folder.mkdir()
         (folder / "s.jsonl").write_text(TRANSCRIPT)
-        s = session(folder)
+        s = session(folder, "fixture-plain-1")
         self.assertEqual(s["model"], ["claude-opus-5-5"])
         self.assertEqual(s["tokens"], {"input": 11, "output": 22, "cache_read": 100, "cache_write": 5})
         self.assertEqual(s["turns"], 2)
@@ -100,6 +100,25 @@ class BenchTest(unittest.TestCase):
         # result are not a person stepping in; "Decide for yourself" is.
         self.assertEqual(s["human_help"], 1)
         self.assertTrue(s["said_done"])
+
+    def test_the_run_ends_at_run_done_and_other_sessions_are_left_out(self):
+        folder = self.tmp / "transcript"
+        (folder / "s" / "subagents").mkdir(parents=True)
+        after = "".join([
+            line(type="user", timestamp="2026-12-20T10:40:00Z", message={"role": "user", "content": "did you upload?"}),
+            line(type="assistant", timestamp="2026-12-20T10:41:00Z", message={"id": "m3", "model": "claude-opus-5-5", "content": [{"type": "text", "text": "No."}], "usage": {"input_tokens": 1000, "output_tokens": 1000}}),
+        ])
+        (folder / "s.jsonl").write_text(TRANSCRIPT + after)
+        # A subagent of the run's session counts; another session that mentions the run doesn't.
+        (folder / "s" / "subagents" / "a.jsonl").write_text(line(type="assistant", timestamp="2026-12-20T10:10:00Z", isSidechain=True, message={"id": "sub1", "model": "claude-opus-5-5", "content": [], "usage": {"input_tokens": 0, "output_tokens": 3}}))
+        (folder / "other.jsonl").write_text(line(type="user", timestamp="2026-12-20T11:00:00Z", message={"role": "user", "content": "what did fixture-plain-1 do?"})
+                                            + line(type="assistant", timestamp="2026-12-20T11:00:05Z", message={"id": "o1", "model": "claude-opus-5-5", "content": [], "usage": {"input_tokens": 0, "output_tokens": 500}}))
+        s = session(folder, "fixture-plain-1")
+        self.assertEqual(s["tokens"]["output"], 25)
+        self.assertEqual(s["human_help"], 1)
+        self.assertEqual(s["typed_after_done"], 1)
+        self.assertEqual(s["minutes"], 30.0)
+        self.assertEqual((s["sessions"], s["other_sessions"]), (1, 1))
 
 
 if __name__ == "__main__":
