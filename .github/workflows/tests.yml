@@ -3,7 +3,7 @@ name: tests
 # Every push to every branch:
 #   ludwright   Ludwright's own checks (tools/ci.sh): the pinned Godot, the tests of
 #               the runner and the tools (one of them fails if a game or a game asset
-#               lands in this repo), then the probes through the runner
+#               lands in this repo), the DECISIONS.md gate, then the probes through the runner
 #   game        then the game workflow, as every game repo calls it, on the test fixture
 #               tests/fixtures/game_repo: its tests, web export and the export played in
 #               a browser. Deploy is off: this repo publishes nothing, to Pages or itch.io.
@@ -29,9 +29,13 @@ jobs:
       image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the DECISIONS.md gate compares with where the branch started
       - name: Install Python
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 > /dev/null
       - name: Tests
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: tools/ci.sh
       - name: Keep results and logs
         if: always()

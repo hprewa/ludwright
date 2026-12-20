@@ -16,6 +16,9 @@ python3 --version
 echo "== The tests of the runner and the tools"
 python3 -m unittest discover tests -v 2>&1 | grep -v '^{'
 
+echo "== DECISIONS.md only grows at the bottom"
+python3 tools/gates.py decisions
+
 echo "== The probes, through the runner"
 rm -f results/results.jsonl
 status=0
