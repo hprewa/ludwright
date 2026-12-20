@@ -53,7 +53,8 @@ and records it at once:
   prod, add them to its evidence line. CI fails a done step with no evidence line, and a "Now"
   whose next step isn't the conductor's (`tests/test_project_files.py`).
 - **DECISIONS.md.** One dated line for every non-obvious choice, with why. Never edit or delete
-  an old line: to change a decision, add a new one that says what it replaces.
+  an old line: to change a decision, add a new one that says what it replaces. CI fails if an
+  old line changes (`tools/gates.py decisions`).
 - **PLAN.md.** The part's status when a part starts or ends. A new part's steps go into
   PROGRESS.md in the step that starts it.
 - **README.md.** Any command that changed.
@@ -97,6 +98,9 @@ the handover card with the dev link, and after Harsh merges, check that prod ser
   from the latest `main` before new work.
 - **Keep it simple.** When something is replaced, delete the old code and docs rather than
   leaving them behind with pointers.
+- **main takes green merges only.** A GitHub ruleset lets main change only through a pull
+  request whose checks passed (README.md, "Process gates"); `python3 tools/gates.py ruleset`
+  checks it.
 
 ## Chat first, then handoffs
 

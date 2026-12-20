@@ -55,7 +55,7 @@ Every push to every branch runs `.github/workflows/tests.yml`, in the godot-ci i
   run, then the probes through the runner. `results/` is kept as the `ludwright-results` artifact.
   One of the tests fails if a game or a game asset lands in this repo (`tests/test_no_game.py`):
   a Godot project or scene outside `tests/fixtures/`, an image, sound, model, font or video file
-  anywhere, or a `ludwright.json` at the root.
+  anywhere, or a `ludwright.json` at the root. Then the DECISIONS.md gate (below, "Process gates").
 - `game`: the game workflow (below), on the test fixture `tests/fixtures/game_repo`, a frozen copy
   of the demo laid out as a game repo, with deploy off: its tests, web export and browser checks
   run, and nothing is published. A game repo calls the workflow at a pinned commit; this repo
@@ -103,8 +103,9 @@ Every job checks Ludwright out into `.ludwright/` at the pinned commit, so a gam
 of the version it pins, and moves to a newer Ludwright by changing that commit. Godot skips
 folders whose names start with a dot, so `.ludwright/` never gets into the game. The jobs:
 
-- `tests`: checks the pinned Godot and `ludwright.json`, then runs the game's tests through the
-  runner. `results/` is kept as the `results` artifact.
+- `tests`: checks that `DECISIONS.md` only grew at the bottom (below, "Process gates"), the
+  pinned Godot and `ludwright.json`, then runs the game's tests through the runner. `results/` is
+  kept as the `results` artifact.
 - `web`: exports the game with Godot's single-threaded Web export (`tools/export_web.sh`) to
   `build/web/`, with `build.txt` naming the branch and commit.
 - `dev`: plays each web test on the export in headless Chromium, with the keyboard and on an
@@ -117,6 +118,21 @@ Ludwright's own CI calls the workflow with two inputs a game repo leaves alone: 
 repo's folder inside the checkout (default `.`), and `deploy` (default `true`), which publishes to
 Pages and itch.io. The demo, https://github.com/hprewa/ludwright-demo, is a game repo set up this
 way; its README shows how to run its tests locally.
+
+## Process gates
+
+Two gates hold for this repo and every game repo, whichever agent does the work
+(`tools/gates.py`):
+
+- **DECISIONS.md only grows at the bottom.** CI fails if any line that was there when the branch
+  started changed, moved or went; on the default branch, if the merge changed one. A decision
+  changes by a new line at the bottom saying what it replaces. Every repo needs a `DECISIONS.md`.
+  `python3 tools/gates.py decisions` (in a game repo, `.ludwright/tools/gates.py`) runs it locally.
+- **main takes green merges only.** A GitHub ruleset on the default branch: no deletion, no
+  force-push, changes only through a pull request, and only when the checks have passed: the game
+  workflow's `game / tests`, `game / web` and `game / dev`, and here also `ludwright`. Branches need
+  not be updated with main first. `python3 tools/gates.py ruleset` says what main still allows;
+  with `--apply` it creates or fixes the ruleset (needs admin on the repo).
 
 ## Dev builds
 

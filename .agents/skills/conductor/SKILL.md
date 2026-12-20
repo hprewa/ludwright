@@ -59,6 +59,8 @@ neither: main's run is the check.
    merges the pull request.
 8. **Check prod.** When he says it is merged: `python3 conductor.py prod`. Wait for main's
    run to finish. In a game repo it must show prod serving main's commit on itch.io; in Ludwright,
-   main's run must be green. If anything failed, say
+   main's run must be green. Then `python3 gates.py ruleset` (beside `conductor.py`) must show
+   main taking green merges only; if it doesn't, run it with `--apply`, or hand the ruleset off
+   (Settings, Rules, Rulesets) when the agent's token can't change settings. If anything failed, say
    what, and fix it on a fresh branch from main (AGENTS.md: start fresh after a merge). The next
    step's branch adds the merge date and what prod serves to this step's evidence line.

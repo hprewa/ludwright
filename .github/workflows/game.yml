@@ -18,7 +18,8 @@ name: game
 # ludwright.json, at the game repo's root, names the game, its tests and its itch.io
 # page (tools/game.py). Each job checks Ludwright out into .ludwright/ at the commit
 # this file came from, so the game gets the scripts of the version it pins.
-#   tests   the pinned Godot, then the game's tests through Ludwright's runner
+#   tests   DECISIONS.md only grew at the bottom (tools/gates.py), the pinned Godot,
+#           then the game's tests through Ludwright's runner
 #   web     a single-threaded web export
 #   dev     plays the export in headless Chromium with each web test, with the keyboard
 #           and on an emulated phone by touch, publishes it to GitHub Pages under
@@ -63,6 +64,8 @@ jobs:
       itch: ${{ steps.config.outputs.itch }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the DECISIONS.md gate compares with where the branch started
       - name: Which Ludwright
         env:
           LUDWRIGHT: ${{ job.workflow_repository }}@${{ job.workflow_sha }}
@@ -79,6 +82,10 @@ jobs:
           path: ${{ inputs.path }}/.ludwright
       - name: Install Python
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 > /dev/null
+      - name: DECISIONS.md only grows at the bottom
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 .ludwright/tools/gates.py decisions
       - name: Godot 4.8, pinned
         run: .ludwright/tools/check_godot.sh
       - name: Read ludwright.json
