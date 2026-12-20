@@ -1,5 +1,6 @@
 extends Node2D
-# The smallest game that keeps the state contract (contract/CONTRACT.md):
+# Ludwright's test fixture: the smallest game that keeps the state contract
+# (contract/CONTRACT.md), a frozen copy of the demo (hprewa/ludwright-demo):
 # a title screen, then hold the right arrow (or a finger or mouse button on the
 # game) to move the box to the goal.
 
@@ -25,7 +26,7 @@ func _physics_process(delta):
 		if x >= GOAL_X:
 			screen = "won"
 	player.position.x = 20.0 + x
-	label.text = {"title": "Contract demo", "play": "Hold the right arrow key, or touch the screen, to reach the goal", "won": "You win! Delivered by the conductor."}[screen]
+	label.text = {"title": "Contract fixture", "play": "Hold the right arrow key, or touch the screen, to reach the goal", "won": "You win!"}[screen]
 	state.publish({
 		"screen": screen,
 		"session_active": screen == "play",

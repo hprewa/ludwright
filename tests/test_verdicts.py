@@ -15,14 +15,18 @@ from runner.run import EXIT_CODES, main, run_test
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURES = REPO / "tests" / "fixtures"
-DEMO_GAME = REPO / "games" / "contract_demo"
-DEMO_TEST = REPO / "contract" / "demo_test.gd"
+GAME_REPO = FIXTURES / "game_repo"
 
 
 class VerdictTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="ludwright-test-"))
         self.addCleanup(shutil.rmtree, self.tmp)
+        # The fixture game repo, with Ludwright in .ludwright/, as the game workflow lays it out.
+        repo = self.tmp / "game_repo"
+        shutil.copytree(GAME_REPO, repo, ignore=shutil.ignore_patterns(".godot"))
+        (repo / ".ludwright").symlink_to(REPO)
+        self.game, self.test = repo / "game", repo / "tests" / "game_test.gd"
 
     def run_case(self, test, project=None, **kw):
         return run_test(test, project, timeout=kw.pop("timeout", 30), logs_dir=self.tmp / "logs", **kw)
@@ -38,7 +42,7 @@ class VerdictTest(unittest.TestCase):
     # PASS
 
     def test_pass(self):
-        self.assertVerdict(self.run_case(DEMO_TEST, DEMO_GAME), "PASS")
+        self.assertVerdict(self.run_case(self.test, self.game), "PASS")
 
     # FAIL: the game is wrong
 
@@ -54,9 +58,9 @@ class VerdictTest(unittest.TestCase):
 
     def test_fail_names_the_checkpoint(self):
         game = self.tmp / "no_main"
-        shutil.copytree(DEMO_GAME, game, ignore=shutil.ignore_patterns(".godot"))
+        shutil.copytree(self.game, game, ignore=shutil.ignore_patterns(".godot"))
         (game / "main.tscn").unlink()
-        record = self.run_case(DEMO_TEST, game)
+        record = self.run_case(self.test, game)
         self.assertVerdict(record, "FAIL", "START the game has no main scene")
         self.assertEqual(record["failed_checkpoint"], "START")
 
@@ -68,16 +72,16 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(record["outcome"], "fail")
 
     def test_replan_when_plan_is_empty(self):
-        self.assertVerdict(self.run_case(FIXTURES / "empty_plan_test.gd", DEMO_GAME), "REPLAN", "plan() adds no checkpoints")
+        self.assertVerdict(self.run_case(FIXTURES / "empty_plan_test.gd", self.game), "REPLAN", "plan() adds no checkpoints")
 
     def test_replan_on_unknown_checkpoint(self):
-        record = self.run_case(FIXTURES / "unknown_checkpoint_test.gd", DEMO_GAME)
+        record = self.run_case(FIXTURES / "unknown_checkpoint_test.gd", self.game)
         self.assertVerdict(record, "REPLAN", "unknown checkpoint FINISHED")
 
     # BLOCKED: the run could not happen
 
     def test_blocked_without_godot(self):
-        record = self.run_case(DEMO_TEST, DEMO_GAME, godot="no-such-godot")
+        record = self.run_case(self.test, self.game, godot="no-such-godot")
         self.assertVerdict(record, "BLOCKED", "Godot not found")
         self.assertIsNone(record["outcome"])
         self.assertIsNone(record["log"])
@@ -86,7 +90,7 @@ class VerdictTest(unittest.TestCase):
         self.assertVerdict(self.run_case(FIXTURES / "no_such_test.gd"), "BLOCKED", "test script not found")
 
     def test_blocked_without_project(self):
-        self.assertVerdict(self.run_case(DEMO_TEST, self.tmp), "BLOCKED", "no project.godot")
+        self.assertVerdict(self.run_case(self.test, self.tmp), "BLOCKED", "no project.godot")
 
     # The CLI writes one line for every verdict and exits with its code.
 
@@ -94,10 +98,10 @@ class VerdictTest(unittest.TestCase):
         results = self.tmp / "results.jsonl"
         common = ["--results", str(results), "--logs", str(self.tmp / "logs"), "--timeout", "30"]
         cases = [
-            ("PASS", [str(DEMO_TEST), "--project", str(DEMO_GAME)]),
+            ("PASS", [str(self.test), "--project", str(self.game)]),
             ("FAIL", [str(FIXTURES / "failing_test.gd")]),
             ("REPLAN", [str(FIXTURES / "broken_test.gd")]),
-            ("BLOCKED", [str(DEMO_TEST), "--godot", "no-such-godot"]),
+            ("BLOCKED", [str(self.test), "--godot", "no-such-godot"]),
         ]
         for verdict, args in cases:
             self.assertEqual(main([*args, *common]), EXIT_CODES[verdict], verdict)

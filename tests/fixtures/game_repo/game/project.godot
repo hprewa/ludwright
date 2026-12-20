@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="Contract demo"
+config/name="Contract fixture"
 run/main_scene="res://main.tscn"
 
 [display]

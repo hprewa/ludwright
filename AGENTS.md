@@ -15,8 +15,8 @@ Games never live here. Each game made with Ludwright has its own repo, with its 
 project files, dev builds and itch.io page. This repo holds only the platform and the WrightBench
 harness; its tests use tiny Godot projects with no assets, in `tests/fixtures/`. A game repo
 uses Ludwright through its game workflow and a `ludwright.json` saying where the game, its tests
-and its itch.io page are (README.md, "Game repos"). The demo in `games/contract_demo` is the one
-game still here, until step 2.13 moves it to its own repo.
+and its itch.io page are (README.md, "Game repos"). The demo, https://github.com/hprewa/ludwright-demo,
+is the first. CI fails if a game or a game asset lands here (`tests/test_no_game.py`).
 
 Harsh owns the repo and approves every step by merging its pull request.
 
@@ -138,9 +138,8 @@ the same gates and handoffs.
 - Godot 4.8 stable runs headless: `godot --headless --path <project> -s <script.gd>`.
   `tools/get_godot.sh` downloads it into `.godot-bin/`, checks it against the release's
   SHA512-SUMS.txt (the exact file name: the mono build has its own line) and prints its path.
-- What CI runs headless, run locally: `export GODOT=$(tools/get_godot.sh)`, then `tools/ci.sh`
-  (Ludwright's own checks) and `python3 tools/game.py test` (the game's tests, as the game
-  workflow runs them).
+- What CI runs headless, run locally: `GODOT=$(tools/get_godot.sh) tools/ci.sh`. It includes the
+  fixture game repo's tests, run the way the game workflow runs a game's.
 - `spikes/probe.gd` builds a floor and a player in code, runs 120 physics frames and exits 0 if
   the player landed and moved. `spikes/input_probe.gd` holds the right arrow through
   `Input.parse_input_event` and exits 0 if the game read it.
@@ -154,15 +153,16 @@ the same gates and handoffs.
 - CI: GitHub Actions running Godot headless in the godot-ci image (barichello/godot-ci), pinned
   by digest. Reuse godot-ci rather than writing export plumbing. Every game repo calls
   Ludwright's game workflow (`.github/workflows/game.yml`) at a pinned commit; this repo calls
-  it too, for the demo, in the same commit.
-- Dev builds: GitHub Pages, one per branch, at
-  `https://<owner>.github.io/<repo>/dev/<branch, with / as ->/` (here
-  `https://hprewa.github.io/ludwright/dev/...`). Godot's single-threaded web export, so no special
-  headers are needed. Every build must be playable on a phone too: touch controls and scaling to
+  it too, in the same commit, on its test fixture `tests/fixtures/game_repo`, with deploy off.
+- Dev builds, in each game repo: GitHub Pages, one per branch, at
+  `https://<owner>.github.io/<repo>/dev/<branch, with / as ->/` (the demo's:
+  `https://hprewa.github.io/ludwright-demo/dev/...`). Godot's single-threaded web export, so no
+  special headers are needed. This repo publishes none. Every build must be playable on a phone too: touch controls and scaling to
   the screen, checked by CI on an emulated phone.
-- Prod: a merge to `main` pushes the web build to the itch.io page the repo's `ludwright.json`
-  names (here https://hprewa.itch.io/ludwright-demo) with butler. The key lives in the repo's
-  GitHub secret `BUTLER_API_KEY`, never in code or chat.
+- Prod, in each game repo: a merge to `main` pushes the web build to the itch.io page the repo's
+  `ludwright.json` names (the demo's: https://hprewa.itch.io/ludwright-demo) with butler. The key
+  lives in the game repo's GitHub secret `BUTLER_API_KEY`, never in code or chat. This repo has
+  no prod.
 
 ## Licences
 

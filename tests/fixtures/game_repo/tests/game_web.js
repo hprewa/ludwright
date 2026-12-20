@@ -1,4 +1,4 @@
-// Web test for games/contract_demo: demo_test.gd's plan, played in a browser by
+// Web test for the fixture game: game_test.gd's plan, played in a browser by
 // tools/check_web.js with the keyboard or, on a phone, a finger.
 module.exports = async ({ checkpoint, validState, hold, touch, phone }) => {
   await checkpoint("START", validState, 60);

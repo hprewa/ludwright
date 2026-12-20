@@ -8,4 +8,5 @@ build/
 *.log
 .godot-bin/
 results/
+.ludwright/
 __pycache__/

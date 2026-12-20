@@ -9,8 +9,9 @@
 //   hold(control)                       hold the first key the game publishes for a control
 //   touch(x, y)                         hold a finger on the game, at fractions of its size
 //   phone                               true with --phone
-// contract/demo_web.js is one. With --phone, the page runs on an emulated phone (Pixel 7:
-// small touch screen, no keyboard), so a test touches instead of holding keys.
+// tests/fixtures/game_repo/tests/game_web.js is one. With --phone, the page runs on an
+// emulated phone (Pixel 7: small touch screen, no keyboard), so a test touches instead of
+// holding keys.
 // Exit 0 when every checkpoint is reached, 1 when one is not, 3 when the test itself is
 // wrong (VERDICT REPLAN, as with the runner). Needs Playwright.
 const path = require("path");

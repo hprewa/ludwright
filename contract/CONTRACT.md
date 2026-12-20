@@ -34,7 +34,7 @@ and `tools/check_web.js` reads it there.
 | `progress` | object | The game's own progress values (position, score, lives...); each task names the ones it needs |
 | `controls` | object | Each control ID, with the names of its keys as Godot writes them (`Right`, `Space`) |
 
-`games/contract_demo/wright_state.gd` is a publisher a game can copy: the game calls
+`contract/wright_state.gd` is a publisher a game copies into its project: the game calls
 `publish({...})` with `screen`, `session_active`, `input_enabled` and `progress`, and it adds
 `contract`, `frame` and `controls` from the input map.
 
@@ -65,11 +65,11 @@ game. A game with no main scene fails at START.
 
 ## Writing a test
 
-A test extends `contract/wright_test.gd` and lists its checkpoints in `plan()`.
-`contract/demo_test.gd`:
+A test extends `contract/wright_test.gd` and lists its checkpoints in `plan()`. The demo's, which
+Ludwright's test fixture keeps a copy of (`tests/fixtures/game_repo/tests/game_test.gd`):
 
 ```gdscript
-extends "wright_test.gd"
+extends "../.ludwright/contract/wright_test.gd"
 
 func plan() -> void:
 	checkpoint("START", valid_state, 60)
@@ -78,11 +78,9 @@ func plan() -> void:
 	checkpoint("COMPLETION", func(): return state.screen == "won" and not state.session_active, 300)
 ```
 
-Run it with the runner: `python3 -m runner.run contract/demo_test.gd --project games/contract_demo`.
-
 In a game repo, CI checks Ludwright out into `.ludwright/`, so a test extends the base by its path
-from the test: `extends "../.ludwright/contract/wright_test.gd"` for a test in `tests/`. The repo's
-`ludwright.json` lists its tests (README.md, "Game repos").
+from the test, as above for a test in `tests/`. The repo's `ludwright.json` lists its tests, and
+`python3 .ludwright/tools/game.py test` runs them through the runner (README.md, "Game repos").
 
 ## Writing a web test
 
@@ -91,7 +89,7 @@ It is a module exporting an async function, which gets `checkpoint(name, reached
 `validState`, `hold(control)`, `touch(x, y)` and `phone`. CI runs each web test twice, with the
 keyboard and on an emulated phone, which has no keyboard, so there the test touches the game
 instead. Limits are in seconds, not frames, because a browser's frame rate varies.
-`contract/demo_web.js`:
+The demo's:
 
 ```js
 module.exports = async ({ checkpoint, validState, hold, touch, phone }) => {
@@ -106,4 +104,4 @@ module.exports = async ({ checkpoint, validState, hold, touch, phone }) => {
 
 The same plan rules hold: a missed checkpoint exits 1, and a wrong plan prints
 `VERDICT REPLAN <reason>` and exits 3. Run it on a served build:
-`node tools/check_web.js <url> contract/demo_web.js [screenshot.png] [--phone]` (needs Playwright).
+`node .ludwright/tools/check_web.js <url> tests/game_web.js [screenshot.png] [--phone]` (needs Playwright).

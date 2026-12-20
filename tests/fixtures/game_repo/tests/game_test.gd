@@ -1,5 +1,5 @@
-extends "wright_test.gd"
-# Hidden test for games/contract_demo: boot, get ready, move with the real key, win.
+extends "../.ludwright/contract/wright_test.gd"
+# Hidden test for the fixture game: boot, get ready, move with the real key, win.
 
 
 func plan() -> void:

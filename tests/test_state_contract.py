@@ -1,8 +1,10 @@
 """A hidden test reads only the state file and reaches START, READY, PROGRESS, COMPLETION.
 
-The demo game passes all four. Each planted bug, applied to a copy of the game,
-must stop the test at the checkpoint it breaks, so the test is shown to fail
-before it is trusted. Needs Godot 4.8 (see tests/test_runner.py).
+The fixture game (tests/fixtures/game_repo, a frozen copy of the demo) passes all four.
+Each planted bug, applied to a copy of the game, must stop the test at the checkpoint it
+breaks, so the test is shown to fail before it is trusted. The fixture is laid out the way
+the game workflow lays out a game repo, with Ludwright in .ludwright/. Needs Godot 4.8
+(see tests/test_runner.py).
 """
 
 import json
@@ -14,8 +16,7 @@ from pathlib import Path
 from runner.run import run_test
 
 REPO = Path(__file__).resolve().parent.parent
-GAME = REPO / "games" / "contract_demo"
-DEMO_TEST = REPO / "contract" / "demo_test.gd"
+FIXTURE = REPO / "tests" / "fixtures" / "game_repo"
 ALL = ["START", "READY", "PROGRESS", "COMPLETION"]
 
 NOT_REACHED = "not reached within"
@@ -36,12 +37,19 @@ class StateContractTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="ludwright-test-"))
         self.addCleanup(shutil.rmtree, self.tmp)
+        repo = self.tmp / "game_repo"
+        shutil.copytree(FIXTURE, repo, ignore=shutil.ignore_patterns(".godot"))
+        (repo / ".ludwright").symlink_to(REPO)
+        self.game, self.test = repo / "game", repo / "tests" / "game_test.gd"
 
     def run_demo(self, game):
-        return run_test(DEMO_TEST, game, timeout=60, logs_dir=self.tmp / "logs")
+        return run_test(self.test, game, timeout=60, logs_dir=self.tmp / "logs")
+
+    def test_the_fixture_uses_the_contracts_publisher(self):
+        self.assertEqual((self.game / "wright_state.gd").read_text(), (REPO / "contract" / "wright_state.gd").read_text())
 
     def test_demo_reaches_every_checkpoint(self):
-        record = self.run_demo(GAME)
+        record = self.run_demo(self.game)
         self.assertEqual(record["outcome"], "pass")
         self.assertEqual(record["checkpoints"], ALL)
         self.assertIsNone(record["failed_checkpoint"])
@@ -54,7 +62,7 @@ class StateContractTest(unittest.TestCase):
         for name, old, new, reached, failed, reason in PLANTED_BUGS:
             with self.subTest(name):
                 game = self.tmp / name.replace(" ", "_")
-                shutil.copytree(GAME, game, ignore=shutil.ignore_patterns(".godot"))
+                shutil.copytree(self.game, game, ignore=shutil.ignore_patterns(".godot"))
                 main = game / "main.gd"
                 text = main.read_text()
                 self.assertEqual(text.count(old), 1, f"planted bug {name!r} no longer applies")
