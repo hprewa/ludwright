@@ -8,7 +8,7 @@ PLAN.md has what each part builds; DECISIONS.md has the reasons.
 ## Now
 
 - Last step: 3.3 References playable in private (this PR and hprewa/wrightbench-tasks PR #2); not ticked until the task repo's merge has pushed T1 to its draft page.
-- Next step: check that push, tick 3.3, then 3.4 T2 Platformer.
+- Next step: 3.3, done once that push is seen; then 3.4 T2 Platformer.
 - Waiting on Harsh: merge this PR and hprewa/wrightbench-tasks PR #2, in either order. The demo can still move its pin and get its own plants.json.
 - Prod: this repo has none. The demo's, https://hprewa.itch.io/ludwright-demo, served f8bdd50 (the merge of its step 1.5) when last checked, on 2026-12-20.
 - Dev builds: none from this repo. The demo's: https://hprewa.github.io/ludwright-demo/.
