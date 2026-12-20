@@ -7,9 +7,9 @@ PLAN.md has what each part builds; DECISIONS.md has the reasons.
 
 ## Now
 
-- Last step: 3.4 T2 Platformer in the task repo (hprewa/wrightbench-tasks PR #3, and this repo's PR that ticks it).
-- Next step: none of ours. Harsh's gate 3.5 is next: play both references in the browser.
-- Waiting on Harsh: merge hprewa/wrightbench-tasks PR #3 and then this step's PR; that merge pushes T2 to its draft page. Then play both references from their draft pages, signed in to itch.io, on a computer and a phone. The demo can still move its pin and get its own plants.json.
+- Last step: 3.5 Gate passed: Harsh played both references from their draft pages. Part 3 is done.
+- Next step: 4.1 Bench runner.
+- Waiting on Harsh: merge this PR; decide the cost cap per run and the baselines' model, which 4.2 needs (Part 4 below).
 - Prod: this repo has none. The demo's, https://hprewa.itch.io/ludwright-demo, served f8bdd50 (the merge of its step 1.5) when last checked, on 2026-12-20.
 - Dev builds: none from this repo. The demo's: https://hprewa.github.io/ludwright-demo/.
 - Runs: none published from this repo. The demo's, with its planted runs: https://hprewa.github.io/ludwright-demo/evaluator/.
@@ -75,7 +75,7 @@ Status: done. Done when, and Harsh's gate: PLAN.md.
 
 ## Part 3: T1 and T2 tests
 
-Status: in progress. Done when, and Harsh's gate: PLAN.md. The tasks live in a private repo of their own (SPEC.md, "Where WrightBench's tasks live"), so their hidden tests stay hidden.
+Status: done. Done when, and Harsh's gate: PLAN.md. The tasks live in a private repo of their own (SPEC.md, "Where WrightBench's tasks live"), so their hidden tests stay hidden.
 
 - [x] 3.1 Planted bugs from a file: tools/plant.py reads each game's own plants.json (the fixture's and the demo's seven move there), and a new check runs every plant and fails unless every hidden test fails on at least one plant and every plant is caught by at least one test
   - PR #23. tools/plant.py now reads the game repo's plants.json: each plant's file, exact old and new text, what catches it (tests, config, web or gates), and for the tests what the first failing test says. `check` runs the hidden tests on a fresh copy of the repo, then once per plant; it passes only if the game passes as it is, every plant the tests or the config check should catch is caught and says what it should, and every hidden test fails on at least one plant. Plants for the browser plays and the DECISIONS.md gate are listed, not run. The game workflow's tests job runs it when a game has plants.json. The seven built-in plants moved to tests/fixtures/game_repo/plants.json, unchanged; `check` passes on it (four caught by the test, one by the config check, two left to CI). tests/test_plant.py: the check passes on the fixture and fails on a plant no test catches, a test no plant fails (it fails if that rule is taken out of the check), a plant that says the wrong thing, a config plant the config check lets through, and a game that fails to begin with; a broken plants.json is explained. tests/test_blocks.py reads the fixture's plants. Also fixed: `conductor.py start` read the next step from the working tree, so it started 3.1 from PR #22's branch before #22 was merged; it now reads PROGRESS.md as main has it, and tests/test_conductor.py fails on the old code.
@@ -87,13 +87,24 @@ Status: in progress. Done when, and Harsh's gate: PLAN.md. The tasks live in a p
   - PR #25 and hprewa/wrightbench-tasks PR #2. The game workflow publishes nothing to GitHub Pages from a private game repo (github.event.repository.private): dev builds and runs are played and checked, never published, and prod still goes to itch.io. The task repo names T1's draft page in its ludwright.json and pins Ludwright at 61629a3 with deploy on and the BUTLER_API_KEY secret. Its branch run 50660972947 skipped both Pages steps, and the record job said "Not deploying". After the merges, main's run 50665182206 pushed T1 to its draft page: "prod: https://hprewa.itch.io/wrightbench-t1-pong serves 00ffd4e", the merge's commit. The page answers 404 to anyone not signed in as Harsh, and the repo still has no gh-pages branch.
 - [x] 3.4 T2 Platformer in the task repo, the same way: run, jump, coins, a pit that kills, a flag that wins; 5 planted bugs
   - hprewa/wrightbench-tasks PR #3, in t2-platformer/. prompt.md gives the level and the movement numbers exactly (ground, pit, three coins, flag; run 160, gravity 900, jump 420), so every game made from it can be played by the same tests; progress values player_x, player_y, on_floor, coins, coins_total. The reference is hand-written in Godot 4.8. Hidden tests: win_test runs right, jumps the pit and the raised coin, and touches the flag with all 3 coins; pit_test jumps on the spot and lands, then runs into the pit and loses; game_web.js plays the pit run with the right arrow, or a finger on a phone. plants.json holds 5 plants, all caught: jump-too-low, pit-doesnt-kill, coin-not-counted, flag-doesnt-win, no-ground-after-pit. Each task now has a workflow file of its own (t1-pong.yml, t2-platformer.yml), because two calls of the game workflow in one run would upload artifacts with the same names. Branch run 50665808752 passed: both tests pass, every plant is caught and each test fails on one, and the export plays with the keyboard and on a phone. T2's draft page, https://hprewa.itch.io/wrightbench-t2-platformer, gets the build when PR #3 merges.
-- [ ] 3.5 Gate: Harsh plays both references in the browser
+- [x] 3.5 Gate: Harsh plays both references in the browser
+  - Passed on 2026-12-20: Harsh played T1 Pong and T2 Platformer from their draft pages. The task repo's main runs for the merge of PR #3 pushed both: "prod: https://hprewa.itch.io/wrightbench-t2-platformer serves 01f2ab2" (run 50669698623), and T1's page again at 01f2ab2 (run 50669698694). Both pages answer 404 to anyone not signed in as Harsh.
+
+## Part 4: Baseline runs
+
+Status: in progress. Done when, and Harsh's gate: PLAN.md. Two systems, plain Claude Code and Claude Code Game Studios unchanged, each on T1 and T2, 3 runs each: 12 runs. Run outputs, results and logs hold the hidden tests' output, so they live in the private task repo, never in this one.
+
+- [ ] 4.1 Bench runner (bench/ here, the harness only): for one system, task and run, a fresh folder with only the task's prompt.md and Ludwright's contract; the system started headless with a time and cost cap; then the task's hidden tests, headless and in the browser, run on what it made; one results line per run (pass rate, clean boot, cost, time, code health) with every log kept, and a rerun that plays a kept game again; checked with two stand-in systems that cost nothing: one that copies the reference (scores 100%) and one that makes nothing (scores 0, and the bench doesn't break)
+- [ ] Harsh decides the cost cap per run and the model both baselines use (SPEC.md, "Budget per benchmark round"), saves an Anthropic API key for this workspace through the secure form the session shows, never in chat, and creates a draft itch.io page wrightbench-runs
+- [ ] 4.2 Plain Claude Code on T1 and T2, 3 runs each, through the bench: results and logs in the task repo, and every run's game playable from the draft runs page
+- [ ] 4.3 Claude Code Game Studios unchanged, in its Godot mode, with the same model, on T1 and T2, 3 runs each, the same way
+- [ ] 4.4 Results table: each system and task, by run and averaged, with each run's logs and its game one click away, and the rerun command beside it
+- [ ] 4.5 Gate: Harsh plays the baselines' games and checks the scores match what he sees
 
 ## Later parts
 
 Not started. A part's steps are written here when it starts; PLAN.md has what each part builds.
 
-- Part 4: Baseline runs
 - Part 5: Pipeline v1 (onboarding, then stages 1 to 4)
 - Part 6: Production pipeline (the asset factory, feel checks and the Kris testing ground)
 - Part 7: Full benchmark
