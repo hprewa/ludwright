@@ -2,8 +2,8 @@
 # that made it, into %USERPROFILE%\wrightbench\<run id>.tar.gz. Run it after the session has
 # ended (/exit), in PowerShell, as the user that ran it:
 #   powershell -ExecutionPolicy Bypass -File $HOME\wrightbench\<run id>\.ludwright\bench\handback.ps1 <run id>
-# The session is found by its first message, which names the run id; its subagents' transcripts
-# come too. .ludwright\ and Godot's caches are left out: the scorer brings its own Ludwright.
+# Every session that mentions the run id comes, with its subagents' transcripts; the scorer keeps
+# only the one the run's prompt started. .ludwright\ and Godot's caches are left out: the scorer brings its own Ludwright.
 # Uses tar.exe, which Windows 10 and 11 include.
 param([Parameter(Mandatory = $true)][string]$Run)
 $ErrorActionPreference = "Stop"

@@ -18,7 +18,8 @@ What it measures (SPEC.md, "Scores"):
   clean boot    errors and warnings in Godot's log when the game first runs, for 2 seconds
   code health   the game's scripts: how many, their lines, the longest file and function
   session       the model, tokens, minutes, turns, and the times a person stepped in: every
-                message a person typed after the first, which started the run
+                message a person typed after the first, which started the run, until the
+                system said RUN DONE; other sessions in the handback are left out
 The game is played on a fresh copy, with the task's hidden tests beside it and Ludwright's
 standard web export preset, so nothing the system wrote can change how it is scored. Needs
 Godot 4.8 (GODOT); the web plays also need its export templates and Playwright.
@@ -87,42 +88,71 @@ def find_game(work):
     return found[0] if found else None
 
 
-def session(transcript):
-    """What the Claude Code session says about the run: model, tokens, minutes, turns, help."""
-    files = sorted(Path(transcript).rglob("*.jsonl")) if Path(transcript).is_dir() else []
-    models, tokens, seen, times, prompts, done = set(), dict.fromkeys(
-        ("input", "output", "cache_read", "cache_write"), 0), set(), [], [], False
-    for f in files:
-        for line in f.read_text().splitlines():
-            try:
-                d = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if d.get("timestamp"):
-                times.append(d["timestamp"])
-            msg = d.get("message") if isinstance(d.get("message"), dict) else {}
-            if d.get("type") == "assistant":
-                if msg.get("model") and not msg["model"].startswith("<"):
-                    models.add(msg["model"])
-                text = " ".join(c.get("text", "") for c in msg.get("content") or [] if isinstance(c, dict))
-                done = done or DONE in text
-                if msg.get("id") in seen:
-                    continue  # one message is written in several lines, each with its usage
-                seen.add(msg.get("id"))
-                u = msg.get("usage") or {}
-                tokens["input"] += u.get("input_tokens", 0)
-                tokens["output"] += u.get("output_tokens", 0)
-                tokens["cache_read"] += u.get("cache_read_input_tokens", 0)
-                tokens["cache_write"] += u.get("cache_creation_input_tokens", 0)
-            elif d.get("type") == "user" and _typed(d, msg):
-                prompts.append((d.get("timestamp", ""), _text(msg)))
-    prompts.sort()
+def session(transcript, run):
+    """What the session that made the run says about it: model, tokens, minutes, turns, help.
+
+    Only the session the run's one prompt started counts ("WrightBench run <run id>", its first
+    message), with its subagents; a handback can also carry other sessions that mention the run.
+    The run ends at the system's "RUN DONE <run id>": what is typed or spent after that, such as
+    asking it to pack the run, is not part of the run.
+    """
+    root = Path(transcript)
+    files = sorted(root.rglob("*.jsonl")) if root.is_dir() else []
+    entries = {f: _entries(f) for f in files}
+    started = [f for f in files if f.parent == root and _first_prompt(entries[f]).startswith(f"WrightBench run {run}")]
+    kept = [f for f in files if f in started or any(f.is_relative_to(root / s.stem) for s in started)]
+    lines = sorted((d for f in kept for d in entries[f]), key=lambda d: d.get("timestamp", ""))
+    done_at = next((d["timestamp"] for d in lines if d.get("type") == "assistant"
+                    and f"{DONE} {run}" in _text(_msg(d)) and d.get("timestamp")), None)
+    run_lines = [d for d in lines if not done_at or d.get("timestamp", "") <= done_at]
+
+    models, seen, prompts = set(), set(), []
+    tokens = dict.fromkeys(("input", "output", "cache_read", "cache_write"), 0)
+    for d in run_lines:
+        msg = _msg(d)
+        if d.get("type") == "assistant":
+            if msg.get("model") and not msg["model"].startswith("<"):
+                models.add(msg["model"])
+            if msg.get("id") in seen:
+                continue  # one message is written in several lines, each with its usage
+            seen.add(msg.get("id"))
+            u = msg.get("usage") or {}
+            tokens["input"] += u.get("input_tokens", 0)
+            tokens["output"] += u.get("output_tokens", 0)
+            tokens["cache_read"] += u.get("cache_read_input_tokens", 0)
+            tokens["cache_write"] += u.get("cache_creation_input_tokens", 0)
+        elif d.get("type") == "user" and _typed(d, msg):
+            prompts.append(d)
+    times = [d["timestamp"] for d in run_lines if d.get("timestamp")]
     minutes = None
     if times:
         start, end = (datetime.datetime.fromisoformat(t.replace("Z", "+00:00")) for t in (min(times), max(times)))
         minutes = round((end - start).total_seconds() / 60, 1)
+    after = [d for d in lines if done_at and d.get("timestamp", "") > done_at and d.get("type") == "user" and _typed(d, _msg(d))]
     return {"model": sorted(models), "tokens": tokens, "minutes": minutes, "turns": len(seen),
-            "human_help": max(len(prompts) - 1, 0), "said_done": done, "sessions": len(files)}
+            "human_help": max(len(prompts) - 1, 0), "said_done": bool(done_at),
+            "typed_after_done": len(after), "sessions": len(started), "other_sessions": len(files) - len(kept)}
+
+
+def _entries(f):
+    out = []
+    for line in f.read_text(errors="replace").splitlines():
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(d, dict):
+            out.append(d)
+    return out
+
+
+def _msg(d):
+    return d.get("message") if isinstance(d.get("message"), dict) else {}
+
+
+def _first_prompt(entries):
+    typed = sorted((d for d in entries if d.get("type") == "user" and _typed(d, _msg(d))), key=lambda d: d.get("timestamp", ""))
+    return _text(_msg(typed[0])).strip() if typed else ""
 
 
 def _text(msg):
@@ -255,7 +285,7 @@ def score(source, task, out, timeout=60, godot=None, with_web=True):
     record["passed"] = sum(t["verdict"] == "PASS" for t in tests) + sum(p["passed"] for p in plays)
     record["total"] = len(tests) + len(plays)
     record["pass_rate"] = round(record["passed"] / record["total"], 3) if record["total"] else 0.0
-    record["session"] = session(run / "transcript")
+    record["session"] = session(run / "transcript", run.name)
     (run / "result.json").write_text(json.dumps(record, indent=2) + "\n")
     with open(out / "results.jsonl", "a") as f:
         f.write(json.dumps(record) + "\n")
@@ -289,7 +319,9 @@ def summary(r):
     if r["clean_boot"]:
         lines.append(f"  boot: {r['clean_boot']['errors']} errors, {r['clean_boot']['warnings']} warnings")
     lines.append(f"  session: {', '.join(s['model']) or 'no model seen'}; {s['minutes']} min, {s['turns']} turns, "
-                 f"{s['tokens']['output']} output tokens, human help {s['human_help']}, said done: {s['said_done']}")
+                 f"{s['tokens']['output']} output tokens, human help {s['human_help']}, said done: {s['said_done']}"
+                 + (f"; {s['typed_after_done']} typed after RUN DONE, not counted" if s.get("typed_after_done") else "")
+                 + (f"; {s['other_sessions']} other session(s) in the handback, left out" if s.get("other_sessions") else ""))
     return "\n".join(lines)
 
 
