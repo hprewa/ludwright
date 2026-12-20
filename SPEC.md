@@ -308,14 +308,14 @@ The build runs in parts. Parts 1 to 8 are 2D only; 3D is added in Part 9, once t
 
 ## Part 1 review checklist
 
-Tick these off, or comment on the ones you’d change. Part 2 starts once they’re settled.
+Tick these off, or comment on the ones you’d change. Part 2 starts once they’re settled. Harsh ticked them all on 2026-12-20, at Part 2’s gate.
 
-- [ ] The eight rules are the right guardrails
-- [ ] The six stages and their gates make sense
-- [ ] The task ladder (T1 to T6) is the right difficulty spread
-- [ ] The interface contract is a fair rule for the hidden tests
-- [ ] The list of systems to test is complete
-- [ ] Part 2’s scope and done-when criteria (PLAN.md) are clear
+- [x] The eight rules are the right guardrails
+- [x] The six stages and their gates make sense
+- [x] The task ladder (T1 to T6) is the right difficulty spread
+- [x] The interface contract is a fair rule for the hidden tests
+- [x] The list of systems to test is complete
+- [x] Part 2’s scope and done-when criteria (PLAN.md) are clear
 
 ## Open decisions
 
