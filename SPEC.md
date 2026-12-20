@@ -166,7 +166,7 @@ Every file gets a row in assets.csv with its source and licence. CI fails any as
 
 **Asset factory.** Art is produced by an automated factory: the agent writes specs and prompts, scripts do the work, CI checks the results, and you approve batches.
 
-**Where assets live.** A Google Drive folder per game is the working area: source files (Photoshop, Blender, Aseprite), generation batches, rejected variants and references, where batches are reviewed. The game’s repo holds only the approved assets the game ships, so every build traces to one commit and can be rebuilt. A factory step copies an approved batch from Drive into the repo, CI checks it against the style guide, and the merge approves it. A game whose assets outgrow plain git can use Git LFS.
+**Where assets live.** A Google Drive folder per game is the working area: source files (Photoshop, Blender, Aseprite), generation batches, rejected variants and references, kept out of the game’s repo. Batches are reviewed on a contact sheet page (below, "How the factory runs"). The game’s repo holds only the approved assets the game ships, so every build traces to one commit and can be rebuilt. A factory step copies an approved batch from Drive into the repo, CI checks it against the style guide, and the merge approves it. A game whose assets outgrow plain git can use Git LFS.
 
 - **Pluggable generators:** image tools, 3D tools (Tripo, Meshy, Rodin, Hunyuan), asset packs or an artist’s upload all feed the same pipeline, so better tools can be swapped in.
 - **2D kits:** spec list → generate on a solid key colour (magenta) → automatic cut-out and clean-up → snap to palette → seamless loop for tiling pieces → normal maps for 2D lighting → style score against the golden set → contact sheet → batch approval → Godot import.
@@ -174,6 +174,24 @@ Every file gets a row in assets.csv with its source and licence. CI fails any as
 - **3D characters (Dimension option):** generated model with a rig preset → headless Blender for clean-up, triangle budget, rig check and glTF export (exports via Blender’s command line, one model at a time) → Godot import test.
 
 The Kris exploration (December 2026) is the reference: cut-out, rig, run cycle and parallax were all produced by scripts from AI images.
+
+**How the factory runs (every game).** Part 6 builds it.
+
+- **From the agent's session, through APIs; never in CI.** Factory scripts call image and 3D generators directly (for example Gemini's image models), so the developer never leaves the chat or opens another app. CI only checks what ships: generation costs money and gives different results each time, so it would make every push cost money and every build unrepeatable, and CI would need the generators' keys.
+- **Keys** live in the session's environment, as a saved secret or an environment variable, never in code or chat, like the butler key.
+- **Spec, generate, review, ship.** The agent writes each asset's spec and prompt as small text files in the game's repo, so any asset can be made again. Drafts, batches, rejected variants and source files go to the game's Drive folder. Each batch gets a contact sheet: a page on the game's Pages site, like the evaluator, linked from the handover card, with a note that opens a prefilled issue for changes. A factory step copies the batch the developer approves into the repo, and the merge is the approval.
+- **Two-speed generation, pinned.** Cheap, fast models make drafts and silhouette options; the high-quality model makes final sheets. Every asset records the model and version it came from (rule 7).
+- **Golden set on every request.** The approved golden-set images and the palette live in the game's repo and go with every generation as references, so new art matches the established style.
+- **Agent pre-screen.** The agent views every generated image and regenerates obvious failures (merged parts, wrong angle, off-palette) before CI or the developer sees them, and logs what it rejected.
+- **Cost tracking.** Every generation adds its cost to a ledger in the game's repo. ludwright.json holds the developer's budget cap; at the cap the factory stops and asks before spending more. The handover card shows the running total for the asset, the batch and the game.
+- **Provenance.** Every shipped file has a row in assets.csv: source, generator and model, spec, cost and licence. CI fails a file without one.
+- **Characters:** you describe the character in chat → the agent writes the asset spec → three silhouette options → you pick one → reference sheet and rig parts sheet → automatic cut-out, split, proposed joints, test poses → Godot skeleton scene with standard animations → handover clip.
+- **Backgrounds:** kit pieces are generated in sheets of 6 to 12 on magenta and split automatically. A few hero backdrops cover far layers and key moments. Normal maps are generated for every piece.
+- **Scene assembly is code, not image generation.** The agent writes a layout plan (platform path, then pieces per depth band, with rules for variety, readability and density). A script places the pieces and builds the parallax layers. The agent screenshots the result, reviews it and adjusts.
+- **Effects come from the engine, not images.** Fog, mist, light rays, particles and water are Godot particles and shaders.
+- **Feel checks are Godot tests in CI**, reading only the state file like every other test, and shown in the evaluator (below, "Movement and animation feel").
+- **Blender and its MCP connector** belong to the 3D part (Part 9). Blender's MCP connector is useful for exploring or fixing a model by hand; anything that works becomes a headless script in the factory, so it can be repeated and tested.
+- **Handoffs when Part 6 starts:** a Google service account that the developer shares each game's Drive folder with, its key saved as a secret in the session's environment through the secure form; a budget cap; and the Kris repo, which only a person can create.
 
 **Movement and animation feel (every game).** Correct animation can still feel lifeless, so these rules and checks apply to every character, whatever the art style:
 
@@ -230,7 +248,7 @@ Both projects have already solved parts of our process, so we reuse their ideas 
 | Standard checkpoints for every test run: START, READY, PROGRESS, COMPLETION | DeviLudo | Every hidden test and the benchmark |
 | Every simulated input must change a published value, or it doesn’t count as tested | DeviLudo | Test runner rule |
 | No cheats or skip-to-end shortcuts allowed in an acceptance test | DeviLudo | Test runner rule |
-| A scripted run plus a few AI playthroughs that play from screenshots | DeviLudo | Part 6 onwards, after the scripted runs are solid |
+| A scripted run plus a few AI playthroughs that play from screenshots | DeviLudo | Part 7 (the full benchmark) onwards, after the scripted runs are solid |
 | Four verdicts: PASS, FAIL (back to development), REPLAN (the test was wrong), BLOCKED (infrastructure) | DeviLudo | Test runner output and the benchmark |
 | An asset only counts when it’s visible on screen at its checkpoint, not just referenced in code | DeviLudo | CI for steps 9 to 13 |
 | Visual review rejects stock engine buttons, blank panels and internal IDs leaking onto the screen | DeviLudo | Human checklist on the dev build |
@@ -286,7 +304,7 @@ For Part 2’s delivery loop, reuse godot-ci, the open-source template that expo
 
 ## Build plan
 
-The build runs in parts. Parts 1 to 7 are 2D only; 3D is added in Part 8, once the 2D pipeline is proven end to end. Each part stops for you to check it against written acceptance criteria, and the harness and tests come before any agent work. The parts, what each builds, its done-when criteria and its status are in PLAN.md.
+The build runs in parts. Parts 1 to 8 are 2D only; 3D is added in Part 9, once the 2D pipeline is proven end to end. Each part stops for you to check it against written acceptance criteria, and the harness and tests come before any agent work. The parts, what each builds, its done-when criteria and its status are in PLAN.md.
 
 ## Part 1 review checklist
 
@@ -301,11 +319,11 @@ Tick these off, or comment on the ones you’d change. Part 2 starts once they�
 
 ## Open decisions
 
-- **Who’s the learner?** Decided: teenage beginners first, advanced developers too. Task sizes, starting with T1, and the teaching tone in Part 7 are set for teens.
-- **2D only to start?** Decided: 2D for Parts 1 to 7, 3D in Part 8. Godot is strongest in 2D, and 2D tests are cheaper and more reliable. 3D needs a modelling pipeline and GPU rendering for screenshots.
+- **Who’s the learner?** Decided: teenage beginners first, advanced developers too. Task sizes, starting with T1, and the teaching tone in Part 8 are set for teens.
+- **2D only to start?** Decided: 2D for Parts 1 to 8, 3D in Part 9 (Part 8 until the production pipeline got Part 6). Godot is strongest in 2D, and 2D tests are cheaper and more reliable. 3D needs a modelling pipeline and GPU rendering for screenshots.
 - **Budget per benchmark round.** 8 systems × 6 tasks × 3 runs is 144 runs, so the cost per run needs a cap before Part 4.
 - **Where runs happen.** Most systems can run in the cloud workspace. Summer Engine and anything that needs a live editor window may have to run on your own machine.
 - **Open source or not.** Decided: the Ludwright repo is public, because Pages needs it on a free plan, and MIT-licensed (LICENSE), the same as Claude Code Game Studios. The benchmark should still be built on your own time and equipment, kept apart from Ocado work.
-- **Where the production pipeline goes.** The asset factory, the feel checks and the Kris testing ground (stages 5 and 6 for real games) have no part in the build plan yet. Recommended: a new Part 6, so the whole process runs end to end before the full benchmark (see PLAN.md).
+- **Where the production pipeline goes.** Decided: a new Part 6, before the full benchmark, so the whole process runs end to end, and Ludwright is scored with it, before systems are compared (T6 is an animation task). It builds the asset factory, the feel checks and the Kris testing ground; "How the factory runs", under "Art pipeline", says how. The full benchmark, teaching mode and the 3D level become Parts 7, 8 and 9.
 - **Which agent Ludwright is benchmarked in.** Decided: Claude Code, with the same model as the baseline. Other agents can be extra rows later.
 - **Where WrightBench’s tasks live.** Decided: in a private repo of their own. Each task folder holds a reference game and hidden tests; in the public Ludwright repo the tests wouldn’t be hidden (a system under test could read them, and they could leak into future models’ training data), and the reference games are games, which don’t belong in the Ludwright repo. The Ludwright repo keeps only the harness. Part 3 creates the repo, and Ludwright’s CI reads it with a read-only token.
