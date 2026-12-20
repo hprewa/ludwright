@@ -7,7 +7,8 @@ Games made with Ludwright live in repos of their own; this one holds the platfor
 
 Start with `AGENTS.md` (how to work here), then `SPEC.md` (what we build and why), `PLAN.md` (the
 parts, in order) and `PROGRESS.md` (where we are, step by step). `DECISIONS.md` logs every
-non-obvious choice. `spikes/` holds the headless physics and input probes that proved Godot runs
+non-obvious choice. `blocks/` has a card per block built so far: what it is, why it's there, a
+planted bug to see it catch, your part, and how to check it. `spikes/` holds the headless physics and input probes that proved Godot runs
 in the cloud workspace:
 
 ```
@@ -157,7 +158,8 @@ Pages site: `https://<owner>.github.io/<repo>/evaluator/`. It lists every run in
 first, with filters by verdict and branch and a search. Opening a run shows its verdict and why,
 links to the CI run, the commit and the branch's dev build (saying whether that's still this
 run's build), and for each test and each web play (keyboard and phone, local and live) its
-checkpoint timeline, final state, log with the errors highlighted, and screenshot. A note on a
+checkpoint timeline, final state, log with the errors highlighted (a failed log ends with a line
+marked `[Ludwright]` saying why, since a hung game's log just stops), and screenshot. A note on a
 run opens a GitHub issue in the game's repo, prefilled with the run, its verdict and the note.
 
 The game workflow's `record` job does it, after the other jobs (`tools/record_pages.sh`):
@@ -171,6 +173,16 @@ published. The handover card links the step's run in the evaluator. To try it lo
 `python3 tools/record_run.py <site> --run-id 1 --repo you/game --branch main --commit <sha>`
 from a game repo's root after `python3 .ludwright/tools/game.py test`, then serve `<site>` and
 open `evaluator/`.
+
+## Planted bugs
+
+`tools/plant.py` puts a known mistake in a game repo laid out like the demo, one per block that CI
+can show failing: a game that hangs (runner), a test with an unknown checkpoint (verdicts), a game
+that stops publishing its progress (state contract), an edited old decision (CI), input broken only
+in the web export (dev builds), a missing test in ludwright.json (game repos) and a game that never
+says you won (evaluator). `python3 .ludwright/tools/plant.py --list` lists them with what CI says.
+On a branch of its own, never merged, its run shows the block catching it in the evaluator; the
+block cards link one run of each from the demo. `tests/test_plant.py` checks each gives its verdict.
 
 ## Conductor
 

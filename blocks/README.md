@@ -1,0 +1,28 @@
+# Block cards
+
+One card per block of Ludwright built so far. Each says what the block is, why it's there, how to
+see it work, your part, and how to check it. Read them in this order; each builds on the one before.
+
+| Block | In one line |
+| --- | --- |
+| [Runner](runner.md) | Plays a game headless with a test, and stops it if it hangs |
+| [Verdicts](verdicts.md) | One word per run that says what to do next: PASS, FAIL, BLOCKED or REPLAN |
+| [State contract](state-contract.md) | What a game publishes so a test can see it without looking at pixels |
+| [CI](ci.md) | Every push checked the same way, with gates no one can skip |
+| [Dev builds](dev-builds.md) | Every branch playable in a browser, on a computer and a phone |
+| [Prod](prod.md) | A merge to main goes to the game's itch.io page |
+| [Conductor](conductor.md) | Runs each step from chat: branch, pull request, handover, prod |
+| [Game repos](game-repos.md) | Each game in its own repo, using Ludwright at a pinned version |
+| [Evaluator](evaluator.md) | Every CI run on a page, with why it passed or failed |
+
+"See it work" opens a run of a **planted bug**: a known mistake put in the demo on purpose, on a
+branch of its own that is never merged, so you can watch the block catch it. `tools/plant.py`
+makes each one; `python3 .ludwright/tools/plant.py --list` lists them. In a game repo:
+
+```
+git checkout -b claude/planted-never-wins
+python3 .ludwright/tools/plant.py never-wins
+git commit -am "Planted bug: never-wins. Never merge." && git push -u origin claude/planted-never-wins
+```
+
+Then open the evaluator, filter by that branch, and open the run.
