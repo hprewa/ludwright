@@ -17,7 +17,7 @@ an old decision would hide why something was done, so the record only grows.
 ## See it work
 
 Planted bug `old-decision-edited` (`plant.py old-decision-edited`): an old line of DECISIONS.md is
-rewritten. [Open its run in the evaluator](https://hprewa.github.io/ludwright-demo/evaluator/#run=50618618522). You'll see FAIL, "the tests job
+rewritten. [Open its run in the evaluator](https://hprewa.github.io/ludwright-demo/evaluator/#run=50619221347). You'll see FAIL, "the tests job
 failure before any test ran": the gate stopped the run before anything else. The CI run link
 shows the gate's own message, naming the changed line.
 

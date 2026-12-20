@@ -15,7 +15,7 @@ runner kills it at the time limit (60 s by default) and says so.
 ## See it work
 
 Planted bug `hang` (`plant.py hang`): the game freezes forever once play starts.
-[Open its run in the evaluator](https://hprewa.github.io/ludwright-demo/evaluator/#run=50618603788). You'll see FAIL, "still running after 60 s":
+[Open its run in the evaluator](https://hprewa.github.io/ludwright-demo/evaluator/#run=50619218315). You'll see FAIL, "still running after 60 s":
 the timeline reaches START, READY and PROGRESS, then the log just stops; the runner killed Godot
 instead of waiting, and the log's last line, marked as Ludwright's, says why.
 

@@ -16,8 +16,9 @@ input and phone screens differ. The browser plays catch that before you do.
 
 Planted bug `web-only` (`plant.py web-only`): input is ignored in the web export only.
 [Open its run in the evaluator](https://hprewa.github.io/ludwright-demo/evaluator/#run=50618616328). You'll see the hidden test PASS headless, then
-the web plays FAIL at PROGRESS: only the browser play caught it. The broken build was never
-published, because the local plays come first.
+the first browser play (local, keyboard) FAIL: "PROGRESS not reached within 5 s". Only the browser
+caught it. The broken build was never published, because the local plays come before publishing,
+and the job stops at the first failure.
 
 ## Your part
 
