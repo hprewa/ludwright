@@ -284,7 +284,7 @@ The benchmark scores each system by playing the game it makes, using hidden test
 | Clean boot | Errors and warnings in Godot’s log on first run |
 | No regressions | In T4 and T5, earlier tests still passing |
 | Human help needed | Times a person had to step in before tests went green |
-| Cost and time | Tokens, pounds and minutes per task |
+| Cost and time | Tokens and minutes per task, from the session's transcript |
 | Code health | Script errors from Godot’s own check, plus file and function size |
 
 **Systems to test**
@@ -300,7 +300,7 @@ The benchmark scores each system by playing the game it makes, using hidden test
 
 For Part 2’s delivery loop, reuse godot-ci, the open-source template that exports Godot games and deploys them to GitHub Pages and itch.io, instead of building that plumbing from scratch.
 
-**Harness.** Each task folder holds the prompt, the hidden tests and a reference solution. A runner copies a fresh folder, starts the system, then runs the hidden tests in headless Godot and appends one line of results to a log file. Each system runs every task 3 times to show how much results vary. The same model is used wherever a system allows it.
+**Harness.** Each task folder holds the prompt, the hidden tests and a reference solution. The bench makes a fresh starter folder with only the prompt and the state contract. Harsh runs the system on it by hand, in a fresh Claude Code on his subscription in a user area of its own that can't see the task repo, then hands back the folder and the session's transcript. The bench runs the hidden tests on it, headless and in a browser, and appends one line of results to a log file. Each system runs every task 3 times to show how much results vary. The same model is used wherever a system allows it.
 
 ## Build plan
 
@@ -321,8 +321,8 @@ Tick these off, or comment on the ones you’d change. Part 2 starts once they�
 
 - **Who’s the learner?** Decided: teenage beginners first, advanced developers too. Task sizes, starting with T1, and the teaching tone in Part 8 are set for teens.
 - **2D only to start?** Decided: 2D for Parts 1 to 8, 3D in Part 9 (Part 8 until the production pipeline got Part 6). Godot is strongest in 2D, and 2D tests are cheaper and more reliable. 3D needs a modelling pipeline and GPU rendering for screenshots.
-- **Budget per benchmark round.** 8 systems × 6 tasks × 3 runs is 144 runs, so the cost per run needs a cap before Part 4.
-- **Where runs happen.** Most systems can run in the cloud workspace. Summer Engine and anything that needs a live editor window may have to run on your own machine.
+- **Budget per benchmark round.** Decided: no API key and no pay-per-run cost. Every Claude Code system runs on Harsh's Claude subscription, each run in a fresh instance in a user area of its own, so runs are capped by time, not money, and cost is scored as tokens and minutes from each session's transcript.
+- **Where runs happen.** Decided for Part 4: on Harsh's machine, in a fresh, isolated user area per run, by hand; this workspace makes the starter folders and scores what comes back. Summer Engine and anything that needs a live editor window may have to run on your own machine.
 - **Open source or not.** Decided: the Ludwright repo is public, because Pages needs it on a free plan, and MIT-licensed (LICENSE), the same as Claude Code Game Studios. The benchmark should still be built on your own time and equipment, kept apart from Ocado work.
 - **Where the production pipeline goes.** Decided: a new Part 6, before the full benchmark, so the whole process runs end to end, and Ludwright is scored with it, before systems are compared (T6 is an animation task). It builds the asset factory, the feel checks and the Kris testing ground; "How the factory runs", under "Art pipeline", says how. The full benchmark, teaching mode and the 3D level become Parts 7, 8 and 9.
 - **Which agent Ludwright is benchmarked in.** Decided: Claude Code, with the same model as the baseline. Other agents can be extra rows later.

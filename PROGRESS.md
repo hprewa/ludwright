@@ -8,8 +8,8 @@ PLAN.md has what each part builds; DECISIONS.md has the reasons.
 ## Now
 
 - Last step: 3.5 Gate passed: Harsh played both references from their draft pages. Part 3 is done.
-- Next step: 4.1 Bench runner.
-- Waiting on Harsh: merge this PR; decide the cost cap per run and the baselines' model, which 4.2 needs (Part 4 below).
+- Next step: 4.1 Bench kit and scorer.
+- Waiting on Harsh: merge this PR. Before 4.2: a fresh, isolated user area with Claude Code signed in to his subscription, and a draft itch.io page wrightbench-runs (Part 4 below).
 - Prod: this repo has none. The demo's, https://hprewa.itch.io/ludwright-demo, served f8bdd50 (the merge of its step 1.5) when last checked, on 2026-12-20.
 - Dev builds: none from this repo. The demo's: https://hprewa.github.io/ludwright-demo/.
 - Runs: none published from this repo. The demo's, with its planted runs: https://hprewa.github.io/ludwright-demo/evaluator/.
@@ -92,11 +92,11 @@ Status: done. Done when, and Harsh's gate: PLAN.md. The tasks live in a private 
 
 ## Part 4: Baseline runs
 
-Status: in progress. Done when, and Harsh's gate: PLAN.md. Two systems, plain Claude Code and Claude Code Game Studios unchanged, each on T1 and T2, 3 runs each: 12 runs. Run outputs, results and logs hold the hidden tests' output, so they live in the private task repo, never in this one.
+Status: in progress. Done when, and Harsh's gate: PLAN.md. Two systems, plain Claude Code and Claude Code Game Studios unchanged, each on T1 and T2, 3 runs each: 12 runs. No API key: Harsh runs each one by hand in a fresh Claude Code on his subscription, in a user area of its own that can't see the task repo, and hands back the folder and the session's transcript. Run outputs, results and logs hold the hidden tests' output, so they live in the private task repo, never in this one.
 
-- [ ] 4.1 Bench runner (bench/ here, the harness only): for one system, task and run, a fresh folder with only the task's prompt.md and Ludwright's contract; the system started headless with a time and cost cap; then the task's hidden tests, headless and in the browser, run on what it made; one results line per run (pass rate, clean boot, cost, time, code health) with every log kept, and a rerun that plays a kept game again; checked with two stand-in systems that cost nothing: one that copies the reference (scores 100%) and one that makes nothing (scores 0, and the bench doesn't break)
-- [ ] Harsh decides the cost cap per run and the model both baselines use (SPEC.md, "Budget per benchmark round"), saves an Anthropic API key for this workspace through the secure form the session shows, never in chat, and creates a draft itch.io page wrightbench-runs
-- [ ] 4.2 Plain Claude Code on T1 and T2, 3 runs each, through the bench: results and logs in the task repo, and every run's game playable from the draft runs page
+- [ ] 4.1 Bench kit and scorer (bench/ here, the harness only): `kit` makes a task's starter folder, with only its prompt.md, Ludwright's state contract and RUN.md, the protocol for whoever runs it (a fresh user area and Claude Code, the one kickoff message, the time cap, how to answer the agent's questions, how to hand back); `score` runs the task's hidden tests, headless and in the browser, on a handed-back folder, and reads the session's transcript for the model, tokens, minutes, turns and the times a person stepped in; one results line per run (pass rate, clean boot, human help, tokens, minutes, code health) with every log kept, and a rerun that scores a kept run again; checked with two stand-ins that need no Claude: a folder holding the reference (scores 100%) and an empty one (scores 0, and the bench doesn't break)
+- [ ] Harsh sets up a fresh, isolated user area on his machine with Claude Code signed in to his subscription and Godot 4.8, and nothing else of his, and creates a draft itch.io page wrightbench-runs
+- [ ] 4.2 Plain Claude Code on T1 and T2, 3 runs each, by hand from a fresh kit each time, by RUN.md; the bench scores each one handed back; results and logs in the task repo, and every run's game playable from the draft runs page
 - [ ] 4.3 Claude Code Game Studios unchanged, in its Godot mode, with the same model, on T1 and T2, 3 runs each, the same way
 - [ ] 4.4 Results table: each system and task, by run and averaged, with each run's logs and its game one click away, and the rerun command beside it
 - [ ] 4.5 Gate: Harsh plays the baselines' games and checks the scores match what he sees
