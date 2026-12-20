@@ -1,0 +1,178 @@
+"""Record one CI run for the evaluator: what ran, its verdict and why, with its evidence.
+
+The game workflow's record job runs this after every run of a game repo, passed or not, from
+the game repo's root, into a copy of its gh-pages branch:
+
+    python3 .ludwright/tools/record_run.py <site> --run-id 123 --attempt 1 --repo you/game \
+        --branch main --commit <sha> --ludwright hprewa/ludwright@<sha> \
+        --jobs tests=success,web=success,dev=failure --dev-url https://...
+
+It reads results/results.jsonl (the runner's records, with their logs and states) and web/
+(each web play's output, <test>-<local|live>[-phone].log, and its screenshot .png), copies
+them into <site>/runs/<run id>/ with run.json, puts the run at the top of <site>/runs/index.json,
+and copies the evaluator page into <site>/evaluator/. A re-run of the same run replaces it.
+The evaluator (tools/evaluator/index.html) reads those files; nothing else does.
+"""
+
+import argparse
+import json
+import re
+import shutil
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+LUDWRIGHT = Path(__file__).resolve().parent.parent
+EVALUATOR = LUDWRIGHT / "tools" / "evaluator" / "index.html"
+CHECKPOINT = re.compile(r"^CHECKPOINT (\w+) frame=(\d+)")
+FAILED = re.compile(r"^CHECKPOINT_FAILED (\w+) (.*?)(?: state=.*)?$")
+WEB_LOG = re.compile(r"^(.+)-(local|live)(-phone)?$")
+
+
+def timeline(log_text, failed=None):
+    """The checkpoints in a log, in order: name, frame, and whether it was reached."""
+    out = []
+    for line in log_text.splitlines():
+        m = CHECKPOINT.match(line.strip())
+        if m:
+            out.append({"name": m[1], "frame": int(m[2]), "reached": True})
+        f = FAILED.match(line.strip())
+        if f:
+            out.append({"name": f[1], "frame": None, "reached": False, "reason": f[2]})
+    if failed and not any(not c["reached"] for c in out):
+        out.append({"name": failed, "frame": None, "reached": False})
+    return out
+
+
+def _copy(src, dest_dir, name):
+    """Copy src (a path from the repo's root) into dest_dir as name; the name, or None."""
+    if not src:
+        return None
+    src = Path(src)
+    if not src.is_file():
+        return None
+    shutil.copyfile(src, dest_dir / name)
+    return name
+
+
+def tests_of(results, dest):
+    """The runner's records, with their logs and states copied next to run.json."""
+    path = Path(results) / "results.jsonl"
+    if not path.is_file():
+        return []
+    out = []
+    for i, line in enumerate(path.read_text().splitlines(), 1):
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        stem = f"test{i}-{Path(r['test']).stem}"
+        log = _copy(r.get("log"), dest, f"{stem}.log")
+        state = _copy(r.get("state"), dest, f"{stem}.state.json")
+        out.append({
+            "test": r["test"], "project": r.get("project"), "verdict": r["verdict"], "reason": r.get("reason"),
+            "outcome": r.get("outcome"), "duration_s": r.get("duration_s"), "godot": r.get("godot"),
+            "timeline": timeline((dest / log).read_text(errors="replace") if log else "", r.get("failed_checkpoint")),
+            "log": log, "state": state,
+        })
+    return out
+
+
+def web_of(web, dest):
+    """Each web play: the test, where it played, on what, its outcome, log and screenshot."""
+    out = []
+    web = Path(web)
+    for log in sorted(web.glob("*.log")) if web.is_dir() else []:
+        m = WEB_LOG.match(log.stem)
+        if not m:
+            continue
+        text = log.read_text(errors="replace")
+        shutil.copyfile(log, dest / f"web-{log.name}")
+        shot = _copy(log.with_suffix(".png"), dest, f"web-{log.stem}.png")
+        failed = next((ln.strip() for ln in text.splitlines() if ln.startswith("CHECKPOINT_FAILED")), None)
+        if "VERDICT REPLAN" in text:
+            verdict, reason = "REPLAN", next(ln.split("VERDICT REPLAN ", 1)[1] for ln in text.splitlines() if "VERDICT REPLAN" in ln)
+        elif "RESULT checkpoints=" in text:
+            verdict, reason = "PASS", None
+        else:
+            verdict, reason = "FAIL", (FAILED.match(failed)[1] + " " + FAILED.match(failed)[2]) if failed else "the play stopped before its result"
+        out.append({"test": m[1], "where": m[2], "device": "phone" if m[3] else "keyboard", "verdict": verdict,
+                    "reason": reason, "timeline": timeline(text), "log": f"web-{log.name}", "screenshot": shot})
+    return out
+
+
+def run_verdict(tests, web, jobs):
+    """One verdict for the run, and why: the first test or web play that didn't pass, else a job."""
+    for t in tests:
+        if t["verdict"] != "PASS":
+            return t["verdict"], f"{t['test']}: {t['reason']}"
+    for w in web:
+        if w["verdict"] != "PASS":
+            return ("REPLAN" if w["verdict"] == "REPLAN" else "FAIL"), f"web, {w['where']}, {w['device']}: {w['reason']}"
+    for job, result in jobs.items():
+        if result not in ("success", "skipped"):
+            ran = " before any test ran" if job == "tests" and not tests else ""
+            return "FAIL", f"the {job} job {result}{ran}: see the CI log"
+    if not tests:
+        return "BLOCKED", "no test ran"
+    return "PASS", None
+
+
+def record(site, meta, results="results", web="web"):
+    """Add one run to the site; returns its run.json contents."""
+    site = Path(site)
+    dest = site / "runs" / str(meta["run_id"])
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    tests, plays = tests_of(results, dest), web_of(web, dest)
+    verdict, reason = run_verdict(tests, plays, meta["jobs"])
+    run = {**meta, "verdict": verdict, "reason": reason, "tests": tests, "web": plays}
+    (dest / "run.json").write_text(json.dumps(run, indent=1))
+
+    index_path = site / "runs" / "index.json"
+    index = json.loads(index_path.read_text()) if index_path.is_file() else []
+    index = [r for r in index if str(r["run_id"]) != str(meta["run_id"])]
+    index.append({k: run[k] for k in ("run_id", "attempt", "recorded", "branch", "commit", "verdict", "reason", "url")}
+                 | {"tests": f"{sum(t['verdict'] == 'PASS' for t in tests)}/{len(tests)}",
+                    "web": f"{sum(w['verdict'] == 'PASS' for w in plays)}/{len(plays)}"})
+    index.sort(key=lambda r: (r["recorded"], int(r["run_id"])), reverse=True)
+    index_path.write_text(json.dumps(index, indent=1))
+
+    (site / "evaluator").mkdir(exist_ok=True)
+    shutil.copyfile(EVALUATOR, site / "evaluator" / "index.html")
+    return run
+
+
+def parse_jobs(text):
+    jobs = {}
+    for part in filter(None, (p.strip() for p in text.split(","))):
+        name, _, result = part.partition("=")
+        jobs[name] = result or "unknown"
+    return jobs
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("site")
+    p.add_argument("--run-id", required=True)
+    p.add_argument("--attempt", type=int, default=1)
+    p.add_argument("--repo", required=True)
+    p.add_argument("--branch", required=True)
+    p.add_argument("--commit", required=True)
+    p.add_argument("--ludwright", default="")
+    p.add_argument("--jobs", default="")
+    p.add_argument("--dev-url", default="")
+    p.add_argument("--results", default="results")
+    p.add_argument("--web", default="web")
+    a = p.parse_args(argv)
+    meta = {"run_id": a.run_id, "attempt": a.attempt, "repo": a.repo, "branch": a.branch, "commit": a.commit,
+            "ludwright": a.ludwright, "jobs": parse_jobs(a.jobs), "dev_url": a.dev_url,
+            "url": f"https://github.com/{a.repo}/actions/runs/{a.run_id}",
+            "recorded": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
+    run = record(a.site, meta, a.results, a.web)
+    print(f"run {a.run_id}: {run['verdict']}" + (f", {run['reason']}" if run["reason"] else "")
+          + f"; {len(run['tests'])} tests, {len(run['web'])} web plays")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

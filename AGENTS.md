@@ -147,8 +147,8 @@ the same gates and handoffs.
 - `spikes/probe.gd` builds a floor and a player in code, runs 120 physics frames and exits 0 if
   the player landed and moved. `spikes/input_probe.gd` holds the right arrow through
   `Input.parse_input_event` and exits 0 if the game read it.
-- README.md says how each block runs: the runner, CI, dev builds, prod, the conductor and the
-  state contract.
+- README.md says how each block runs: the runner, CI, dev builds, prod, the evaluator, the
+  conductor and the state contract.
 
 ## Hosting
 
@@ -163,6 +163,9 @@ the same gates and handoffs.
   `https://hprewa.github.io/ludwright-demo/dev/...`). Godot's single-threaded web export, so no
   special headers are needed. This repo publishes none. Every build must be playable on a phone too: touch controls and scaling to
   the screen, checked by CI on an emulated phone.
+- Evaluator, in each game repo: every CI run, passed or not, recorded on the same Pages site at
+  `https://<owner>.github.io/<repo>/evaluator/`, checked before it is published. Read a run
+  there, not in the raw results.
 - Prod, in each game repo: a merge to `main` pushes the web build to the itch.io page the repo's
   `ludwright.json` names (the demo's: https://hprewa.itch.io/ludwright-demo) with butler. The key
   lives in the game repo's GitHub secret `BUTLER_API_KEY`, never in code or chat. This repo has

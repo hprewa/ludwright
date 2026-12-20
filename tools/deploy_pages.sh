@@ -31,7 +31,8 @@ for attempt in 1 2 3 4; do
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>${REPO#*/} dev builds</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}</style>
-</head><body><h1>${REPO#*/} dev builds</h1><p>One per branch.</p><ul>$links</ul></body></html>
+</head><body><h1>${REPO#*/} dev builds</h1><p>One per branch.</p><ul>$links</ul>
+<p><a href="evaluator/">Every CI run, in the evaluator</a></p></body></html>
 HTML
   git -C "$WORK" add -A
   git -C "$WORK" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \

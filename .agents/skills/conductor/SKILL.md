@@ -51,7 +51,8 @@ neither: main's run is the check.
    until they finish; if one fails, read its log (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`),
    fix on the same branch, and go back to 4.
 6. **Hand over.** `python3 conductor.py handover --step <id> --line "built: ..." --line "not assessed: ..."`
-   prints the card: dev link (in a game repo), pull request, CI, one line per check marked
+   prints the card: dev link and the run in the evaluator (in a game repo), pull request, CI,
+   one line per check marked
    built, missing, broken or not assessed, ending with what his merge does. (`--step`, because
    the branch has already ticked its step.) Post it to Harsh with what to try, and explain
    each new or changed block: what it is, why it's there, how to see it work.
