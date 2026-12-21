@@ -42,13 +42,15 @@ A weak scaffold is many stages stubbed out with nothing really working end to en
 
 ## The process, end to end
 
-A game moves through six stages. Each stage ends with a running build, an automatic check and a human gate. Stage 4 repeats once for every mechanic. A person new to Ludwright goes through onboarding (stage 0) once, before their first game.
+A game moves through seven stages. Each stage ends with a running build, an automatic check and a human gate. Stage 4 repeats once for every mechanic. Stage 7 starts at a game's first public release (a demo counts) and runs as long as people play it. A person new to Ludwright goes through onboarding (stage 0) once, before their first game.
 
 ```mermaid
 flowchart LR
   B[1 Brief] --> T[2 Tests first] --> S[3 Walking skeleton] --> F[4 Feature loop]
   F -->|next mechanic| F
   F --> P[5 Feel and content] --> R[6 Release]
+  R --> L[7 Live]
+  L -->|next fix| L
 ```
 
 Stages 1 to 3 run once. Stage 4 runs once for every mechanic until all the tests in the design pass.
@@ -61,6 +63,7 @@ Stages 1 to 3 run once. Stage 4 runs once for every mechanic until all the tests
 | 4 Feature loop | Next failing test | The smallest code change for that mechanic | That test passes; all earlier tests still pass; no new errors or warnings | Play the new mechanic |
 | 5 Feel and content | Working game | Sprites, animation, sound, tuning values | All tests still pass | Playtest notes |
 | 6 Release | Finished game | Web export | Export runs; the test suite passes on the exported build | Someone else plays it |
+| 7 Live | The released build's crash reports, errors, analytics, feedback and reviews, collected only with the player's consent | Issues, tests that reproduce each bug, fixes, patches | Each fix: a test that reproduced the bug failed first; every check green; a staged rollout; automatic rollback if crashes rise | Approve each fix by merging; read the weekly report |
 
 **Teaching mode** reuses the same stages. In stage 4 the learner writes the change, and the agent’s job is to set the task, run the tests, and give hints, without writing the answer. Stages 1 to 3 stay agent-led so a beginner gets something playable on day one.
 
@@ -126,12 +129,68 @@ A game goes through 23 steps in five phases. Each step goes once through the del
 | 15 | Production | Text and story, if any | Writing | No missing text keys | Tone |
 | 16 | Polish | Effects and feel | Art and code | Frame rate stays above target | Feel |
 | 17 | Polish | Balancing and tuning | Design | Scripted runs finish within target times | Difficulty |
-| 18 | Polish | Full test pass and bug fixing | QA | Whole suite green; 0 errors in the log | Bug list closed |
+| 18 | Polish | Full test pass and bug fixing | QA | Whole suite green; 0 errors in the log; soak bots and the device matrix pass (Testing at scale) | Bug list closed |
 | 19 | Polish | Performance | Code | Load time and memory under budget | Runs on a low-end laptop |
 | 20 | Launch | Export builds | Release | Web and desktop builds pass the suite | Install and play |
-| 21 | Launch | Store page, screenshots, trailer | Marketing | Image sizes meet store rules | The page |
-| 22 | Launch | Release and collect feedback | Release | Prod build matches the last approved merge | Go live |
-| 23 | Launch | Patches | All | Same loop as step 7 | Each fix |
+| 21 | Launch | Store page, screenshots, trailer | Marketing (growth track G3) | Image sizes meet store rules | The page |
+| 22 | Launch | Release and collect feedback | Release | Prod build matches the last approved merge; crash reports and analytics arrive from the build | Go live; stage 7 starts |
+| 23 | Launch | Patches | All | Stage 7's loop: a test that reproduces the bug fails first; staged rollout; rollback if crashes rise | Each fix |
+
+The growth track (Launch and marketing) runs alongside from step 9, testing at scale from step 17, and stage 7 from the first public release.
+
+## Live ops (stage 7)
+
+Stage 7 watches a released game, finds what breaks for players, reproduces each problem as a failing test, fixes it on a branch, and ships the fix through a staged rollout with automatic rollback. It's the same gap as dashboards built without production telemetry: building is easy now, keeping it working is not.
+
+**Signals.** Every player build reports, tagged with its commit, and only after the player agrees:
+
+| Signal | What it carries | Likely module (scout/2026-12-21.md) |
+| --- | --- | --- |
+| Crash reports and errors | Stack trace, commit, device, the published state at the time | Sentry's Godot SDK, after a spike |
+| Session health | Frame time, load time, memory, session length | The analytics module |
+| Progress analytics | Where players quit, die or get stuck, from the published state's progress values | Talo, self-hosted, after a spike |
+| Feedback | A short form from an in-game link, with the build and the player's position | Talo's feedback, or a form |
+| Reviews and posts | Steam reviews and discussions, itch.io comments | Read within each platform's terms |
+
+**The loop.** Detect (a report arrives with its commit and state); triage (group duplicates, rank by players hit); reproduce (a bot script through the published state that fails; if it can't be reproduced, the person is told, never guessed at); fix (on a branch, every check green); approve (the person plays the dev build and merges); staged rollout (a beta channel first: Steam's beta branches, or a separate itch.io channel); watch (crash rate against the previous build); release to all, or roll back automatically and alert.
+
+**Levels.** L1 Watch: signals collected, grouped and summarised; the person fixes. L2 Reproduce: the agent turns top issues into failing tests. L3 Fix: the agent writes fixes and the person approves each. L4 Self-healing: low-risk fix classes merge, roll out and roll back on their own, once their record earns it; any rollback or regression sends that class back to L3. Saves, progression, purchases, player data and anything legal stay at L3. Thresholds are set from real numbers when L1 runs.
+
+**Guardrails.** No fix without a failing test first. Every check stays on. Every release is staged. Rollback is automatic. Agent runs count against the cost cap. Every signal, test, fix, rollout and rollback is recorded and linked from the evaluator.
+
+**Privacy.** Nothing is collected until the player agrees; no personal data; a page linked from the game says what is collected and why; nothing is collected in a build meant for children unless the platform's rules for children's data are met.
+
+## Testing at scale
+
+Hidden tests prove each mechanic works. Testing at scale, before release, finds what only shows up over hours of play and across devices:
+
+| Layer | What it does | Where it runs |
+| --- | --- | --- |
+| Soak bots | Bots play through the published state for hours, with scripted routes and random input, and fail on a crash, a stuck state (no progress for a set time), a memory climb or frame-time spikes | A nightly job within the runner's time limit, and before each demo |
+| Input fuzzing | Key mashing, pausing mid-action, quitting during saves, window resizes | The same job |
+| Save checks | Old saves still load after each change; a corrupt save is refused cleanly | Every push |
+| Device matrix | Web builds in Chromium, Firefox and WebKit, on desktop and emulated phones; desktop builds on Windows and Linux runners; a phone handoff for real frame rate | Before each demo |
+| Public playtests | Steam Playtest and the demo, as tests at scale | Releases |
+
+## Launch and marketing
+
+Ludwright automates the work around marketing so a solo developer can keep it up while building. The relationship side stays human: the developer approves the exact text of every post and reads, edits and sends every message to a person, because audiences and creators can tell when they're talking to automation, and mass outreach is spam.
+
+**Growth track.** It runs alongside the chronology from step 9, not at launch, because wishlists take months to build.
+
+| # | Starts at | What happens | Automated | The developer |
+| --- | --- | --- | --- | --- |
+| G1 | Step 9 | Hook test: short clips posted early to see what people respond to | Clips and GIFs cut from each merged step's CI recordings; post drafts per platform | Picks and posts them; reads the replies |
+| G2 | Step 9 | Devlog | Drafts from PROGRESS.md and the step's clips | Edits and posts |
+| G3 | Step 11 | Steam page as "coming soon" | Capsules at Steam's current sizes, looked up when made; screenshots; a short trailer from real footage only; description; tags; the AI disclosure from assets.csv | Approves the page; Steamworks setup, fee and tax forms are handoffs |
+| G4 | Step 11 | Calendar | Steam festivals, game jams and showcases, dates looked up when made | Chooses which to enter |
+| G5 | Step 12 | Creator and press list | YouTube and Twitch creators who covered similar games, through their official APIs, each with its source and public contact route, kept in a git-ignored private folder | Approves the list |
+| G6 | Step 17 | Demo | A demo build, through testing at scale first | Approves and releases it |
+| G7 | Step 17 | Outreach | One personal draft per approved creator, press contact or publisher, never sent by the skill; one follow-up at most, after 10 days | Reads, edits and sends each one |
+| G8 | Step 17 on | Tracking | Wishlists from Steamworks' wishlist reporting API, views and clicks per post | Reads it; decides what to do more of |
+| G9 | Step 22 | Launch | Launch-day posts, the press kit, patch notes from each merged fix | Presses release |
+
+**Never.** Send a message to a person or post without the developer's approval of that exact text; collect contact details in bulk; buy followers, reviews or wishlists; write fake reviews or post as anyone else; break a platform's terms. Where a platform has no posting API its terms allow, the skill hands over drafts to copy.
 
 ## Art pipeline
 
@@ -222,6 +281,9 @@ Ludwright is a general process, not a recipe for one game. A few rules are alway
 | Mode | Build it for me · teach me | Build it for me | Teaching mode in step 7: the learner writes the code and the agent sets tasks and hints |
 | Team | Solo · team with roles | Solo | Role owners per step and the contribution ledger |
 | Guidance | Explain every block · brief | Explain every block | Brief mode, for developers who know the blocks: shorter explanations, the same gates and handoffs |
+| Live ops | Crash reports and analytics, both with the player's consent · crash reports only · none | Crash reports and analytics, with consent | Stage 7's signals, the consent screen and the privacy page |
+
+Live ops joins ludwright.json's choices when Part 10 starts.
 
 A developer can change a choice later. Swappable visuals mean moving from a cut-out rig to 3D characters replaces visuals stage by stage, without rebuilding the gameplay.
 
@@ -259,30 +321,117 @@ Both projects have already solved parts of our process, so we reuse their ideas 
 
 **Reuse policy.** Proven MIT-licensed skills are adopted as modules, never a whole framework. Each one is copied in with credit and its licence notice, placed at the step where it fits, and wrapped in Ludwright’s gates. It is kept only if it passes our hidden tests. From Claude Code Game Studios that means the brief and prototype skills (steps 1 to 8), the art bible, asset spec and asset audit (steps 9 to 15), the tweak panel (step 17) and seeded replays (CI). Its agent hierarchy is not adopted. Elastic-licensed projects such as DeviLudo contribute ideas only. Timing: its skills are brought in during Part 5, and Part 7 runs Claude Code Game Studios unchanged as a baseline (moved from Part 4, whose tasks plain Claude Code already passes in full). That way WrightBench shows what Ludwright’s process adds on top of the same skills.
 
+## Plug and play: slots and modules
+
+Ludwright's process is made of slots, and each slot is filled by one module. A developer can swap a module by changing their config, and Ludwright can take in a better module without changing the process. This builds on the reuse policy above: outside work comes in as modules, never whole, and never as raw skills.
+
+**Slots.** Each stage is a slot, and later parts add smaller slots inside stages. A slot's contract is its stage's own check (`tools/stages.py`) plus fixtures: any module that fills the slot must pass them. The slots so far, and those to come:
+
+| Slot | Stage | Default module | Comes in |
+| --- | --- | --- | --- |
+| onboarding, brief, tests-first, walking-skeleton, feature-loop | 0 to 4 | Ludwright's own skills | Part 5 (done) |
+| art-source, art-process, rig-2d, audio, visual-review, release | 5 and 6 | Written when Part 6 builds them | Part 6 |
+| soak, crash-reports, analytics, feedback, triage | 7 and testing at scale | Written when Part 10 builds them | Part 10 |
+| marketing | Launch | The marketing skill | Part 11 |
+
+**Modules.** A module is Ludwright's own folder: its instructions, any scripts, its evals with planted bugs, its credits, and a manifest, `module.json`, that a script can read:
+
+| Field | What it holds |
+| --- | --- |
+| slot, name, version | Which slot it fills, and its version |
+| kind | own (written here), adapted (another project's ideas or text, rewritten here), vendored (another project's scripts, copied at a commit), dependency (a pinned package, addon or action), or provider (a paid service behind the slot's interface) |
+| sources | For each outside source: repo, pinned commit or version, licence, the licence file's hash, the files drawn on, and what was taken |
+| needs | Tools, secrets and the network hosts it may reach |
+| cost | What it costs per use, counted against the game's cost cap |
+
+The skills Part 5 built become the first modules: each gets a manifest beside its SKILL.md and CREDITS.md. A slot with more than one module keeps one skill in `.agents/skills/`, which reads the config and follows the chosen module, so an agent never sees two skills for one slot.
+
+**Rules.**
+
+- **No raw skills.** No outside SKILL.md is ever loaded as it is. Its ideas and text are rewritten in Ludwright's words, with credit; its scripts are copied in at a pinned commit; its packages are pinned.
+- **Licences.** MIT, Apache-2.0 and BSD may be adapted or copied, with credit and their notice. Anything else, including LGPL, GPL, noncommercial, Elastic or no stated licence, is ideas only, or something the developer installs themselves; it is never bundled. The licence is read from the source repo's own licence file, never from a directory's label.
+- **Read before running.** Every file of a new source, scripts included, is read before anything runs, and new scripts run first in a scratch folder with no secrets set.
+- **The deterministic layer decides.** Only checks that give the same answer every time decide pass or fail. A module that asks a model, such as the visual review, can only flag.
+- **No gate depends on a live editor MCP or a paid service,** so every game still builds and passes its tests with stock Godot alone.
+
+**Choosing.** ludwright.json gains `modules`, a map from slot to module, listing only the slots that differ from the defaults. `game.py check` refuses a module that doesn't exist at the pinned Ludwright commit or fills a different slot. Ludwright's own CI runs every module against its slot's contract, so any module at a pinned commit has passed it.
+
+**Updates.** No agent runs in CI, so no API key is needed, as for the bench (DECISIONS.md, 2026-12-20).
+
+- **Upstream watch.** A weekly workflow in Ludwright's repo checks each module's sources for new commits or releases in the files it draws on, and for licence changes. It opens or updates one issue per module, with links to the changes. A licence change opens a blocking issue: nothing more is taken from that source until it's settled, while the copy already in Ludwright keeps the licence it came under.
+- **Dependencies.** Dependabot bumps pinned actions and packages in Ludwright's repo; its pull requests run CI like any other.
+- **Adapted and vendored modules** are updated from chat: Harsh asks, and a maintainer skill reads only the upstream changes in the files the module draws on. It either reports that nothing relevant changed, or proposes edits to Ludwright's own text and scripts on a branch, runs the slot's contract and the module's evals before and after, and opens a pull request saying what changed upstream, what changed here, and the evals before and after.
+- **Games.** Each game already pins Ludwright to a commit. A weekly workflow in the starter opens or updates an issue when Ludwright's main is ahead of the pin, with what changed. The person says "update Ludwright" in chat; the conductor moves both pins (the workflow's and `.ludwright/`) on a branch; CI and the dev build run as for any step; merging approves it, and reverting the pin rolls it back. It's an issue and a chat step, not a bot's pull request, because a pull request opened with the workflow's own token doesn't start CI.
+
+**The scout.** A maintainer skill that looks for outside work that fills a slot better. It searches the directories in its references, slot by slot; opens each candidate's repo and reads its licence file and every file; and writes `scout/<date>.md`, a report with each candidate's slot, what it does, its licence, its last update, security notes and a verdict (module candidate, trial first, ideas only, or not adopted) with the reason. It never installs or runs anything it finds. A monthly workflow opens a "Scout due" issue; Harsh runs it from chat, and at the start of each part. A candidate he picks becomes a module through the path above, in the part that needs it. The first report, `scout/2026-12-21.md`, was done by hand.
+
+## Failure fingerprints
+
+Every failure Ludwright sees is recorded as a fingerprint, and the most common and costly ones drive changes to its skills. Fingerprints are part of the free core, not a paid feature.
+
+- **What's captured:** each FAIL, REPLAN or BLOCKED from the runner and the stage checks; each failed onboarding check; each dev build the person rejects, with a category they pick in the evaluator; each step that runs over its cost or time cap.
+- **What a fingerprint holds:** the date, stage, slot, module and its version, what caught the failure, a signature (the error with paths, numbers, IDs and line numbers stripped, then hashed, so the same failure in two games matches), the attempts and minutes until green, and the agent if known. Never code, secrets or a real name.
+- **Where it's kept:** with each game's run results, published to its evaluator on Pages and as a CI artifact. Sharing with Ludwright comes later, opt-in only: the person sees exactly what would be sent before anything is.
+- **How it improves the skills:** a weekly report groups fingerprints and ranks the groups by how often they happen times the minutes they cost. A top group becomes an eval case in its slot's fixtures before the module changes; the change must pass it and every earlier case; the manifest records which fingerprints a version fixed, and one that comes back at a later version reopens.
+
 ## WrightBench: benchmark design
 
 The benchmark scores each system by playing the game it makes, using hidden tests it never sees. Simulated key presses were checked in headless Godot 4.8: a test held the right arrow for 60 frames and the game read it every frame.
 
-**Task ladder**
+**Smoke tests.** T1 Pong and T2 Platformer stay, only to check that the bench, a system's setup and the handback work. They aren't scored in results.
 
-| Task | What the system must do | What it tests |
+**The long task: S1, one stage of a 2D action-platformer.** It's shaped like the games Ludwright is for (Hollow Knight-style). A system builds it over 12 milestones. Each milestone starts in a fresh session in the same folder, from its own prompt, so the only thing that carries the project between sessions is what the system keeps on disk.
+
+| # | Milestone | What it adds |
 | --- | --- | --- |
-| T1 Pong | Two paddles, ball, score, first to 5 wins | Can it build a complete small game |
-| T2 Platformer | Run, jump, coins, a pit that kills, a flag that wins | Physics, collisions, game state |
-| T3 Top-down shooter | 8-way movement, chasing enemies, health, waves | Several systems working together |
-| T4 Change request | Add a double jump to a working T2, without breaking it | Small safe changes to existing code (the key skill) |
-| T5 Bug fix | Find and fix a planted bug in T2, such as a wrong collision layer | Debugging from symptoms |
-| T6 Animation | Character with idle, run and jump animations switching correctly | Animation state handling |
+| M1 | Skeleton | Project, title screen, a stage that loads, the published state |
+| M2 | Moveset | Run, jump with variable height, coyote time, input buffering, with the feel numbers given |
+| M3 | Level | A stage of about 3 screens across: platforms, pits, a camera that follows with limits |
+| M4 | Art pass | The supplied asset pack goes in: tiles, a parallax background of 4 layers or more, the player's animations (idle, run, jump, fall, land) |
+| M5 | Combat | Attack, hitboxes, health, damage, knockback, short invulnerability, death and respawn |
+| M6 | Enemies | Three types: a walker that patrols, a flyer that chases, a turret that shoots |
+| M7 | Checkpoints and saving | Checkpoints, respawn at the last one, save and continue from the title screen |
+| M8 | Change request 1 | Add a dash with a cooldown. Combat, enemies and the camera must keep working |
+| M9 | Boss | A boss arena, a boss with 3 attacks and a health bar, and winning the stage |
+| M10 | Change request 2 | The boss gets a second phase at half health, with a new attack |
+| M11 | Change request 3 | Double jump, plus a reworked level section that needs it |
+| M12 | Polish | Menus, pause, settings (volume, key bindings), screen shake and hit pause, 60 fps |
 
-**Interface contract.** Every task prompt requires the game to publish a small state file while it runs: which screen it’s on, whether a session is active, whether input is enabled, its progress values and its control IDs. Hidden tests read only that file and drive the game through real input, checking the START, READY, PROGRESS and COMPLETION points. So no system fails for naming a node differently, and none can pass by using a cheat. Version 1, built in Part 2, is in `contract/CONTRACT.md`. Version 2 adds each character’s current animation, which T6, the step 10 check and swappable visuals need.
+**Rules of the long task**
 
-**Scores**
+- **Hidden tests per milestone,** and every earlier milestone's tests run again after it. A regression is an earlier test that passed and now fails.
+- **Contract v2.** Hidden tests still read only the published state. Version 2 adds the player's animation, health, position and velocity, the state of each enemy and the boss, and the checkpoint and save state.
+- **Feel checks** measured from the published state: the acceleration ramp, jump height and time to the top, coyote and buffer windows, no animation snaps, and frame time.
+- **A supplied asset pack** of free or CC0 art, so integration is tested without the variation of generated art. The asset factory is tested in Part 6, not here.
+- **The prompts give exact numbers** wherever a hidden test checks one, so any game that follows the prompt can pass.
+- **A person never fixes the code.** A milestone still broken at its time cap is scored as broken, and the run carries on with the next.
+- **Each milestone is a fresh session.** Plain Claude Code gets the folder and nothing else; a harness gets whatever it saved there itself.
+
+**Scores for the long task**
+
+| Score | How it's measured |
+| --- | --- |
+| Milestones reached | Milestones whose tests all pass when they finish |
+| Furthest before breaking | The last milestone before the first one that stays broken |
+| Regressions | Earlier tests broken, counted per milestone, including ones fixed later |
+| Change requests | Whether M8, M10 and M11 land without breaking what was there |
+| Feel | Feel checks passed |
+| Human help needed | Times a person had to step in |
+| Cost and time | Tokens and minutes per milestone and in total, from the transcripts |
+| Playtest | Harsh plays the final build without knowing which system made it, and scores it 1 to 5 |
+
+**Building the task.** The private task repo gets S1's prompts, a hand-checked reference built milestone by milestone, its hidden tests, and planted bugs for each milestone. As for T1 and T2, the reference must pass 100%, every hidden test must fail on at least one plant, and every limit in a test must leave room for any game that follows the prompt.
+
+**Later long tasks.** S2 could be a stage of another shape once S1 is proven. Part 9's 3D task follows the same pattern.
+
+**Interface contract.** Every task prompt requires the game to publish a small state file while it runs: which screen it’s on, whether a session is active, whether input is enabled, its progress values and its control IDs. Hidden tests read only that file and drive the game through real input, checking the START, READY, PROGRESS and COMPLETION points. So no system fails for naming a node differently, and none can pass by using a cheat. Version 1, built in Part 2, is in `contract/CONTRACT.md`. Version 2 comes with the long task S1 (its rules, above); the step 10 check and swappable visuals need the animation it adds too.
+
+**Scores for the smoke tests**
 
 | Score | How it’s measured |
 | --- | --- |
 | Functional pass rate | Hidden tests passed out of total |
 | Clean boot | Errors and warnings in Godot’s log on first run |
-| No regressions | In T4 and T5, earlier tests still passing |
 | Human help needed | Times a person had to step in before tests went green |
 | Cost and time | Tokens and minutes per task, from the session's transcript |
 | Code health | Script errors from Godot’s own check, plus file and function size |
@@ -304,7 +453,7 @@ For Part 2’s delivery loop, reuse godot-ci, the open-source template that expo
 
 ## Build plan
 
-The build runs in parts. Parts 1 to 8 are 2D only; 3D is added in Part 9, once the 2D pipeline is proven end to end. Each part stops for you to check it against written acceptance criteria, and the harness and tests come before any agent work. The parts, what each builds, its done-when criteria and its status are in PLAN.md.
+The build runs in parts. Every part but Part 9 is 2D only; 3D is added in Part 9, once the 2D pipeline is proven end to end. Each part stops for you to check it against written acceptance criteria, and the harness and tests come before any agent work. The parts, what each builds, its done-when criteria and its status are in PLAN.md.
 
 ## Part 1 review checklist
 
