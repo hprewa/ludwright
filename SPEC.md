@@ -282,8 +282,9 @@ Ludwright is a general process, not a recipe for one game. A few rules are alway
 | Team | Solo · team with roles | Solo | Role owners per step and the contribution ledger |
 | Guidance | Explain every block · brief | Explain every block | Brief mode, for developers who know the blocks: shorter explanations, the same gates and handoffs |
 | Live ops | Crash reports and analytics, both with the player's consent · crash reports only · none | Crash reports and analytics, with consent | Stage 7's signals, the consent screen and the privacy page |
+| Share fingerprints | On · off | On | Sending the game's anonymous fingerprints to Ludwright (SPEC.md, "Failure fingerprints") |
 
-Live ops joins ludwright.json's choices when Part 10 starts.
+Share fingerprints joins ludwright.json's choices in step 6.2, and Live ops when Part 10 starts.
 
 A developer can change a choice later. Swappable visuals mean moving from a cut-out rig to 3D characters replaces visuals stage by stage, without rebuilding the gameplay.
 
@@ -367,12 +368,42 @@ The skills Part 5 built become the first modules: each gets a manifest beside it
 
 ## Failure fingerprints
 
-Every failure Ludwright sees is recorded as a fingerprint, and the most common and costly ones drive changes to its skills. Fingerprints are part of the free core, not a paid feature.
+Every failure Ludwright sees is recorded as a fingerprint, and the most common and costly ones drive changes to its skills. Fingerprints are part of the free core, not a paid feature. They are built so that no personal data can get into them: a fingerprint is made only of values from fixed lists, never free text, and holds nothing that points to a person, a repo or a machine.
 
-- **What's captured:** each FAIL, REPLAN or BLOCKED from the runner and the stage checks; each failed onboarding check; each dev build the person rejects, with a category they pick in the evaluator; each step that runs over its cost or time cap.
-- **What a fingerprint holds:** the date, stage, slot, module and its version, what caught the failure, a signature (the error with paths, numbers, IDs and line numbers stripped, then hashed, so the same failure in two games matches), the attempts and minutes until green, and the agent if known. Never code, secrets or a real name.
-- **Where it's kept:** with each game's run results, published to its evaluator on Pages and as a CI artifact. Sharing with Ludwright comes later, opt-in only: the person sees exactly what would be sent before anything is.
-- **How it improves the skills:** a weekly report groups fingerprints and ranks the groups by how often they happen times the minutes they cost. A top group becomes an eval case in its slot's fixtures before the module changes; the change must pass it and every earlier case; the manifest records which fingerprints a version fixed, and one that comes back at a later version reopens.
+**A closed schema.** Every field takes a value from a list kept in Ludwright, or a bucketed number:
+
+| Field | Values |
+| --- | --- |
+| schema | The schema's version number |
+| week | The ISO week, such as 2026-W52; never a date or time |
+| ludwright | The Ludwright commit the game pins (public) |
+| godot | Godot's minor version, such as 4.8 |
+| agent | claude-code, codex, cursor, antigravity, other or unknown |
+| stage, slot, module | From the stage list and the module manifests |
+| check | The check that caught it, from a list in Ludwright, such as walking-skeleton.clean-boot |
+| verdict | FAIL, REPLAN or BLOCKED, or REJECTED for a dev build the person turned down |
+| code | Ludwright's reason code for the failure, from a list in Ludwright, such as BOOT_WARNING or TEST_EDITED; for a rejection, the category the person picked in the evaluator |
+| engine_error | Godot's own error or warning type, matched against a catalogue of Godot's message patterns kept in Ludwright, such as SHADOWED_VARIABLE; anything not in the catalogue is OTHER, and its text is never kept |
+| attempts, minutes | Bucketed: 1, 2 to 3, 4 to 10, more; and under 10, 10 to 30, 30 to 120, more |
+| batch | A random ID made fresh for each batch sent, used only to drop duplicates |
+
+A failure's signature is its slot, check, code and engine_error together, so the same failure in two games matches without anything about either game. There is no handle, repo name, path, email, file name, node name, error text, IP address or install ID, and no hash of any of them: a hash of a public name can be reversed by hashing every public name, so it would still be personal data.
+
+**Kept in the game's repo too.** Fingerprints are written with each run's results in the game's own repo (a CI artifact, and its evaluator on Pages), where the person can read them. The full error text stays in the run's own log, as now, and never goes into a fingerprint.
+
+**Shared by default, switched off in one word.** A game sends its fingerprints to Ludwright unless its "Share fingerprints" choice is off. That default is acceptable only because fingerprints hold no personal data: the closed schema and its tests are a gate, and any field that could identify someone needs a new decision first. It is declared, not hidden:
+
+- **In writing:** Ludwright's README and every game's README (from the starter) carry a section, "What Ludwright collects": every field, every value list, where rows go, how to preview them and how to switch sharing off.
+- **In onboarding:** when it sets the developer choices, onboarding says in one plain sentence that anonymous fingerprints are shared to improve Ludwright, and that saying "turn off sharing" stops it.
+- **In every run:** a CI run that sends prints one log line saying how many rows went and how to switch it off.
+
+Any one of these stops sending at once: the choice set to off (from chat, "turn off sharing"); the repo variable `LUDWRIGHT_TELEMETRY` set to `off`; or `DO_NOT_TRACK=1` in the workflow's environment, the Console Do Not Track convention. `fingerprints.py preview` shows exactly the rows that would be sent. Rows are sent from CI, so the sender's address is a GitHub runner's, never the person's.
+
+**Collection.** One endpoint takes rows: to start, a Google Sheet behind an Apps Script web app that Harsh owns, its address in Ludwright's config. It takes a batch of at most 50 rows, rejects any row with a field outside the schema or a value outside its list, stores only the rows, and logs nothing about the request. As every game sends by default, it needs no token: anything not schema-valid is dropped, batches are capped per batch and per day, and the data is read as a signal, not as proof. Apps Script's quotas will limit volume as use grows; the sink is a slot, so it moves to a proper service without changing the rows.
+
+**Keeping and showing.** Raw rows are kept for 12 months, then rolled into monthly counts. Any report shown outside Harsh's own sheet lists only signatures seen in at least 5 batches.
+
+**How it improves the skills:** a weekly report groups rows by signature and ranks the groups by how often they happen times the minutes they cost. A top group becomes an eval case in its slot's fixtures before the module changes; the change must pass it and every earlier case; the manifest records which signatures a version fixed, and one that comes back at a later version reopens.
 
 ## WrightBench: benchmark design
 
