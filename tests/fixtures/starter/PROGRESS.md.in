@@ -1,0 +1,34 @@
+# Progress
+
+Where {{GAME}} stands, step by step. Read "Now" first. Every step's branch updates this file before
+its pull request, so {{PERSON}}'s merge approves the step and records it at once. Under each done
+step, an indented line gives its evidence. Items that name {{PERSON}} are theirs to do. PLAN.md has
+what each part builds; DECISIONS.md has the reasons.
+
+## Now
+
+- Last step: 1.1 Set up the game's repo (this pull request).
+- Next step: 1.2 Hello world.
+- Waiting on {{PERSON}}: play the dev build of 1.1, on a phone too, and merge its pull request.
+- Dev builds: {{PAGES}} lists every branch's build.
+- Runs: {{PAGES}}evaluator/ has every CI run.
+- Prod: none yet; step 1.2 puts the game on itch.io.
+
+## Part 1: Start
+
+Status: in progress. Done when, and {{PERSON}}'s gate: PLAN.md.
+
+- [x] 1.1 Set up the game's repo: its project files, CI at a pinned Ludwright, dev builds on GitHub Pages, and a hello world with its test
+  - This pull request. Ludwright's onboarding wrote the repo's first files from its starter (`onboard.py files`, Ludwright at {{PIN7}}): the project files, ludwright.json with the person and their choices, CI calling Ludwright's game workflow at that commit, and the hello world, a Godot 4.8 project that says hello, with its test and web twin. CI's run on this branch plays the test headless and in a browser, with the keyboard and on a phone, and publishes the first dev build.
+- [ ] 1.2 Hello world: a change of the person's own to the greeting, with the game's itch.io page named in ludwright.json, taken branch, dev link, merge, itch.io
+- [ ] 1.3 Gate: {{PERSON}} plays the hello world on its itch.io page, on a phone too
+
+## Part 2: Make the game
+
+Status: not started. Done when, and {{PERSON}}'s gate: PLAN.md.
+
+- [ ] 2.1 Stage 1 Brief: the game's one-page design, design.md, from the idea in plain words
+- [ ] 2.2 Stage 2 Tests first: a test and its web twin for each mechanic of the brief, all pending
+- [ ] 2.3 Stage 3 Walking skeleton: the game's first code, booting clean, with the player, one control and every value of the brief published
+- [ ] 2.4 Stage 4 Feature loop: one mechanic a step, the next pending test each time; each pass adds its evidence line here, and the one that leaves nothing pending ticks it
+- [ ] 2.5 Gate: {{PERSON}} plays the whole game

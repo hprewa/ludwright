@@ -1,6 +1,6 @@
 ---
 name: conductor
-description: "Run the next PROGRESS.md step of Ludwright, or of a game repo made with it, through the delivery loop, from chat: fresh branch, the change and its test, pull request, green CI, dev link with a handover card, Harsh's approval (his merge), then a check that prod on itch.io serves the merge. Use when Harsh asks for the next step, to start or continue a step, for a step's status or dev link, or to check prod after he merges."
+description: "Run the next PROGRESS.md step of Ludwright, or of a game repo made with it, through the delivery loop, from chat: fresh branch, the change and its test, pull request, green CI, dev link with a handover card, the person's approval (their merge), then a check that prod on itch.io serves the merge. Use when the person asks for the next step, to start or continue a step, for a step's status or dev link, or to check prod after they merge."
 ---
 
 # Conductor
@@ -8,6 +8,10 @@ description: "Run the next PROGRESS.md step of Ludwright, or of a game repo made
 One step from PROGRESS.md at a time, the same way every time. `tools/conductor.py` does the
 mechanical parts; this skill says the order and the rules. SPEC.md ("Delivery workflow") is
 the source of the loop; the repo's AGENTS.md rules still hold.
+
+The person is who approves each step by merging it: in a game repo, the handle its
+`ludwright.json` names (`"person"`, which onboarding writes); in Ludwright's own repo, and in a
+game repo made before onboarding, Harsh. `conductor.py next` names them in its "Waiting on" lines.
 
 It works in Ludwright's own repo and in a game repo. Run the helper from the repo's root: in
 Ludwright, `python3 tools/conductor.py`; in a game repo, `python3 .ludwright/tools/conductor.py`,
@@ -18,9 +22,10 @@ neither: main's run is the check.
 ## Rules
 
 - **One step per branch, and only the step `next` names.** Never jump ahead. Items that name
-  Harsh are his: report them, never do or tick them.
-- **Never merge.** Harsh's merge is his approval and the only way prod changes.
-- **Harsh never sees a red build.** If CI fails, fix it on the same branch before the handover.
+  the person are theirs: report them, never do or tick them.
+- **Never merge.** The person's merge is their approval and the only way prod changes.
+- **The person never sees a red build.** If CI fails, fix it on the same branch before the
+  handover.
 - **Tests first** (SPEC rules 1, 4, 6): the step's test exists, is shown failing on the missing
   or broken feature, then passes, and every earlier test still passes.
 - **State lives in files.** The branch records its own step in PROGRESS.md (tick, evidence
@@ -28,12 +33,12 @@ neither: main's run is the check.
   also records it.
 - **Hand off what you can't do from chat** (AGENTS.md, "Chat first, then handoffs"), and check
   the result yourself before going on.
-- **Don't start the next step until Harsh asks.**
+- **Don't start the next step until the person asks.**
 
 ## The loop
 
 1. **Find the step.** Read PROGRESS.md's Now, then run `python3 conductor.py next`. Say
-   which step it is, and what waits on Harsh. If it prints no step, stop and say so.
+   which step it is, and what waits on the person. If it prints no step, stop and say so.
 2. **Branch.** `python3 conductor.py start` makes `claude/part<id>-<words>` from
    `origin/main`. (Needs a clean tree.)
 3. **Build it.** The smallest change for this step, with its test. Show the test failing first,
@@ -52,14 +57,14 @@ neither: main's run is the check.
    fix on the same branch, and go back to 4.
 6. **Hand over.** `python3 conductor.py handover --step <id> --line "built: ..." --line "not assessed: ..."`
    prints the card: dev link and the run in the evaluator (in a game repo), pull request, CI,
-   one line per check marked built, missing, broken or not assessed, ending with what his merge
+   one line per check marked built, missing, broken or not assessed, ending with what their merge
    does. In a game repo, the card's first lines are the brief's, marked as the stage check in
    CI's game / tests job marked them; each `--line` comes after. (`--step`, because the branch
-   has already ticked its step.) Post it to Harsh with what to try, and explain
+   has already ticked its step.) Post it to the person with what to try, and explain
    each new or changed block: what it is, why it's there, how to see it work.
-7. **Harsh decides.** Fixes: back to 3 on the same branch, then a new handover. Approval: he
-   merges the pull request.
-8. **Check prod.** When he says it is merged: `python3 conductor.py prod`. Wait for main's
+7. **The person decides.** Fixes: back to 3 on the same branch, then a new handover. Approval: they
+   merge the pull request.
+8. **Check prod.** When they say it is merged: `python3 conductor.py prod`. Wait for main's
    run to finish. In a game repo it must show prod serving main's commit on itch.io; in Ludwright,
    main's run must be green. Then `python3 gates.py ruleset` (beside `conductor.py`) must show
    main taking green merges only; if it doesn't, run it with `--apply`, or hand the ruleset off

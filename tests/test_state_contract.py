@@ -46,8 +46,11 @@ class StateContractTest(unittest.TestCase):
         return run_test(self.test, game, timeout=60, logs_dir=self.tmp / "logs")
 
     def test_the_fixtures_use_the_contracts_publisher(self):
-        copies = sorted((REPO / "tests" / "fixtures").rglob("wright_state.gd"))
-        self.assertEqual([c.parent.name for c in copies], ["boat_cat_skeleton", "game"])
+        fixtures = REPO / "tests" / "fixtures"
+        copies = sorted(fixtures.rglob("wright_state.gd"))
+        self.assertEqual([c.relative_to(fixtures).as_posix() for c in copies],
+                         ["boat_cat_skeleton/wright_state.gd", "game_repo/game/wright_state.gd",
+                          "starter/game/wright_state.gd"])
         for copy in copies:
             self.assertEqual(copy.read_text(), (REPO / "contract" / "wright_state.gd").read_text(), copy)
 

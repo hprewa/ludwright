@@ -31,7 +31,8 @@ are under `.ludwright/.agents/skills/walking-skeleton/`.
 
 ## Explain as you go
 
-The person may be a teenager making a first game. Unless they ask for short answers:
+The person may be a teenager making a first game. Unless `ludwright.json` has
+`"guidance": "brief"`, or they ask for short answers:
 
 - Before building, say in two or three sentences what a walking skeleton is and why it comes
   first: the smallest game that runs from start to play, like the frame of a house before its
@@ -54,7 +55,10 @@ Use plain words, and give any game-making word a one-line meaning the first time
    starting value. Controls lists the controls: the skeleton wires one, the one that moves the
    player (the first such row, if there are several).
 3. **The Godot project** (Godot 4.8), in the game's folder: edit the `project.godot` that is there,
-   and keep its export preset, `export_presets.cfg`, which the dev builds need.
+   and keep its export preset, `export_presets.cfg`, which the dev builds need. In a game repo
+   onboarding made, that folder holds its hello world: keep its `project.godot`, its export preset
+   and its copy of `wright_state.gd`, and replace its scene, `main.tscn` and `main.gd`, with the
+   skeleton's own.
    - The game's name, and `run/main_scene` set to the main scene.
    - A window size that the brief's numbers fit (Boat Cat's boat runs from 40 to 600 pixels, so
      640 by 360), with stretch mode `canvas_items` and aspect `keep`, so it fits any screen.

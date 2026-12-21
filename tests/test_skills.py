@@ -166,5 +166,26 @@ class SkillsTest(unittest.TestCase):
             self.assertEqual((links / "demo" / "SKILL.md").read_text(), GOOD)
 
 
+class PluginTest(unittest.TestCase):
+    """Ludwright is also a Claude Code plugin, from its own repo as a marketplace (README.md, "Make a game with
+    Ludwright"): the plugin is the whole repo, and its skills are the ones in .agents/skills/."""
+
+    def test_the_plugin_is_the_repo_with_its_skills(self):
+        plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual((plugin["name"], plugin["license"], plugin["skills"]), ("ludwright", "MIT", "./.agents/skills/"))
+        self.assertTrue((ROOT / plugin["skills"]).is_dir())
+        # No version: each commit is the plugin's next one. A fixed version keeps users on it until it changes.
+        self.assertNotIn("version", plugin)
+        self.assertTrue(plugin["description"].strip())
+
+    def test_the_repo_is_its_marketplace(self):
+        market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        self.assertEqual((market["name"], market["owner"]["name"]), ("ludwright", "hprewa"))
+        self.assertTrue(market["description"].strip())
+        self.assertEqual([(p["name"], p["source"]) for p in market["plugins"]], [("ludwright", "./")])
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("/plugin install ludwright --marketplace hprewa/ludwright\n/ludwright:onboarding\n", readme)
+
+
 if __name__ == "__main__":
     unittest.main()

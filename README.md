@@ -16,6 +16,36 @@ godot --headless -s spikes/probe.gd        # exit 0: player landed and moved
 godot --headless -s spikes/input_probe.gd  # exit 0: held right arrow was read
 ```
 
+## Make a game with Ludwright
+
+Everything runs on your own accounts: your coding agent, your GitHub and your itch.io, all free to
+start. Open your agent in a folder for your games, and send it one message:
+
+```
+Set me up to make games with Ludwright: read https://raw.githubusercontent.com/hprewa/ludwright/main/.agents/skills/onboarding/SKILL.md and follow it.
+```
+
+It goes through onboarding (below, "Stages"): your game's own repo, dev builds on GitHub Pages,
+prod on itch.io and your developer choices, explaining each piece as it goes, and handing you,
+step by step, what only you can do, like making an account or storing a key. It ends when a hello
+world with your own greeting plays on your itch.io page. From then on, open the agent in the
+game's folder and ask for the next step.
+
+In Claude Code, Ludwright is also a plugin with all its skills. Install it (Claude Code 2.1.275 or
+later), then start onboarding:
+
+```
+/plugin install ludwright --marketplace hprewa/ludwright
+/ludwright:onboarding
+```
+
+On an older Claude Code, `/plugin marketplace add hprewa/ludwright`, then
+`/plugin install ludwright@ludwright`. The plugin has no version, so each commit to main is its
+next one, and `claude plugin update ludwright@ludwright` fetches it. In a game repo, the skills come
+from `.ludwright/` at the commit the game pins, as its AGENTS.md says. `.claude-plugin/` holds the
+plugin's two manifests; `tests/test_skills.py` checks them, and `claude plugin validate .` does too
+where Claude Code is installed.
+
 ## Test runner
 
 The runner starts Godot headless with a timeout, runs one test script, saves Godot's output as a
@@ -109,6 +139,12 @@ A `ludwright.json` at the repo's root says where things are; paths start at the 
 - `pending`, once stage 2 has written the tests (below, "Stages"): the tests of mechanics not
   built yet, whose web twins stay out of `web_tests`. With it, `tests` and `web_tests` may be
   empty. The step that builds a mechanic moves its test to `tests` and its twin to `web_tests`.
+- `person`, which onboarding writes: the handle of the person who makes the game and approves its
+  steps by merging them. A handle, not a real name, since the repo is public. The conductor treats
+  PROGRESS.md's items that name them as theirs to do.
+- `choices`, which onboarding writes: the developer choices (SPEC.md, "Developer choices"), all
+  nine, each at its default unless the person chose otherwise. The check refuses an option
+  Ludwright can't make yet, and says which part of its plan brings it.
 
 Every job checks Ludwright out into `.ludwright/` at the pinned commit, so a game runs the scripts
 of the version it pins, and moves to a newer Ludwright by changing that commit. Godot skips
@@ -220,11 +256,11 @@ Each PROGRESS.md step runs through the same loop from chat: the conductor skill
 (`.agents/skills/conductor/SKILL.md`) with its helper `tools/conductor.py` (`next`, `start`, `pr`,
 `status`, `handover`, `prod`), run from the root of the repo the step is in: this one, or a game
 repo, where it also gives the dev link, marks each line of the brief on the handover card as the
-stage check in CI marked it, and checks prod. It finds the repo from git's `origin`. The
-step's branch records it in PROGRESS.md, so Harsh's merge both approves and records it, and in a
-game repo then publishes prod. CI checks that record
-(`tests/test_project_files.py`): every done step has an evidence line, and "Now" names the next
-step.
+stage check in CI marked it, and checks prod. It finds the repo from git's `origin`. The step's
+branch records it in PROGRESS.md, so the person's merge both approves and records it, and in a
+game repo then publishes prod. The person is Harsh here, and in a game repo the handle its
+ludwright.json names. CI checks that record (`tests/test_project_files.py`): every done step has
+an evidence line, and "Now" names the next step.
 
 ## Skills
 
@@ -235,12 +271,15 @@ checks each skill against the standard's rules and checks that both routes reach
 
 ## Stages
 
-A game goes through stages (SPEC.md, "The process, end to end"). Each is a skill, with a check in
-`tools/stages.py` that the game's CI runs, so a stage is checked the same way whichever agent did
-it. In a game repo, the commands run from its root, with Ludwright in `.ludwright/`.
+A game goes through stages (SPEC.md, "The process, end to end"). Each is a skill with a check:
+stages 1 to 4 in `tools/stages.py`, which the game's CI runs, so a stage is checked the same way
+whichever agent did it; onboarding's in `tools/onboard.py`, run from chat, since it reads the
+repo's settings on GitHub. In a game repo, the commands run from its root, with Ludwright in
+`.ludwright/`.
 
 | Stage | Skill | Writes | Its check |
 | --- | --- | --- | --- |
+| 0 Onboarding | `onboarding` | The game's repo and its first files, from Ludwright's starter: the project files, `ludwright.json` with the person and their choices, CI at a pinned Ludwright, and a hello world with its test | `python3 .ludwright/tools/onboard.py check` |
 | 1 Brief | `brief` | `design.md`: the game's one-page brief | `python3 .ludwright/tools/stages.py brief` |
 | 2 Tests first | `tests-first` | `tests/`: a headless test and its web twin for each mechanic, listed as `pending` in `ludwright.json` | `python3 .ludwright/tools/stages.py tests-first` |
 | 3 Walking skeleton | `walking-skeleton` | The game's first code: the Godot project, its main scene, the player, one control and the published state | `python3 .ludwright/tools/stages.py walking-skeleton` |
@@ -249,8 +288,18 @@ it. In a game repo, the commands run from its root, with Ludwright in `.ludwrigh
 Every stage's skill has the same frame, under its title "Stage <n>: <name>": **Reads and writes**;
 **Explain as you go**, for a beginner unless they want it short; **Steps**; **The check**; **The
 gate**, what the person approves by merging the step; and **Credit**, for what was adapted from
-elsewhere. `tests/test_stages.py` checks the frame, and plants mistakes in a brief and in a game's
-tests that the checks must catch.
+elsewhere. `tests/test_stages.py` checks the frame (onboarding's, `tests/test_onboarding.py`), and
+plants mistakes in a brief and in a game's tests that the checks must catch.
+
+Stage 0, onboarding, comes once per person, then once per game. `tools/onboard.py files` writes a
+new game repo's first files from Ludwright's starter, `tests/fixtures/starter/`: the project files
+with the game's names filled in, `ludwright.json`, CI pinned at the Ludwright that runs it, and a
+hello world, a Godot project that says hello, with its test and web twin. `onboard.py pages` starts
+the `gh-pages` branch and turns Pages on, so the first CI run's dev build goes live, and
+`onboard.py check` says which of the nine things onboarding sets up are done, from the repo's files
+to itch.io serving main's commit. What only the person can do, from making accounts to storing the
+itch.io key, is in the skill's `references/handoffs.md`. The hello world's test checks no mechanic
+of a brief, so stage 2 takes it out, with its twin.
 
 The brief's shape is in `.agents/skills/brief/references/design-template.md`, with a finished
 example beside it. Every mechanic has a check a test can see: a value the game publishes (the

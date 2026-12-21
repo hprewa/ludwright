@@ -1,0 +1,9 @@
+# Decisions
+
+Append-only. Newest at the bottom. Each entry: date, decision, why. CI fails if an old line
+changes (Ludwright's `gates.py decisions`): to change a decision, add a new line at the bottom
+that says what it replaces.
+
+- {{DATE}}: {{GAME}} is made with Ludwright, at {{PIN7}}: CI calls Ludwright's game workflow at that commit (.github/workflows/ludwright.yml), and a newer Ludwright comes in a step of its own that changes the commit. Why: Ludwright's onboarding (stage 0) set this repo up, and a pinned commit means a change to Ludwright never changes this game's checks without a step that says so.
+- {{DATE}}: The developer choices are {{CHOICES}} (ludwright.json, "choices"). Why: {{PERSON}}'s, in onboarding, with the default kept where they had no preference; an option Ludwright can't make yet waits until it can.
+- {{DATE}}: The repo is public, and the game goes by {{PERSON}}, a handle, not a real name. Why: GitHub Pages serves the dev builds only from a public repo on a free plan, so the code, the builds and every name in them are public.

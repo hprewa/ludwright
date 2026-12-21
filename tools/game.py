@@ -10,13 +10,18 @@ that root, says where things are; paths are relative to the root:
       "tests": ["tests/game_test.gd"],        the game's tests, run headless by the runner
       "web_tests": ["tests/game_web.js"],     the same plans, played in a browser
       "itch": "https://you.itch.io/your-game" the itch.io page; optional, no prod without it
-      "pending": ["tests/jump_test.gd"]       optional: tests written before their mechanic is
+      "pending": ["tests/jump_test.gd"],      optional: tests written before their mechanic is
                                               built (stage 2), their web twins kept out of
                                               web_tests; with it, tests and web_tests may be
                                               empty. CI checks that each pending test fails
                                               (tools/stages.py tests-first), and the step that
                                               builds a mechanic moves its test to tests and
                                               its twin to web_tests
+      "person": "pixelfox",                   optional: the handle of the person who makes the
+                                              game and approves its steps; onboarding writes it
+      "choices": {"dimension": "2D", ...}     optional: the developer choices, all nine (CHOICES
+                                              below, SPEC.md's "Developer choices"); onboarding
+                                              writes them
     }
 
     python3 .ludwright/tools/game.py check        read ludwright.json and say what it names
@@ -34,8 +39,24 @@ from pathlib import Path, PurePosixPath
 
 LUDWRIGHT = Path(__file__).resolve().parent.parent
 CONFIG = "ludwright.json"
-FIELDS = ("game", "tests", "web_tests", "itch", "pending")
+FIELDS = ("game", "tests", "web_tests", "itch", "pending", "person", "choices")
 ITCH_PAGE = re.compile(r"^https://([a-z0-9_-]+)\.itch\.io/([a-z0-9_-]+)/?$")
+HANDLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$")
+# The developer choices (SPEC.md, "Developer choices"): each one's options, its default first, and the
+# options Ludwright can't make yet, with the part of its plan (PLAN.md) that brings each, or None while
+# no part does. Art, animation and lighting apply from stage 5 (Part 6), so their 2D options are
+# all accepted now.
+CHOICES = {
+    "dimension": (("2D", "2.5D", "3D"), {"2.5D": "Part 9", "3D": "Part 9"}),
+    "art": (("AI plus packs", "AI generation", "asset packs", "human artist", "a mix"), {}),
+    "animation": (("cut-out rig", "frame-by-frame", "3D skeletal"), {"3D skeletal": "Part 9"}),
+    "lighting": (("2D lights", "flat", "3D lit"), {"3D lit": "Part 9"}),
+    "platform": (("web", "desktop"), {"desktop": None}),
+    "rigor": (("light", "standard", "heavy"), {"standard": None, "heavy": None}),
+    "mode": (("build it for me", "teach me"), {"teach me": "Part 8"}),
+    "team": (("solo", "team with roles"), {"team with roles": None}),
+    "guidance": (("explain every block", "brief"), {}),
+}
 
 
 class ConfigError(Exception):
@@ -74,7 +95,8 @@ def load(repo="."):
     config = {"game": game,
               "tests": _files(repo, data, "tests", ".gd", may_be_empty=staged),
               "web_tests": _files(repo, data, "web_tests", ".js", may_be_empty=staged),
-              "itch": "", "page": "", "pending": None}
+              "itch": "", "page": "", "pending": None,
+              "person": _person(data.get("person")), "choices": _choices(data.get("choices"))}
     if staged:
         config["pending"] = _files(repo, data, "pending", ".gd", may_be_empty=True)
         for path in config["pending"]:
@@ -91,6 +113,44 @@ def load(repo="."):
                               f"https://you.itch.io/your-game, not {itch!r}")
         config.update(itch=f"{m[1]}/{m[2]}", page=f"https://{m[1]}.itch.io/{m[2]}")
     return config
+
+
+def _person(value):
+    """The person's handle, or None when ludwright.json names nobody, or ConfigError."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not HANDLE.match(value):
+        raise ConfigError(f"{CONFIG}: 'person' must be the handle the game's maker goes by, like pixelfox: letters, "
+                          "digits, - and _, with no spaces. A handle, not a real name: the repo and its builds are "
+                          f"public. Not {value!r}")
+    return value
+
+
+def _choices(value):
+    """The developer choices, all nine, or None when ludwright.json has none, or ConfigError."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ConfigError(f"{CONFIG}: 'choices' must be an object of the developer choices, like "
+                          '{"dimension": "2D", ...}')
+    for name in value:
+        if name not in CHOICES:
+            raise ConfigError(f"{CONFIG}: unknown choice {name!r} (the choices are {', '.join(CHOICES)})")
+    for name, (options, later) in CHOICES.items():
+        if name not in value:
+            raise ConfigError(f"{CONFIG}: 'choices' has no {name!r}: list all nine, each at its default, "
+                              f'"{options[0]}", unless the person chose otherwise')
+        option = value[name]
+        if option not in options:
+            shown = " or ".join(f'"{o}"' for o in options) if len(options) == 2 else \
+                ", ".join(f'"{o}"' for o in options[:-1]) + f' or "{options[-1]}"'
+            raise ConfigError(f"{CONFIG}: choice {name!r} is {shown}, not {option!r}")
+        if option in later:
+            when = f"Ludwright makes it from {later[option]} of its plan" if later[option] else \
+                "no part of Ludwright's plan makes it yet"
+            raise ConfigError(f'{CONFIG}: choice {name!r} can\'t be "{option}" yet: {when}. Keep "{options[0]}" '
+                              "for now; a choice can change later")
+    return dict(value)
 
 
 def _relative(value, key):
@@ -172,8 +232,18 @@ def main(argv=None):
     print(f"{CONFIG}\n  game       {config['game']}\n  tests      {', '.join(config['tests']) or 'none yet'}\n"
           f"  web tests  {', '.join(config['web_tests']) or 'none yet'}\n"
           f"  pending    {', '.join(config['pending'] or []) or 'none'}\n"
-          f"  itch.io    {config['page'] or 'none: no prod until ludwright.json names the page'}")
+          f"  itch.io    {config['page'] or 'none: no prod until ludwright.json names the page'}\n"
+          f"  person     {config['person'] or 'none named'}\n"
+          f"  choices    {chosen(config['choices'])}")
     return 0
+
+
+def chosen(choices):
+    """The developer choices in a few words: the defaults, and any that differ."""
+    if choices is None:
+        return "none yet: onboarding writes them"
+    changed = [f"{name}: {choices[name]}" for name, (options, _) in CHOICES.items() if choices[name] != options[0]]
+    return "the defaults" + (f", but {', '.join(changed)}" if changed else "")
 
 
 if __name__ == "__main__":

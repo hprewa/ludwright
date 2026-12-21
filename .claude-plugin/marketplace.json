@@ -1,0 +1,14 @@
+{
+  "name": "ludwright",
+  "description": "Ludwright: make Godot 4.8 games with your coding agent, one checked step at a time.",
+  "owner": {
+    "name": "hprewa"
+  },
+  "plugins": [
+    {
+      "name": "ludwright",
+      "source": "./",
+      "description": "Make Godot 4.8 games with your coding agent, one checked step at a time, starting with onboarding."
+    }
+  ]
+}

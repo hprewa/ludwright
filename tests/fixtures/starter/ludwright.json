@@ -1,0 +1,5 @@
+{
+  "game": "game",
+  "tests": ["tests/hello_test.gd"],
+  "web_tests": ["tests/hello_web.js"]
+}
