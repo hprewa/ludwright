@@ -1,5 +1,9 @@
 extends "../.ludwright/contract/wright_test.gd"
 # Hidden test for the fixture game: boot, get ready, move with the real key, win.
+# Checks: The game boots and shows its title
+# Checks: The title gives way to play
+# Checks: Holding `move_right` moves the box
+# Checks: Reaching the goal wins
 
 
 func plan() -> void:

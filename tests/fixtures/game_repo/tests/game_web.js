@@ -1,5 +1,9 @@
 // Web test for the fixture game: game_test.gd's plan, played in a browser by
 // tools/check_web.js with the keyboard or, on a phone, a finger.
+// Checks: The game boots and shows its title
+// Checks: The title gives way to play
+// Checks: Holding `move_right` moves the box
+// Checks: Reaching the goal wins
 module.exports = async ({ checkpoint, validState, hold, touch, phone }) => {
   await checkpoint("START", validState, 60);
   // Nothing has moved before the input, so progress can only come from it.

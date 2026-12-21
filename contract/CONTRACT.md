@@ -51,9 +51,11 @@ Each checkpoint has a frame limit. The test prints `CHECKPOINT <NAME>` when one 
 `CHECKPOINT_FAILED <NAME> <reason>` and exits 1 when one is not, which is a FAIL verdict. The
 runner records the checkpoints reached and the one that failed.
 
-A plan uses only these four names, starts with START and ends with COMPLETION. A test can repeat
+A plan uses only these four names, starts with START and keeps their order. A test can repeat
 PROGRESS. Otherwise the test prints `VERDICT REPLAN <reason>`, because the test is wrong, not the
-game. A game with no main scene fails at START.
+game. A hidden test plays on to COMPLETION. A game's own test of one mechanic, written in stage 2
+before the mechanic is built (README.md, "Stages"), stops at that mechanic's checkpoint. A game
+with no main scene fails at START.
 
 ## Test rules
 
@@ -78,6 +80,10 @@ func plan() -> void:
 	checkpoint("COMPLETION", func(): return state.screen == "won" and not state.session_active, 300)
 ```
 
+`press(control)` holds a control's first key, and `release(control)` lets go of it. To steer while
+a checkpoint waits, as a test that has to win a game does, press and release inside its `reached`
+function: it runs every frame.
+
 In a game repo, CI checks Ludwright out into `.ludwright/`, so a test extends the base by its path
 from the test, as above for a test in `tests/`. The repo's `ludwright.json` lists its tests, and
 `python3 .ludwright/tools/game.py test` runs them through the runner (README.md, "Game repos").
@@ -86,9 +92,11 @@ from the test, as above for a test in `tests/`. The repo's `ludwright.json` list
 
 A web test plays the same plan on the web build, in headless Chromium, for `tools/check_web.js`.
 It is a module exporting an async function, which gets `checkpoint(name, reached, seconds)`,
-`validState`, `hold(control)`, `touch(x, y)` and `phone`. CI runs each web test twice, with the
-keyboard and on an emulated phone, which has no keyboard, so there the test touches the game
-instead. Limits are in seconds, not frames, because a browser's frame rate varies.
+`validState`, `hold(control)` and `release(control)`, `touch(x, y)` and `lift()`, and `phone`. CI
+runs each web test twice, with the keyboard and on an emulated phone, which has no keyboard, so
+there the test touches the game instead: `touch` puts a finger down at fractions of the game's size,
+lifting any finger already down, and `lift` takes it away. `reached` may be async, to steer while a
+checkpoint waits. Limits are in seconds, not frames, because a browser's frame rate varies.
 The demo's:
 
 ```js

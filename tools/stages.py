@@ -5,6 +5,8 @@ A game goes through stages (SPEC.md, "The process, end to end"). Each is a skill
 in the same frame (README.md, "Stages"), and each has a check here, run from the game repo's root:
 
     python3 .ludwright/tools/stages.py brief [design.md]     stage 1: the brief
+    python3 .ludwright/tools/stages.py tests-first [repo]    stage 2: a test for each mechanic
+    python3 .ludwright/tools/stages.py ci [repo]             every check that applies, as CI runs them
 
 Exit 0 when the check passes; 1 when it fails, with one line per problem, in plain words.
 
@@ -24,13 +26,34 @@ mechanic has a check a test can see:
     `input_enabled`, `controls` or a `progress.` value that Published state lists). Every
     checkpoint is START, READY, PROGRESS or COMPLETION, each has a row, and the rows follow the
     order a game reaches them. Every control is named in some row, so some test presses it.
+
+Tests first (stage 2) is a headless test for each mechanic of design.md, and its web twin, written
+before the mechanic is built. It passes when design.md passes the brief check, and:
+  - each test says which mechanics it checks, in their words in design.md: a "# Checks: <mechanic>"
+    line in <name>_test.gd, and the same "// Checks:" lines in its twin, <name>_web.js, beside it
+  - every mechanic is checked by some test
+  - ludwright.json has a "pending" list: a test is pending until its mechanic is built, and then
+    moves to "tests", its twin to "web_tests"; a pending test checks one mechanic, and its twin
+    stays out of "web_tests"; every file with a Checks line is listed
+  - a test's plan has the checkpoint of each mechanic it checks, and stops at the furthest one;
+    its twin has the same checkpoints, in the same order
+  - a test reads only `progress.` values that Published state lists, and presses only controls
+    Controls lists; for each mechanic it checks, it reads some value that mechanic's check names,
+    and presses (its twin holds) each control the mechanic names
+  - each pending test, run through the runner on the game as it is, fails at a checkpoint, as a
+    test of a missing mechanic should: never passes, never BLOCKED or REPLAN, and never a script
+    error in the test, which the runner alone would count as a failed checkpoint. Its log goes to
+    results/logs/pending/, and nothing goes to results/results.jsonl. This part needs Godot.
 """
 
 import argparse
+import json
+import os
 import re
 import sys
 from pathlib import Path
 
+LUDWRIGHT = Path(__file__).resolve().parent.parent
 CHECKPOINTS = ["START", "READY", "PROGRESS", "COMPLETION"]
 SECTIONS = ["In your words", "Pitch", "Core loop", "First minute", "Challenge", "Controls", "Win and lose",
             "Published state", "Mechanics and their checks", "Keep", "Avoid", "Out of scope"]
@@ -41,6 +64,7 @@ CODE = re.compile(r"`([^`]+)`")
 NAME = re.compile(r"[a-z_][a-z0-9_]*")
 PROGRESS_VALUE = re.compile(r"\bprogress\.([a-z_][a-z0-9_]*)")
 STATE_VALUE = re.compile(r"\b(" + "|".join(STATE_NAMES) + r")\b|\bprogress\.[a-z_]")
+STATE_FIELD = re.compile(r"\b(" + "|".join(STATE_NAMES) + r")\b")
 SEPARATOR = re.compile(r"^:?-{3,}:?$")
 
 
@@ -90,9 +114,9 @@ def read_brief(text):
         elif not bodies[name] and name not in MAY_BE_EMPTY:
             problems.append(f'"## {name}" is empty' + (": name at least one thing this game won't do"
                                                         if name == "Out of scope" else ""))
-    facts = {"controls": 0, "values": 0, "mechanics": 0, "checkpoints": {c: 0 for c in CHECKPOINTS}}
+    facts = {"controls": [], "values": 0, "declared": set(), "rows": [], "checkpoints": {c: 0 for c in CHECKPOINTS}}
 
-    controls = []
+    controls = facts["controls"]
     if bodies.get("Controls"):
         rows = table(bodies["Controls"])
         if rows is None:
@@ -113,7 +137,6 @@ def read_brief(text):
             if len(row) < 3 or not row[2]:
                 problems.append(f"{where}: it gives no touch or mouse way to play it; Ludwright's games "
                                 "play on phones too")
-        facts["controls"] = len(controls)
 
     win_lose = bodies.get("Win and lose")
     if win_lose:
@@ -123,7 +146,7 @@ def read_brief(text):
             problems.append('"## Win and lose" needs a "- Lose:" line (write "- Lose: none." when there '
                             'is no way to lose)')
 
-    declared = set()
+    declared = facts["declared"]
     if bodies.get("Published state"):
         rows = table(bodies["Published state"])
         if rows is None:
@@ -184,8 +207,12 @@ def read_brief(text):
                 problems.append(f'{where}: "{checkpoint}" isn\'t a checkpoint; use START, READY, PROGRESS or '
                                 'COMPLETION')
                 continue
-            facts["mechanics"] += 1
             facts["checkpoints"][checkpoint] += 1
+            # What a test of this mechanic must look at, and press.
+            values = {f"progress.{key}" for span in spans for key in PROGRESS_VALUE.findall(span)}
+            values |= {field for span in spans for field in STATE_FIELD.findall(PROGRESS_VALUE.sub("", span))}
+            facts["rows"].append({"mechanic": mechanic, "checkpoint": checkpoint, "values": values,
+                                  "controls": {span.strip() for span in CODE.findall(mechanic + check)} & set(controls)})
             if CHECKPOINTS.index(checkpoint) < furthest:
                 problems.append(f"{where}: a {checkpoint} row comes after a {CHECKPOINTS[furthest]} row; list "
                                 "the rows in the order a game reaches them")
@@ -215,16 +242,289 @@ def check_brief(path):
             print(f"- {problem}")
         return 1
     counts = ", ".join(f"{c} {n}" for c, n in facts["checkpoints"].items())
-    print(f"Brief check passed: {path} has {plural(facts['controls'], 'control')}, "
-          f"{plural(facts['values'], 'published value')} and {plural(facts['mechanics'], 'mechanic')} "
+    print(f"Brief check passed: {path} has {plural(len(facts['controls']), 'control')}, "
+          f"{plural(facts['values'], 'published value')} and {plural(len(facts['rows']), 'mechanic')} "
           f"with checks ({counts}).")
     return 0
 
 
-# Each stage: its number and title (SPEC.md), the file it writes, and its check. Its skill is
+# Stage 2: tests first.
+CHECKS_LINE = {".gd": re.compile(r"^[ \t]*#[ \t]*Checks:[ \t]*(.*?)[ \t]*$", re.M),
+               ".js": re.compile(r"^[ \t]*//[ \t]*Checks:[ \t]*(.*?)[ \t]*$", re.M)}
+COMMENT_MARK = {".gd": "#", ".js": "//"}
+CHECKPOINT_CALL = re.compile(r"""\bcheckpoint\(\s*["']([^"']*)["']""")
+PRESS = {".gd": re.compile(r"""\bpress\(\s*["']([^"']+)["']"""), ".js": re.compile(r"""\bhold\(\s*["']([^"']+)["']""")}
+RELEASE = re.compile(r"""\brelease\(\s*["']([^"']+)["']""")
+READS_FIELD = re.compile(r"""(?:\.|\[\s*["'])(""" + "|".join(STATE_NAMES) + r")\b")
+READS_KEY = re.compile(r"""\bprogress(?:\.([A-Za-z_]\w*)\b(?!\s*\()|\[\s*["'](\w+)["']|\.(?:get|has)\(\s*["'](\w+)["'])""")
+NOT_TESTS = {".git", ".godot", ".ludwright", "results", "build", "web", "node_modules"}
+
+
+def code(text, mark):
+    """`text` without its comments: from `mark` (# or //) to the end of a line, outside strings."""
+    if mark == "//":
+        text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    lines = []
+    for line in text.split("\n"):
+        quote, i = None, 0
+        while i < len(line):
+            if quote:
+                if line[i] == "\\":
+                    i += 1
+                elif line[i] == quote:
+                    quote = None
+            elif line[i] in "\"'`":
+                quote = line[i]
+            elif line.startswith(mark, i):
+                line = line[:i]
+                break
+            i += 1
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def read_test(path):
+    """What a test file says it checks, its plan, the values it reads and the controls it uses."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    body = code(text, COMMENT_MARK[path.suffix])
+    keys = {next(group for group in m.groups() if group) for m in READS_KEY.finditer(body)}
+    presses = set(PRESS[path.suffix].findall(body))
+    return {"checks": CHECKS_LINE[path.suffix].findall(text), "plan": CHECKPOINT_CALL.findall(body),
+            "reads": set(READS_FIELD.findall(body)) | {f"progress.{key}" for key in keys},
+            "presses": presses, "controls": presses | set(RELEASE.findall(body))}
+
+
+def marked(repo, game):
+    """The files in the repo with a Checks line, outside the game, Ludwright and what CI makes."""
+    found = []
+    for folder, dirs, files in os.walk(repo):
+        here = Path(folder).relative_to(repo)
+        dirs[:] = sorted(d for d in dirs if d not in NOT_TESTS and (here / d).as_posix() != game)
+        for name in sorted(files):
+            suffix = Path(name).suffix
+            if suffix in CHECKS_LINE and CHECKS_LINE[suffix].search(
+                    (Path(folder) / name).read_text(encoding="utf-8", errors="replace")):
+                found.append((here / name).as_posix())
+    return found
+
+
+def plan_problems(path, plan, checked):
+    """A test's plan against the mechanics it checks."""
+    if not plan:
+        return [f"{path}'s plan adds no checkpoints: it starts with START"]
+    problems = [f'{path} checks "{row["mechanic"]}", a {row["checkpoint"]} mechanic, but its plan has no '
+                f'{row["checkpoint"]} checkpoint' for row in checked if row["checkpoint"] not in plan]
+    if checked and plan[-1] in CHECKPOINTS:
+        furthest = max((row["checkpoint"] for row in checked), key=CHECKPOINTS.index)
+        if CHECKPOINTS.index(plan[-1]) > CHECKPOINTS.index(furthest):
+            problems.append(f"{path}'s plan goes on to {plan[-1]}, past what it checks ({furthest}): stop at "
+                            f"{furthest}, or say which {plan[-1]} mechanic it checks")
+    return problems
+
+
+def name_problems(path, test, checked, brief, verb, call):
+    """The values and controls a test (or its twin) names, against the brief."""
+    problems = [f'{path} reads `{value}`, which "## Published state" doesn\'t list' for value in sorted(test["reads"])
+                if value.startswith("progress.") and value[len("progress."):] not in brief["declared"]]
+    problems += [f'{path} {verb} `{control}`, which "## Controls" doesn\'t list'
+                 for control in sorted(test["controls"] - set(brief["controls"]))]
+    for row in checked:
+        if row["values"] and not row["values"] & test["reads"]:
+            names = ", ".join(f"`{value}`" for value in sorted(row["values"]))
+            problems.append(f'{path} checks "{row["mechanic"]}" but reads none of the values its check names ({names})')
+        problems += [f'{path} checks "{row["mechanic"]}" but never {verb} `{control}`: {call}("{control}")'
+                     for control in sorted(row["controls"] - test["presses"])]
+    return problems
+
+
+def on_path():
+    """Ludwright's root on the import path, for tools.game and runner.run when this runs as a script."""
+    if str(LUDWRIGHT) not in sys.path:
+        sys.path.insert(0, str(LUDWRIGHT))
+
+
+def read_tests(repo):
+    """Stage 2's problems in the game repo at `repo` that need no game to find (paths from its root),
+    and what it holds."""
+    repo = Path(repo)
+    facts = {"config": None, "mechanics": 0}
+    if not (repo / "design.md").is_file():
+        return ["no design.md: stage 2 writes its tests from the brief, so stage 1 comes first"], facts
+    wrong, brief = read_brief((repo / "design.md").read_text(encoding="utf-8"))
+    if wrong:
+        return [f"design.md doesn't pass the brief check ({plural(len(wrong), 'problem')}): run stages.py brief, "
+                "and fix the brief first"], facts
+    on_path()
+    from tools.game import ConfigError, load
+    try:
+        config = load(repo)
+    except ConfigError as e:
+        return [str(e)], facts
+    if config["pending"] is None:
+        return ['ludwright.json has no "pending" list: stage 2 lists there the tests it writes, until their '
+                'mechanics are built'], facts
+    facts.update(config=config, mechanics=len(brief["rows"]))
+    rows = {row["mechanic"]: row for row in brief["rows"]}
+    listed, pending, web = config["tests"], config["pending"], config["web_tests"]
+    found = marked(repo, config["game"])
+    tests = list(dict.fromkeys(listed + pending + [path for path in found if path.endswith(".gd")]))
+    problems, covered = [], set()
+    for path in tests:
+        test = read_test(repo / path)
+        if path not in listed and path not in pending:
+            problems.append(f'{path} says which mechanic it checks, but ludwright.json lists it in neither "tests" '
+                            'nor "pending"')
+        if not test["checks"]:
+            problems.append(f'{path} has no "# Checks:" line: say which mechanic of design.md it checks, in the '
+                            'words of "## Mechanics and their checks"')
+        checked = [rows[mechanic] for mechanic in test["checks"] if mechanic in rows]
+        covered |= {row["mechanic"] for row in checked}
+        problems += [f'{path} checks "{mechanic}", which isn\'t a mechanic of design.md: copy its words from '
+                     '"## Mechanics and their checks"' for mechanic in test["checks"] if mechanic not in rows]
+        if path in pending and len(test["checks"]) > 1:
+            problems.append(f'{path} is pending and checks {len(test["checks"])} mechanics: a pending test checks '
+                            'one, so it can move to "tests" once that mechanic is built')
+        problems += plan_problems(path, test["plan"], checked)
+        problems += name_problems(path, test, checked, brief, "presses", "press")
+        if not path.endswith("_test.gd"):
+            problems.append(f"{path}: name it <name>_test.gd, so its web twin is <name>_web.js")
+            continue
+        twin = path[:-len("_test.gd")] + "_web.js"
+        if not (repo / twin).is_file():
+            problems.append(f"{path} has no web twin: write {twin}, the same plan played in a browser")
+            continue
+        played = read_test(repo / twin)
+        if sorted(played["checks"]) != sorted(test["checks"]):
+            problems.append(f'{twin}\'s "// Checks:" lines don\'t match {path}\'s: a twin checks the same mechanics')
+        if played["plan"] != test["plan"]:
+            problems.append(f"{twin}'s plan is {', '.join(played['plan']) or 'empty'}, but {path}'s is "
+                            f"{', '.join(test['plan']) or 'empty'}: a twin has the same checkpoints, in the same order")
+        problems += name_problems(twin, played, checked, brief, "holds", "hold")
+        if path in listed and twin not in web:
+            problems.append(f'{twin} isn\'t in ludwright.json\'s "web_tests", though {path} is in "tests": add it, so '
+                            'the browser plays it too')
+        if path in pending and twin in web:
+            problems.append(f'{twin} is in "web_tests", but {path} is pending: a twin moves to "web_tests" with its '
+                            'test, once its mechanic is built')
+    for twin in dict.fromkeys(web + [path for path in found if path.endswith(".js")]):
+        if not twin.endswith("_web.js"):
+            problems.append(f"{twin}: name it <name>_web.js, the web twin of <name>_test.gd")
+            continue
+        path = twin[:-len("_web.js")] + "_test.gd"
+        if path in tests:
+            continue
+        if not (repo / path).is_file():
+            problems.append(f"{twin} has no headless test beside it: write {path}, or take {twin} out")
+        elif twin in web:
+            problems.append(f'{twin} is in "web_tests", but its headless test, {path}, isn\'t in "tests"')
+        else:
+            problems.append(f'{twin} says which mechanic it checks, but ludwright.json lists {path} in neither '
+                            '"tests" nor "pending"')
+    problems += [f'no test checks "{row["mechanic"]}" ({row["checkpoint"]}): stage 2 writes a test for each mechanic'
+                 for row in brief["rows"] if row["mechanic"] not in covered]
+    return problems, facts
+
+
+def script_error(log, name):
+    """The first script error in a run's log that the test file `name` made: (line, message), or None.
+    The runner calls a run whose check hit one a failed checkpoint: the check returned nothing."""
+    if not log or not Path(log).is_file():
+        return None
+    made_here = re.compile(r"[/\\]" + re.escape(name) + r":(\d+)\)")
+    lines = Path(log).read_text(errors="replace").splitlines()
+    for i, line in enumerate(lines):
+        if "SCRIPT ERROR:" not in line:
+            continue
+        for where in lines[i + 1:]:
+            if not where[:1].isspace():
+                break
+            m = made_here.search(where)
+            if m:
+                return m.group(1), line.split("SCRIPT ERROR:", 1)[1].strip()
+    return None
+
+
+def pending_problem(test, record):
+    """Why a pending test's run isn't the failure a test of a missing mechanic should be, or None."""
+    if record["verdict"] == "BLOCKED":
+        return f"{test} couldn't run (BLOCKED): {record['reason']}"
+    error = script_error(record["log"], Path(test).name)
+    if record["verdict"] == "REPLAN":
+        return f"{test} is wrong: the runner says REPLAN ({f'line {error[0]}: {error[1]}' if error else record['reason']})"
+    if record["verdict"] == "PASS":
+        return (f'{test} passes, though it is pending: if its mechanic is built, move it to "tests" and its twin to '
+                '"web_tests"; if not, it checks nothing.')
+    if error:
+        return (f"{test} has a script error at line {error[0]}: {error[1]} A pending test must fail at a "
+                "checkpoint, not on an error.")
+    if not record["failed_checkpoint"]:
+        return f"{test} fails without failing a checkpoint ({record['reason']}): a pending test fails at one"
+    return None
+
+
+def run_pending(repo, config):
+    """Each pending test through the runner on the game as it is: (test, record, problem or None)."""
+    on_path()
+    from runner.run import run_test
+
+    runs = []
+    for test in config["pending"]:
+        record = run_test(repo / test, repo / config["game"], logs_dir=repo / "results" / "logs" / "pending")
+        runs.append((test, record, pending_problem(test, record)))
+    return runs
+
+
+def check_tests(path):
+    """Stage 2's check on the game repo at `path`: prints the verdict, returns the exit code."""
+    repo = Path(path)
+    problems, facts = read_tests(repo)
+    config = facts["config"]
+    runs = run_pending(repo, config) if config and config["pending"] else []
+    problems += [problem for _, _, problem in runs if problem]
+    if problems:
+        print(f"Tests-first check failed: {plural(len(problems), 'problem')}:")
+        for problem in problems:
+            print(f"- {problem}")
+    else:
+        print(f"Tests-first check passed: each of design.md's {plural(facts['mechanics'], 'mechanic')} has a test "
+              f"with its web twin ({plural(len(config['tests']), 'test')} in tests, {len(config['pending'])} pending).")
+    good = [(test, record) for test, record, problem in runs if not problem]
+    if good:
+        print("Pending, and failing as they should on the game as it is:")
+        for test, record in good:
+            reason = record["reason"]
+            if reason.startswith(record["failed_checkpoint"] + " "):
+                reason = reason[len(record["failed_checkpoint"]) + 1:]
+            print(f"- {test}: FAIL at {record['failed_checkpoint']}, as it should: {reason}")
+    return 1 if problems else 0
+
+
+def check_ci(path):
+    """Every stage's check that applies to the game repo at `path`, the way its CI runs them."""
+    repo = Path(path)
+    code = 0
+    if (repo / "design.md").is_file():
+        code |= check_brief(repo / "design.md")
+    else:
+        print("No design.md: the brief check (stage 1) is skipped.")
+    try:
+        staged = "pending" in json.loads((repo / "ludwright.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        staged = False
+    if staged:
+        code |= check_tests(repo)
+    else:
+        print('ludwright.json has no "pending" list: the tests-first check (stage 2) is skipped.')
+    return code
+
+
+# Each stage: its number and title (SPEC.md), its check, and what the check reads. Its skill is
 # .agents/skills/<name>/.
 STAGES = {
-    "brief": {"number": 1, "title": "Brief", "file": "design.md", "check": check_brief},
+    "brief": {"number": 1, "title": "Brief", "check": check_brief, "path": "design.md",
+              "help": "the brief (default: design.md)"},
+    "tests-first": {"number": 2, "title": "Tests first", "check": check_tests, "path": ".",
+                    "help": "the game repo's root (default: here)"},
 }
 
 
@@ -233,8 +533,12 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="stage", required=True)
     for name, stage in STAGES.items():
         one = sub.add_parser(name, help=f"stage {stage['number']}: {stage['title']}")
-        one.add_argument("path", nargs="?", default=stage["file"], help=f"default: {stage['file']}")
+        one.add_argument("path", nargs="?", default=stage["path"], help=stage["help"])
+    ci = sub.add_parser("ci", help="every stage's check that applies to the game repo, as its CI runs them")
+    ci.add_argument("path", nargs="?", default=".", help="the game repo's root (default: here)")
     args = parser.parse_args(argv)
+    if args.stage == "ci":
+        return check_ci(args.path)
     return STAGES[args.stage]["check"](Path(args.path))
 
 

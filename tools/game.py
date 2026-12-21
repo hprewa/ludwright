@@ -7,14 +7,22 @@ that root, says where things are; paths are relative to the root:
 
     {
       "game": "game",                         the Godot project: the folder with project.godot
-      "tests": ["tests/game_test.gd"],        hidden tests, run headless by the runner
+      "tests": ["tests/game_test.gd"],        the game's tests, run headless by the runner
       "web_tests": ["tests/game_web.js"],     the same plans, played in a browser
       "itch": "https://you.itch.io/your-game" the itch.io page; optional, no prod without it
+      "pending": ["tests/jump_test.gd"]       optional: tests written before their mechanic is
+                                              built (stage 2), their web twins kept out of
+                                              web_tests; with it, tests and web_tests may be
+                                              empty. CI checks that each pending test fails
+                                              (tools/stages.py tests-first), and the step that
+                                              builds a mechanic moves its test to tests and
+                                              its twin to web_tests
     }
 
     python3 .ludwright/tools/game.py check        read ludwright.json and say what it names
     python3 .ludwright/tools/game.py get FIELD    one field, for scripts: game, tests, web_tests,
-                                                  itch (as <user>/<game>, butler's target) or page
+                                                  itch (as <user>/<game>, butler's target), page
+                                                  or pending
     python3 .ludwright/tools/game.py test         the tests, through the runner; exit 0 when all pass
 """
 
@@ -26,7 +34,7 @@ from pathlib import Path, PurePosixPath
 
 LUDWRIGHT = Path(__file__).resolve().parent.parent
 CONFIG = "ludwright.json"
-FIELDS = ("game", "tests", "web_tests", "itch")
+FIELDS = ("game", "tests", "web_tests", "itch", "pending")
 ITCH_PAGE = re.compile(r"^https://([a-z0-9_-]+)\.itch\.io/([a-z0-9_-]+)/?$")
 
 
@@ -61,10 +69,20 @@ def load(repo="."):
         raise ConfigError(f"{CONFIG}: the game in {game} has no Web export preset: "
                           "add one named Web in Godot (Project, Export)")
 
+    # At stage 2 every test is pending, so with a pending list, tests and web_tests may be empty.
+    staged = "pending" in data
     config = {"game": game,
-              "tests": _files(repo, data, "tests", ".gd"),
-              "web_tests": _files(repo, data, "web_tests", ".js"),
-              "itch": "", "page": ""}
+              "tests": _files(repo, data, "tests", ".gd", may_be_empty=staged),
+              "web_tests": _files(repo, data, "web_tests", ".js", may_be_empty=staged),
+              "itch": "", "page": "", "pending": None}
+    if staged:
+        config["pending"] = _files(repo, data, "pending", ".gd", may_be_empty=True)
+        for path in config["pending"]:
+            if path in config["tests"]:
+                raise ConfigError(f"{CONFIG}: {path} is in both 'tests' and 'pending': a test is pending "
+                                  "until its mechanic is built, then it moves to 'tests'")
+        if not config["tests"] and not config["pending"]:
+            raise ConfigError(f"{CONFIG}: 'tests' and 'pending' are both empty: list at least one test")
     itch = data.get("itch")
     if itch is not None:
         m = ITCH_PAGE.match(itch) if isinstance(itch, str) else None
@@ -87,11 +105,13 @@ def _relative(value, key):
     return str(path)
 
 
-def _files(repo, data, key, suffix):
+def _files(repo, data, key, suffix, may_be_empty=False):
     if key not in data:
         raise ConfigError(f"{CONFIG}: '{key}' is missing: list the game's {suffix} test files")
     value = data[key]
-    if not isinstance(value, list) or not value:
+    if may_be_empty and not isinstance(value, list):
+        raise ConfigError(f"{CONFIG}: '{key}' must be a list of {suffix} files, like [\"tests/jump_test{suffix}\"]")
+    if not isinstance(value, list) or not (value or may_be_empty):
         raise ConfigError(f"{CONFIG}: '{key}' must be a list of at least one {suffix} file, "
                           f"like [\"tests/game_test{suffix}\"]")
     files = []
@@ -110,6 +130,11 @@ def run_tests(repo, config):
     sys.path.insert(0, str(LUDWRIGHT))
     from runner.run import EXIT_CODES, append_result, run_test
 
+    if not config["tests"]:
+        n = len(config["pending"] or [])
+        print(f"No tests to run yet: {n} {'is' if n == 1 else 'are'} pending, and stages.py tests-first "
+              f"checks {'it' if n == 1 else 'them'}.")
+        return 0
     code = 0
     for test in config["tests"]:
         record = run_test(repo / test, repo / config["game"], logs_dir=repo / "results" / "logs")
@@ -126,7 +151,7 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
     get = sub.add_parser("get")
-    get.add_argument("field", choices=("game", "tests", "web_tests", "itch", "page"))
+    get.add_argument("field", choices=("game", "tests", "web_tests", "itch", "page", "pending"))
     sub.add_parser("test")
     args = p.parse_args(argv)
     try:
@@ -136,12 +161,17 @@ def main(argv=None):
         return 1
     if args.cmd == "get":
         value = config[args.field]
-        print("\n".join(value) if isinstance(value, list) else value)
+        # One line per file, and nothing when there are none, so a shell loop over them runs no times.
+        if args.field in ("tests", "web_tests", "pending"):
+            sys.stdout.write("".join(f"{v}\n" for v in value or []))
+        else:
+            print(value)
         return 0
     if args.cmd == "test":
         return run_tests(Path(args.repo), config)
-    print(f"{CONFIG}\n  game       {config['game']}\n  tests      {', '.join(config['tests'])}\n"
-          f"  web tests  {', '.join(config['web_tests'])}\n"
+    print(f"{CONFIG}\n  game       {config['game']}\n  tests      {', '.join(config['tests']) or 'none yet'}\n"
+          f"  web tests  {', '.join(config['web_tests']) or 'none yet'}\n"
+          f"  pending    {', '.join(config['pending'] or []) or 'none'}\n"
           f"  itch.io    {config['page'] or 'none: no prod until ludwright.json names the page'}")
     return 0
 

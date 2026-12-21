@@ -15,6 +15,7 @@ see it work, your part, and how to check it. Read them in this order; each build
 | [Game repos](game-repos.md) | Each game in its own repo, using Ludwright at a pinned version |
 | [Evaluator](evaluator.md) | Every CI run on a page, with why it passed or failed |
 | [Brief](brief.md) | Stage 1 of a game: the one-page design every later stage is built and tested from |
+| [Tests first](tests-first.md) | Stage 2 of a game: a test for each mechanic, written before it's built, that must fail until it is |
 
 "See it work" opens a run of a **planted bug**: a known mistake put in the demo on purpose, on a
 branch of its own that is never merged, so you can watch the block catch it. A game repo lists
