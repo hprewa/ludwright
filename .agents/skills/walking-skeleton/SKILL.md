@@ -100,9 +100,12 @@ and each pending test with the checkpoint it fails at, or one line per problem. 
 The pending tests run fast, at a fixed 60 frames a second but as fast as the machine goes, since
 only where they fail matters; the skeleton's tests run in real time, as CI and the bench run tests.
 Logs go to `results/logs/skeleton/` and `results/logs/pending/`, and nothing to
-`results/results.jsonl`. A game repo's CI runs this check, `stages.py ci`, once a test of a START or
-READY mechanic is in `"tests"`, in place of the tests-first check, which it holds. In Ludwright's
-own repo, the command is `python3 tools/stages.py walking-skeleton <the game repo's folder>`.
+`results/results.jsonl`. From the skeleton on, once a test of a START or READY mechanic is in
+`"tests"`, a game repo's CI (`stages.py ci`) runs stage 4's check, the feature loop check, which
+holds this one and adds three rules a skeleton keeps too: every test in `"tests"` passes, no run
+prints an error or a warning, and a branch that changes the game leaves the tests as main has
+them. In Ludwright's own repo, the command is
+`python3 tools/stages.py walking-skeleton <the game repo's folder>`.
 
 ## The gate
 

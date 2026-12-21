@@ -11,7 +11,9 @@ conductor skill (.agents/skills/conductor/SKILL.md) says when to run which.
                                                  the branch's open pull request (opens one if none)
     python3 tools/conductor.py status            the branch's latest CI run, dev link and PR
     python3 tools/conductor.py handover --line "built: ..." [--line ...]
-                                                 the message to post with the dev link
+                                                 the message to post with the dev link; in a game
+                                                 repo, first a row for each line of the brief, as
+                                                 the stage check in CI's run marked it
     python3 tools/conductor.py prod              after the merge: main's run for it, and the itch.io build
 
 GitHub calls go through `gh api`, the only GitHub client this repo uses.
@@ -28,6 +30,10 @@ PROGRESS = Path("PROGRESS.md")
 ITEM = re.compile(r"^- \[( |x)\] (.*)$")
 STEP_ID = re.compile(r"^(\d+\.\d+[a-z]?) (.*)$")
 MARKS = ("built", "missing", "broken", "not assessed")
+# The brief's lines, marked, as the feature loop check (tools/stages.py) prints them under this line.
+CARD = "The brief, line by line, for the handover card:"
+MARKED = re.compile(r"^- (" + "|".join(MARKS) + r"): (.+)$")
+LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ")  # before each line of a job's log
 
 
 # ---------- PROGRESS.md
@@ -126,13 +132,29 @@ def handover(step, pr_url, dev, ci, lines, itch=None, evaluator=None):
         mark = mark.strip().lower()
         if mark not in MARKS:
             raise ValueError(f"mark must be one of {', '.join(MARKS)}: {line!r}")
-        out.append(f"| {text.strip()} | {mark} |")
+        cell = text.strip().replace("|", "\\|")  # a | of its own would end the cell
+        out.append(f"| {cell} | {mark} |")
     approval = "Merging the pull request is your approval" + (f": it publishes prod to {itch}." if itch else ".")
     if dev:
         out += ["", "Not yet played by a person.", "", f"Play the dev build. {approval}"]
     else:
         out += ["", approval]
     return "\n".join(out)
+
+
+def brief_lines(log):
+    """The brief's lines, each "mark: text", that the feature loop check printed in a CI job's log."""
+    lines, inside = [], False
+    for line in log.splitlines():
+        line = LOG_TIME.sub("", line)
+        if line == CARD:
+            lines, inside = [], True
+        elif inside:
+            m = MARKED.match(line)
+            inside = bool(m)
+            if m:
+                lines.append(f"{m[1]}: {m[2]}")
+    return lines
 
 
 # ---------- git and gh
@@ -173,6 +195,13 @@ def latest_run(repo, branch):
 def run_jobs(repo, run):
     jobs = gh(f"repos/{repo}/actions/runs/{run['id']}/jobs")["jobs"]
     return [(j["name"], j["conclusion"] or j["status"]) for j in jobs]
+
+
+def run_brief_lines(repo, run):
+    """The brief's lines the stage check marked in the run's tests job (the game workflow's), once it ran."""
+    jobs = gh(f"repos/{repo}/actions/runs/{run['id']}/jobs")["jobs"]
+    tests = next((j for j in jobs if j["name"].split(" / ")[-1] == "tests" and j["conclusion"]), None)
+    return brief_lines(sh("gh", "api", f"repos/{repo}/actions/jobs/{tests['id']}/logs", check=False)) if tests else []
 
 
 # ---------- commands
@@ -231,8 +260,9 @@ def cmd_handover(args):
     repo, branch, game = this_repo(), current_branch(), game_config()
     pr = open_pr(repo, branch)
     run = latest_run(repo, branch)
+    lines = (run_brief_lines(repo, run) if game and run else []) + args.line
     print(handover(step, pr["html_url"] if pr else "none open", dev_url(repo, branch) if game else None,
-                   run_jobs(repo, run) if run else [], args.line, itch=game["page"] if game else None,
+                   run_jobs(repo, run) if run else [], lines, itch=game["page"] if game else None,
                    evaluator=evaluator_url(repo, run["id"]) if game and run else None))
 
 

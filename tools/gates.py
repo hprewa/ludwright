@@ -29,26 +29,29 @@ GAME_CHECKS = ["game / tests", "game / web", "game / dev"]
 # ---------- DECISIONS.md only grows at the bottom
 
 
-def _git(where, *args):
+def git_output(where, *args):
     """git's output in `where`, or None if it failed. CI's containers run git as root on a
-    checkout owned by the runner, so the checkout is trusted for these reads."""
+    checkout owned by the runner, so the checkout is trusted for these reads. tools/stages.py
+    uses it too."""
     out = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(where), *args], capture_output=True, text=True)
     return out.stdout if out.returncode == 0 else None
 
 
-def _base(where, default):
-    """The commit to compare with, and how to name it; (None, why) when there is none."""
-    branch = (_git(where, "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
+def branch_base(where, default):
+    """The commit to compare with, and how to name it; (None, why) when there is none. On a branch,
+    where it started on the default branch; on the default branch, the commit before this one. The
+    feature loop check (tools/stages.py) compares the tests with it too."""
+    branch = (git_output(where, "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
     if branch == default:
-        if _git(where, "rev-parse", "--verify", "-q", "HEAD^1") is None:
-            return None, "the first commit"
+        if git_output(where, "rev-parse", "--verify", "-q", "HEAD^1") is None:
+            return None, "this is the first commit"
         return "HEAD^1", f"{default} before this commit"
     for ref in (f"origin/{default}", default):
-        if _git(where, "rev-parse", "--verify", "-q", ref) is not None:
-            base = (_git(where, "merge-base", "HEAD", ref) or "").strip()
+        if git_output(where, "rev-parse", "--verify", "-q", ref) is not None:
+            base = (git_output(where, "merge-base", "HEAD", ref) or "").strip()
             if base:
                 return base, f"{default} where this branch started ({base[:7]})"
-    return None, f"no {default} to compare with"
+    return None, f"there is no {default} to compare with"
 
 
 def decisions_problem(where=".", default="main"):
@@ -57,10 +60,10 @@ def decisions_problem(where=".", default="main"):
     path = where / DECISIONS
     if not path.is_file():
         return f"no {DECISIONS} in {where.resolve()}: every Ludwright repo keeps one, the append-only log of its decisions"
-    base, name = _base(where, default)
+    base, name = branch_base(where, default)
     if base is None:
         return None
-    old = _git(where, "show", f"{base}:./{DECISIONS}")
+    old = git_output(where, "show", f"{base}:./{DECISIONS}")
     if old is None:  # new since the base
         return None
     new = path.read_text()

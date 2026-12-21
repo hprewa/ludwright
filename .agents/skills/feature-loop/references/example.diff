@@ -1,0 +1,48 @@
+diff --git a/main.gd b/main.gd
+--- a/main.gd
++++ b/main.gd
+@@ -1,8 +1,8 @@
+ extends Node2D
+ # Boat Cat's walking skeleton, the walking-skeleton skill's example (stage 3), made from the brief
+ # skill's example design.md: the title, then play, with the cat on its boat, one input sliding it
+-# left, and every value of the brief published. The fish, the right arrow, and winning and losing
+-# come in stage 4, one pending test at a time.
++# left, and every value of the brief published. Stage 4's first pass added the right arrow; the fish,
++# and winning and losing, come one pending test at a time.
+ 
+ const TITLE_FRAMES := 90  # a second and a half of title, then play starts by itself
+ const SPEED := 480.0  # how fast the cat slides, in pixels a second
+@@ -26,6 +26,8 @@ func _physics_process(delta):
+ 		screen = "play"
+ 	if screen == "play" and holding_left():
+ 		cat_x = clampf(cat_x - SPEED * delta, LEFT_END, RIGHT_END)
++	if screen == "play" and holding_right():
++		cat_x = clampf(cat_x + SPEED * delta, LEFT_END, RIGHT_END)
+ 	$Cat.position.x = cat_x - $Cat.size.x / 2
+ 	$Label.text = "Boat Cat" if screen == "title" else "Bucket %d of %d, splashes %d of 3" % [caught, TO_WIN, misses]
+ 	state.publish({
+@@ -42,3 +44,10 @@ func holding_left() -> bool:
+ 	if Input.is_action_pressed("move_left"):
+ 		return true
+ 	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().get_mouse_position().x < 320.0
++
++
++# The right arrow, or a finger or the mouse held on the right half of the game.
++func holding_right() -> bool:
++	if Input.is_action_pressed("move_right"):
++		return true
++	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().get_mouse_position().x >= 320.0
+diff --git a/project.godot b/project.godot
+--- a/project.godot
++++ b/project.godot
+@@ -18,6 +18,10 @@ move_left={
+ "deadzone": 0.2,
+ "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194319,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)]
+ }
++move_right={
++"deadzone": 0.2,
++"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194321,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)]
++}
+ 
+ [rendering]
+ 

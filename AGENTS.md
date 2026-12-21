@@ -75,6 +75,7 @@ read the skill's SKILL.md when its task comes up, and follow it.
 | `brief` (`.agents/skills/brief/SKILL.md`) | Stage 1 of a game: turn an idea into design.md, the one-page brief, and pass its check (`tools/stages.py brief`) |
 | `tests-first` (`.agents/skills/tests-first/SKILL.md`) | Stage 2 of a game: a headless test and its web twin for each mechanic of design.md, pending until it's built, and pass its check (`tools/stages.py tests-first`) |
 | `walking-skeleton` (`.agents/skills/walking-skeleton/SKILL.md`) | Stage 3 of a game: its first code, the Godot project with the player, one control and the published state, booting clean and passing the tests of its START and READY mechanics, and pass its check (`tools/stages.py walking-skeleton`) |
+| `feature-loop` (`.agents/skills/feature-loop/SKILL.md`) | Stage 4 of a game, once per mechanic: the next pending test, the smallest change to the game that passes it, every earlier test still passing with no error or warning, the tests never edited, and pass its check (`tools/stages.py feature-loop`), which marks each line of the brief for the handover card |
 
 A new skill gets its folder, its symlink and a row here. CI checks all three, and the
 standard's rules (`tests/test_skills.py`).

@@ -7,6 +7,7 @@ in the same frame (README.md, "Stages"), and each has a check here, run from the
     python3 .ludwright/tools/stages.py brief [design.md]          stage 1: the brief
     python3 .ludwright/tools/stages.py tests-first [repo]         stage 2: a test for each mechanic
     python3 .ludwright/tools/stages.py walking-skeleton [repo]    stage 3: the game's first code
+    python3 .ludwright/tools/stages.py feature-loop [repo]        stage 4: one mechanic at a time
     python3 .ludwright/tools/stages.py ci [repo]                  every check that applies, as CI runs them
 
 Exit 0 when the check passes; 1 when it fails, with one line per problem, in plain words.
@@ -62,9 +63,27 @@ A test the skeleton passes beyond those, such as the one input's, moves to "test
 log and the runs' go to results/logs/skeleton/ and results/logs/pending/, and nothing goes to
 results/results.jsonl. It needs Godot.
 
+The feature loop (stage 4) builds the mechanics one at a time: the next pending test, and the
+smallest change to the game that passes it, which then moves it to "tests". It passes when the
+walking skeleton check's rules hold, and:
+  - every test in "tests" passes, run in real time: the one the step built, and every earlier one
+  - no run prints an error or a warning: the boot, each test in "tests", and each pending test,
+    leaving out a pending test's own script error, which is a problem of its own
+  - on a branch that changes the game, the tests are as the default branch has them, where the
+    branch started (tools/gates.py finds it): a step that builds the game reads the tests and never
+    edits them. A branch may change the tests alone, a step of its own for the person to approve.
+    The tests' files are those in the folders of the tests ludwright.json lists; the game's, those
+    in its folder but the tests' and the repo's own files. Only a git repo's root is compared.
+Then it marks each line of the brief for the handover card: a mechanic is built when the tests in
+"tests" that check it pass (new in this step when it wasn't in "tests" where the branch started),
+broken when one fails, and missing while its test is pending; Keep and Avoid lines are not
+assessed, as a person's play checks them. The conductor (tools/conductor.py handover) reads these
+lines from CI's run. Logs go to results/logs/features/ and results/logs/pending/. It needs Godot.
+
 `ci` runs the brief check, then the check of the furthest stage the game has reached, which holds
-the earlier stage's: the walking skeleton check once a test of a START or READY mechanic is in
-"tests", and before that the tests-first check, once ludwright.json has a "pending" list.
+the earlier stages': the feature loop check once a test of a START or READY mechanic is in "tests"
+(a walking skeleton is the loop's first pass), and before that the tests-first check, once
+ludwright.json has a "pending" list.
 """
 
 import argparse
@@ -369,7 +388,7 @@ def read_tests(repo):
     """Stage 2's problems in the game repo at `repo` that need no game to find (paths from its root),
     and what it holds."""
     repo = Path(repo)
-    facts = {"config": None, "mechanics": 0, "brief": None, "skeleton": []}
+    facts = {"config": None, "mechanics": 0, "brief": None, "skeleton": [], "checks": {}}
     if not (repo / "design.md").is_file():
         return ["no design.md: stage 2 writes its tests from the brief, so stage 1 comes first"], facts
     wrong, brief = read_brief((repo / "design.md").read_text(encoding="utf-8"))
@@ -401,6 +420,7 @@ def read_tests(repo):
                             'words of "## Mechanics and their checks"')
         checked = [rows[mechanic] for mechanic in test["checks"] if mechanic in rows]
         covered |= {row["mechanic"] for row in checked}
+        facts["checks"][path] = [row["mechanic"] for row in checked]
         if (path in listed or path in pending) and any(row["checkpoint"] in SKELETON for row in checked):
             facts["skeleton"].append(path)
         problems += [f'{path} checks "{mechanic}", which isn\'t a mechanic of design.md: copy its words from '
@@ -449,19 +469,32 @@ def read_tests(repo):
     return problems, facts
 
 
+def made_in(name):
+    """A backtrace line in the script file `name`, with its line number: Godot's "(.../name:12)"."""
+    return re.compile(r"[/\\]" + re.escape(name) + r":(\d+)\)")
+
+
+def traced(lines, i):
+    """The indented lines after lines[i]: where Godot says the error or warning there came from."""
+    where = []
+    for line in lines[i + 1:]:
+        if not line[:1].isspace():
+            break
+        where.append(line)
+    return where
+
+
 def script_error(log, name):
     """The first script error in a run's log that the test file `name` made: (line, message), or None.
     The runner calls a run whose check hit one a failed checkpoint: the check returned nothing."""
     if not log or not Path(log).is_file():
         return None
-    made_here = re.compile(r"[/\\]" + re.escape(name) + r":(\d+)\)")
+    made_here = made_in(name)
     lines = Path(log).read_text(errors="replace").splitlines()
     for i, line in enumerate(lines):
         if "SCRIPT ERROR:" not in line:
             continue
-        for where in lines[i + 1:]:
-            if not where[:1].isspace():
-                break
+        for where in traced(lines, i):
             m = made_here.search(where)
             if m:
                 return m.group(1), line.split("SCRIPT ERROR:", 1)[1].strip()
@@ -576,6 +609,16 @@ def boot_problems(result, state, brief, log):
     return problems
 
 
+def fails(test, record):
+    """How a run that didn't pass failed: "x_test.gd fails at READY: not reached within 120 frames", with
+    the test's own script error, if it hit one."""
+    checkpoint, reason = failed_at(record)
+    error = script_error(record["log"], Path(test).name)
+    after = f", after a script error at line {error[0]}: {error[1]}" if error else ""
+    where = f" at {checkpoint}" if checkpoint else ""
+    return f"{test} fails{where}: {reason}{after}"
+
+
 def skeleton_problem(test, record, pending):
     """Why a test of a START or READY mechanic isn't passing the way stage 3 leaves it, or None."""
     twin = test[:-len("_test.gd")] + "_web.js"
@@ -584,12 +627,22 @@ def skeleton_problem(test, record, pending):
         return f"{test} passes, so it {moves}" if pending else None
     if record["verdict"] in ("BLOCKED", "REPLAN"):
         return pending_problem(test, record)
-    checkpoint, reason = failed_at(record)
-    error = script_error(record["log"], Path(test).name)
-    after = f", after a script error at line {error[0]}: {error[1]}" if error else ""
     then = f"; once it passes, it {moves}" if pending else ""
-    where = f" at {checkpoint}" if checkpoint else ""
-    return f"{test} fails{where}: {reason}{after}. The skeleton passes each test of a START or READY mechanic{then}"
+    return f"{fails(test, record)}. The skeleton passes each test of a START or READY mechanic{then}"
+
+
+def boot_game(repo, config, logs):
+    """The game's clean boot (runner/run.py's boot()), logged in `logs`: (result, the state it published or
+    None, the log's path from the repo's root). Raises runner.run.Blocked without Godot."""
+    on_path()
+    from runner.run import boot, find_godot
+
+    result = boot(find_godot(), repo / config["game"], logs / "boot.log")
+    try:
+        state = json.loads((logs / "boot.state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        state = None
+    return result, state, (logs / "boot.log").relative_to(repo).as_posix()
 
 
 def run_skeleton(repo, config, brief, skeleton):
@@ -597,18 +650,14 @@ def run_skeleton(repo, config, brief, skeleton):
     Returns the problems, the tests of START and READY mechanics that pass, the other pending tests'
     runs (test, record, problem or None), and the design.md controls the game publishes with a key."""
     on_path()
-    from runner.run import Blocked, boot, find_godot, run_test
+    from runner.run import Blocked, run_test
 
     logs = repo / "results" / "logs" / "skeleton"
     try:
-        result = boot(find_godot(), repo / config["game"], logs / "boot.log")
+        result, state, log = boot_game(repo, config, logs)
     except Blocked as e:
         return [f"couldn't boot the game (BLOCKED): {e}"], [], [], []
-    try:
-        state = json.loads((logs / "boot.state.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        state = None
-    problems = boot_problems(result, state, brief, (logs / "boot.log").relative_to(repo).as_posix())
+    problems = boot_problems(result, state, brief, log)
     passing = []
     for test in skeleton:
         record = run_test(repo / test, repo / config["game"], logs_dir=logs)
@@ -656,6 +705,223 @@ def check_skeleton(path):
     return 1 if problems else 0
 
 
+# Stage 4: the feature loop.
+DEFAULT_BRANCH = os.environ.get("DEFAULT_BRANCH") or "main"
+# The repo's own files, which a branch of any stage may change, and what runs and the editor leave
+# behind: never the game's, even when the game is at the repo's root.
+NOT_THE_GAME = [":(exclude,glob)*.md", ":(exclude)ludwright.json", ":(exclude)plants.json", ":(exclude).github",
+                ":(exclude).gitignore", ":(exclude).ludwright", ":(exclude)results", ":(exclude)build",
+                ":(exclude,glob)**/.godot/**"]
+
+
+def feature_problem(test, record):
+    """Why a test in "tests" doesn't pass, or None."""
+    if record["verdict"] == "PASS":
+        return None
+    if record["verdict"] in ("BLOCKED", "REPLAN"):
+        return pending_problem(test, record)
+    return f'{fails(test, record)}. A step leaves every test in "tests" passing: the one it builds, and every earlier one'
+
+
+def noise(log, name):
+    """The errors and warnings the game printed in a run's log, leaving out a script error of the test
+    file `name`'s own: {"error": [lines], "warning": [lines]}."""
+    from runner.run import ERROR_LINE, WARNING_LINE
+
+    found = {"error": [], "warning": []}
+    if not log or not Path(log).is_file():
+        return found
+    made_here = made_in(name)
+    lines = Path(log).read_text(errors="replace").splitlines()
+    for i, line in enumerate(lines):
+        kind = "error" if ERROR_LINE.match(line) else "warning" if WARNING_LINE.match(line) else None
+        if kind and not any(made_here.search(where) for where in traced(lines, i)):
+            found[kind].append(line)
+    return found
+
+
+def noise_problems(repo, test, record):
+    """An error or a warning the game printed in a test's run: none is allowed, as in the boot."""
+    found = noise(record["log"], Path(test).name)
+    log = os.path.relpath(record["log"], repo).replace(os.sep, "/") if record["log"] else ""
+    return [f"the game prints {plural(len(lines), kind)} in {test}'s run: {lines[0]}. No run of the game prints an "
+            f"error or a warning (log: {log})" for kind, lines in found.items() if lines]
+
+
+def run_features(repo, config, brief, skeleton):
+    """Boots the game, runs each test in "tests", and each test of a START or READY mechanic still pending,
+    in real time, then the other pending tests fast. Returns the problems, every run ({test: record}), and
+    the other pending tests' runs, as run_pending gives them."""
+    on_path()
+    from runner.run import Blocked, run_test
+
+    logs = repo / "results" / "logs" / "features"
+    try:
+        result, state, log = boot_game(repo, config, logs)
+    except Blocked as e:
+        return [f"couldn't boot the game (BLOCKED): {e}"], {}, []
+    problems = boot_problems(result, state, brief, log)
+    runs = {}
+    real = config["tests"] + [test for test in skeleton if test in config["pending"]]
+    for test in real:
+        runs[test] = record = run_test(repo / test, repo / config["game"], logs_dir=logs)
+        problem = (skeleton_problem(test, record, True) if test in config["pending"]
+                   else feature_problem(test, record))
+        if problem:
+            problems.append(problem)
+    pending = run_pending(repo, config, [test for test in config["pending"] if test not in real])
+    for test, record, problem in pending:
+        runs[test] = record
+        if problem:
+            problems.append(problem)
+    for test, record in runs.items():
+        problems += noise_problems(repo, test, record)
+    return problems, runs, pending
+
+
+def changed(repo, base, paths):
+    """The files under `paths` (git pathspecs) that differ from `base`, in the working tree: changed,
+    added, removed or not yet tracked. Returns (back, new): those `base` has, and those it hasn't."""
+    from tools.gates import git_output
+
+    back = git_output(repo, "diff", "--name-only", "--no-renames", "--diff-filter=MDT", base, "--", *paths) or ""
+    new = git_output(repo, "diff", "--name-only", "--no-renames", "--diff-filter=A", base, "--", *paths) or ""
+    new += git_output(repo, "ls-files", "--others", "--exclude-standard", "--", *paths) or ""
+    return sorted(set(back.splitlines())), sorted(set(new.splitlines()))
+
+
+def compare_with_main(repo, config):
+    """What the branch changes against where it started on the default branch: {"base", "tests" (back, new),
+    "game" (files), "listed" (its "tests" there)}, or why there is nothing to compare with."""
+    on_path()
+    from tools.gates import branch_base, git_output
+
+    top = git_output(repo, "rev-parse", "--show-toplevel")
+    if top is None or Path(top.strip()).resolve() != repo.resolve():
+        return "this game repo isn't a git repo's root"
+    base, why = branch_base(repo, DEFAULT_BRANCH)
+    if base is None:
+        return why
+    tests = config["tests"] + config["web_tests"] + config["pending"]
+    folders = sorted({Path(test).parent.as_posix() for test in tests})
+    tests = folders if "." not in folders else tests
+    back, new = changed(repo, base, tests)
+    game = changed(repo, base, [config["game"]] + [f":(exclude){path}" for path in tests] + NOT_THE_GAME)
+    try:
+        listed = json.loads(git_output(repo, "show", f"{base}:./ludwright.json") or "{}").get("tests") or []
+    except (ValueError, AttributeError):
+        listed = []
+    return {"base": base, "tests": (back, new), "game": game[0] + game[1], "listed": listed}
+
+
+def main_problem(compared):
+    """The tests edited on a branch that also changes the game, or None."""
+    back, new = compared["tests"]
+    if not (back or new) or not compared["game"]:
+        return None
+    files = back + new
+    shown = ", ".join(files[:3]) + (f" and {len(files) - 3} more" if len(files) > 3 else "")
+    put = []
+    if back:
+        put.append(f"Put the {'test' if len(back) == 1 else 'tests'} back as {DEFAULT_BRANCH} has "
+                   f"{'it' if len(back) == 1 else 'them'}: git checkout {compared['base'][:7]} -- {' '.join(back)}.")
+    if new:
+        put.append(f"Take out what {DEFAULT_BRANCH} hasn't: {', '.join(new)}.")
+    return (f"this branch changes the tests ({shown}) and the game: a step that builds the game reads the tests and "
+            f"never edits them. {' '.join(put)} A test that is wrong is changed in a step of its own, back at stage 2, "
+            "for the person to approve")
+
+
+def main_note(compared):
+    """What the comparison with the default branch found, when it is no problem."""
+    if isinstance(compared, str):
+        return f"The tests weren't compared with {DEFAULT_BRANCH}'s: {compared}."
+    back, new = compared["tests"]
+    if back or new:
+        files = back + new
+        return f"This branch changes the tests ({', '.join(files)}) and not the game: merging it approves the change."
+    return f"The tests are as {DEFAULT_BRANCH} has them."
+
+
+def items(body):
+    """The "- " items of a section, each joined onto one line; "none" items left out."""
+    out = []
+    for line in COMMENT.sub("", body or "").splitlines():
+        if line.startswith("- "):
+            out.append(line[2:].strip())
+        elif line[:1].isspace() and line.strip() and out:
+            out[-1] += " " + line.strip()
+    return [item for item in out if not re.match(r"none\b", item, re.I)]
+
+
+def card_lines(repo, facts, runs, compared):
+    """Each line of the brief, marked for the handover card: "built: <mechanic>", and so on."""
+    config, checks = facts["config"], facts["checks"]
+    new = [] if isinstance(compared, str) else [test for test in config["tests"] if test not in compared["listed"]]
+    lines = []
+    for row in facts["brief"]["rows"]:
+        mechanic = row["mechanic"]
+        listed = [test for test in config["tests"] if mechanic in checks.get(test, [])]
+        broken = [test for test in listed if test in runs and runs[test]["verdict"] != "PASS"]
+        if broken:
+            lines.append(f"broken: {mechanic} ({fails(broken[0], runs[broken[0]])})")
+        elif listed:
+            lines.append(f"built: {mechanic}" + (" (new in this step)" if any(test in new for test in listed) else ""))
+        elif any(mechanic in checks.get(test, []) for test in config["pending"]):
+            lines.append(f"missing: {mechanic}")
+        else:
+            lines.append(f"not assessed: {mechanic} (no test checks it)")
+    bodies = sections((repo / "design.md").read_text(encoding="utf-8"))[0]
+    for name in ("Keep", "Avoid"):
+        lines += [f"not assessed: {name}: {item}" for item in items(bodies.get(name))]
+    return lines
+
+
+def check_features(path):
+    """Stage 4's check on the game repo at `path`: prints the verdict and the brief's lines for the handover
+    card, returns the exit code."""
+    repo = Path(path)
+    problems, facts = read_tests(repo)
+    config = facts["config"]
+    runs, pending, compared, edited = {}, [], None, None
+    if config:
+        wrong = project_problems(repo, config["game"])
+        problems += wrong
+        if not wrong:
+            found, runs, pending = run_features(repo, config, facts["brief"], facts["skeleton"])
+            problems += found
+        compared = compare_with_main(repo, config)
+        edited = None if isinstance(compared, str) else main_problem(compared)
+        if edited:
+            problems.append(edited)
+    lines = card_lines(repo, facts, runs, compared) if runs else []
+    if problems:
+        print(f"Feature loop check failed: {plural(len(problems), 'problem')}:")
+        for problem in problems:
+            print(f"- {problem}")
+    else:
+        built = sum(line.startswith("built: ") for line in lines)
+        listed, waiting = len(config["tests"]), len(config["pending"])
+        rest = ("nothing is pending" if not waiting else "the 1 pending test fails as it should" if waiting == 1
+                else f"the {waiting} pending tests fail as they should")
+        print(f"Feature loop check passed: {built} of design.md's {plural(facts['mechanics'], 'mechanic')} "
+              f"{'is' if built == 1 else 'are'} built. The game boots clean, its {plural(listed, 'test')} in "
+              f"\"tests\" pass{'es' if listed == 1 else ''}, {rest}, and no run prints an error or a warning.")
+    if compared is not None and not edited:
+        print(main_note(compared))
+    passing = [test for test in config["tests"] if runs.get(test, {}).get("verdict") == "PASS"] if config else []
+    if passing:
+        print('Passing, in "tests":')
+        for test in passing:
+            print(f"- {test}: PASS")
+    print_pending(pending)
+    if lines:
+        print("The brief, line by line, for the handover card:")
+        for line in lines:
+            print(f"- {line}")
+    return 1 if problems else 0
+
+
 def check_ci(path):
     """The brief check, then the check of the furthest stage the game repo at `path` has reached, which
     holds the earlier stage's: the way its CI runs them."""
@@ -670,16 +936,16 @@ def check_ci(path):
     except (OSError, ValueError, TypeError):
         staged = False
     if not staged:
-        print('ludwright.json has no "pending" list: the tests-first check (stage 2) and the walking skeleton check '
-              "(stage 3) are skipped.")
+        print('ludwright.json has no "pending" list: the tests-first, walking skeleton and feature loop checks '
+              "(stages 2 to 4) are skipped.")
         return code
     facts = read_tests(repo)[1]
     if facts["config"] and any(test in facts["config"]["tests"] for test in facts["skeleton"]):
-        return code | check_skeleton(repo)
+        return code | check_features(repo)
     code |= check_tests(repo)
     if facts["config"]:
-        print('No test of a START or READY mechanic is in "tests" yet: the walking skeleton check (stage 3) is '
-              "skipped.")
+        print('No test of a START or READY mechanic is in "tests" yet: the walking skeleton and feature loop checks '
+              "(stages 3 and 4) are skipped.")
     return code
 
 
@@ -692,6 +958,8 @@ STAGES = {
                     "help": "the game repo's root (default: here)"},
     "walking-skeleton": {"number": 3, "title": "Walking skeleton", "check": check_skeleton, "path": ".",
                          "help": "the game repo's root (default: here)"},
+    "feature-loop": {"number": 4, "title": "Feature loop", "check": check_features, "path": ".",
+                     "help": "the game repo's root (default: here)"},
 }
 
 

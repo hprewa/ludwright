@@ -219,7 +219,8 @@ thing, and a game that doesn't pass to begin with.
 Each PROGRESS.md step runs through the same loop from chat: the conductor skill
 (`.agents/skills/conductor/SKILL.md`) with its helper `tools/conductor.py` (`next`, `start`, `pr`,
 `status`, `handover`, `prod`), run from the root of the repo the step is in: this one, or a game
-repo, where it also gives the dev link and checks prod. It finds the repo from git's `origin`. The
+repo, where it also gives the dev link, marks each line of the brief on the handover card as the
+stage check in CI marked it, and checks prod. It finds the repo from git's `origin`. The
 step's branch records it in PROGRESS.md, so Harsh's merge both approves and records it, and in a
 game repo then publishes prod. CI checks that record
 (`tests/test_project_files.py`): every done step has an evidence line, and "Now" names the next
@@ -243,6 +244,7 @@ it. In a game repo, the commands run from its root, with Ludwright in `.ludwrigh
 | 1 Brief | `brief` | `design.md`: the game's one-page brief | `python3 .ludwright/tools/stages.py brief` |
 | 2 Tests first | `tests-first` | `tests/`: a headless test and its web twin for each mechanic, listed as `pending` in `ludwright.json` | `python3 .ludwright/tools/stages.py tests-first` |
 | 3 Walking skeleton | `walking-skeleton` | The game's first code: the Godot project, its main scene, the player, one control and the published state | `python3 .ludwright/tools/stages.py walking-skeleton` |
+| 4 Feature loop | `feature-loop` | The game's code, one mechanic a step: the smallest change that passes its pending test, which moves to `tests` | `python3 .ludwright/tools/stages.py feature-loop` |
 
 Every stage's skill has the same frame, under its title "Stage <n>: <name>": **Reads and writes**;
 **Explain as you go**, for a beginner unless they want it short; **Steps**; **The check**; **The
@@ -270,11 +272,24 @@ measures too, `runner/run.py`'s `boot()`), then needs each test of a START or RE
 pass, from `tests`, and every test still pending to fail as in stage 2. Boat Cat's skeleton, the
 example, is a test fixture, `tests/fixtures/boat_cat_skeleton/`, as Godot projects in this repo are.
 
+Stage 4 builds the rest, one mechanic a step: the next pending test, the smallest change to the
+game that passes it, and the test moved to `tests`, its twin to `web_tests`. Its check holds the
+walking skeleton check's rules and adds three: every test in `tests` passes, in real time; no run
+prints an error or a warning, whether the boot, a test in `tests` or a pending test; and a branch
+that changes the game leaves the tests as the default branch has them where it started, since the
+builder reads tests and never edits them (a branch that changes only the tests is a step of its
+own, which the person's merge approves). It then marks each line of the brief for the handover
+card: a mechanic is built when its tests pass from `tests`, broken when one fails, and missing
+while its test is pending, and each Keep and Avoid line is not assessed, since a person's play
+checks those. The example, Boat Cat's first pass, is a change to the skeleton fixture:
+`.agents/skills/feature-loop/references/example.diff`.
+
 The game workflow's `tests` job runs `python3 .ludwright/tools/stages.py ci` after the tests, even
 when they failed: the brief check once the game has a `design.md`, then the check of the furthest
 stage the game has reached, which holds the earlier one's: the tests-first check once
-`ludwright.json` has a `pending` list, and the walking skeleton check once a test of a START or
-READY mechanic is in `tests`.
+`ludwright.json` has a `pending` list, and the feature loop check once a test of a START or READY
+mechanic is in `tests`, as a walking skeleton is the loop's first pass. The conductor's `handover`
+reads the brief's marks from that job's log, for the card.
 
 ## State contract
 

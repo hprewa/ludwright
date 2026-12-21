@@ -1,4 +1,5 @@
-"""The conductor's offline parts: reading PROGRESS.md, naming branches and links, the handover card."""
+"""The conductor's offline parts: reading PROGRESS.md, naming branches and links, the handover card, and
+the brief's lines it takes from CI's log."""
 
 import shutil
 import subprocess
@@ -7,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.conductor import (branch_name, dev_url, handover, is_prod_job, next_step, parse_progress,
+from tools.conductor import (brief_lines, branch_name, dev_url, handover, is_prod_job, next_step, parse_progress,
                              repo_from_url, waiting_on_harsh)
 
 REPO = Path(__file__).resolve().parent.parent
@@ -107,6 +108,32 @@ class ConductorTest(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn("No open step of ours on main", run.stderr)
         self.assertEqual(git("branch", "--show-current").stdout.strip(), "claude/unmerged")
+
+    def test_the_brief_lines_come_from_the_stage_check_in_ci_s_log(self):
+        # A job's log as GitHub serves it: a timestamp before every line.
+        log = "\n".join(f"2026-12-21T07:01:35.{i:07d}Z {line}" for i, line in enumerate([
+            "Feature loop check passed: 4 of design.md's 8 mechanics are built.",
+            "Passing, in \"tests\":",
+            "- tests/title_test.gd: PASS",
+            "The brief, line by line, for the handover card:",
+            "- built: The game boots and shows its title",
+            "- built: Holding `move_right` slides the cat right (new in this step)",
+            "- missing: Catching 20 fish wins",
+            "- not assessed: Avoid: A timer | a clock *(answer 6)*.",
+            "##[group]Run actions/upload-artifact@v7",
+        ]))
+        self.assertEqual(brief_lines(log), [
+            "built: The game boots and shows its title",
+            "built: Holding `move_right` slides the cat right (new in this step)",
+            "missing: Catching 20 fish wins",
+            "not assessed: Avoid: A timer | a clock *(answer 6)*.",
+        ])
+        self.assertEqual(brief_lines("Tests-first check passed: each of design.md's 8 mechanics has a test"), [])
+        step = next_step(parse_progress(SAMPLE))
+        card = handover(step, "https://pr/1", "https://dev/", [], brief_lines(log) + ["built: the right arrow"])
+        self.assertIn("| Holding `move_right` slides the cat right (new in this step) | built |", card)
+        self.assertIn("| Avoid: A timer \\| a clock *(answer 6)*. | not assessed |", card)
+        self.assertIn("| the right arrow | built |", card)
 
     def test_handover_refuses_an_unknown_mark(self):
         step = next_step(parse_progress(SAMPLE))
