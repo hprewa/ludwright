@@ -101,13 +101,18 @@ def game_repo():
 
 
 def this_ludwright():
-    """This Ludwright's repo on GitHub and its commit: (owner/name, the commit's 40 characters)."""
+    """This Ludwright's repo on GitHub and its commit: (owner/name, the commit's 40 characters). Its clone
+    is trusted for these reads whoever owns it, as gates.py's are, since CI's containers run git as root
+    on a checkout another user owns."""
     try:
-        return repo_from_url(git("remote", "get-url", "origin", where=LUDWRIGHT)), git("rev-parse", "HEAD",
-                                                                                         where=LUDWRIGHT)
-    except (subprocess.CalledProcessError, ValueError):
-        fail(f"Ludwright in {LUDWRIGHT} isn't a clone of its GitHub repo: clone it into .ludwright/ "
-             "(git clone https://github.com/hprewa/ludwright .ludwright).")
+        url = git("-c", "safe.directory=*", "remote", "get-url", "origin", where=LUDWRIGHT)
+        return repo_from_url(url), git("-c", "safe.directory=*", "rev-parse", "HEAD", where=LUDWRIGHT)
+    except subprocess.CalledProcessError as e:
+        why = f"git says: {e.stderr.strip() or 'it failed'}"
+    except ValueError as e:
+        why = f"its origin is {e}"
+    fail(f"Ludwright in {LUDWRIGHT} must be a clone of its GitHub repo, and {why}. Clone it into "
+         ".ludwright/: git clone https://github.com/hprewa/ludwright .ludwright")
 
 
 def pages_url(repo):

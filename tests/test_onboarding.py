@@ -80,8 +80,10 @@ def tree(repo):
 
 
 def git(repo, *args):
-    return subprocess.run(["git", "-c", "user.name=pixelfox", "-c", "user.email=1+pixelfox@users.noreply.github.com",
-                           *args], cwd=repo, capture_output=True, text=True, check=True).stdout
+    # Trusts the repo whoever owns it: in CI, git runs as root on a checkout another user owns.
+    return subprocess.run(["git", "-c", "safe.directory=*", "-c", "user.name=pixelfox",
+                           "-c", "user.email=1+pixelfox@users.noreply.github.com", *args],
+                          cwd=repo, capture_output=True, text=True, check=True).stdout
 
 
 class Onboarding:
