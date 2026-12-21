@@ -17,7 +17,8 @@ repo doesn't commit it. To score a kept run again, pass its folder:
 What it measures (SPEC.md, "Scores"):
   pass rate     hidden checks passed out of all of them: each headless test, and each web test
                 played twice, with the keyboard and on a phone (skipped with --no-web)
-  clean boot    errors and warnings in Godot's log when the game first runs, for 2 seconds
+  clean boot    errors and warnings in Godot's log in the game's first 2 seconds, alone
+                (runner/run.py's boot(), which stage 3's check uses too)
   code health   the game's scripts: how many, their lines, the longest file and function
   session       the model, tokens, minutes, turns, and the times a person stepped in: every
                 message a person typed after the first, which started the run, until the
@@ -45,12 +46,11 @@ from pathlib import Path
 
 LUDWRIGHT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(LUDWRIGHT))
-from runner.run import Blocked, find_godot, godot_version, run_test  # noqa: E402
+from runner.run import Blocked, boot, find_godot, godot_version, run_test  # noqa: E402
 
 RUN_ID = re.compile(r"^(?P<task>[a-z0-9]+(?:-[a-z0-9]+)*)-(?P<system>[a-z0-9]+)-(?P<n>[0-9]+)$")
 PRESET = LUDWRIGHT / "tests" / "fixtures" / "game_repo" / "game" / "export_presets.cfg"
 SKIP = {".git", ".godot", ".ludwright", "results", "build"}
-BOOT_FRAMES = 120
 DONE = "RUN DONE"
 
 
@@ -204,21 +204,6 @@ def code_health(game):
             if b - a > longest_func[1]:
                 longest_func = [f"{s.relative_to(game)}:{a + 1}", b - a]
     return {"scripts": len(scripts), "lines": lines, "longest_file": longest_file, "longest_func": longest_func}
-
-
-def boot(godot, game, log):
-    """Run the game alone for BOOT_FRAMES frames; its log's errors and warnings."""
-    env = {**os.environ, "WRIGHT_STATE": str(log.with_suffix(".state.json"))}
-    try:
-        out = subprocess.run([godot, "--headless", "--path", str(game), "--quit-after", str(BOOT_FRAMES)],
-                             capture_output=True, text=True, timeout=60, env=env)
-        text = out.stdout + out.stderr
-    except subprocess.TimeoutExpired as e:
-        text = (e.stdout or b"").decode(errors="replace") + "\n[bench] still running after 60 s\n"
-    log.write_text(text)
-    lines = text.splitlines()
-    errors = [l for l in lines if re.search(r"\b(ERROR|SCRIPT ERROR|Parse Error)\b", l) or l.startswith("[bench]")]
-    return {"errors": len(errors), "warnings": sum("WARNING" in l for l in lines), "first_error": errors[0] if errors else None}
 
 
 def web(root, game_name, run, web_tests, godot, out_dir, timeout):

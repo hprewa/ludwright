@@ -45,8 +45,11 @@ class StateContractTest(unittest.TestCase):
     def run_demo(self, game):
         return run_test(self.test, game, timeout=60, logs_dir=self.tmp / "logs")
 
-    def test_the_fixture_uses_the_contracts_publisher(self):
-        self.assertEqual((self.game / "wright_state.gd").read_text(), (REPO / "contract" / "wright_state.gd").read_text())
+    def test_the_fixtures_use_the_contracts_publisher(self):
+        copies = sorted((REPO / "tests" / "fixtures").rglob("wright_state.gd"))
+        self.assertEqual([c.parent.name for c in copies], ["boat_cat_skeleton", "game"])
+        for copy in copies:
+            self.assertEqual(copy.read_text(), (REPO / "contract" / "wright_state.gd").read_text(), copy)
 
     def test_demo_reaches_every_checkpoint(self):
         record = self.run_demo(self.game)
@@ -57,6 +60,16 @@ class StateContractTest(unittest.TestCase):
         self.assertEqual(state["screen"], "won")
         self.assertEqual(state["controls"], {"move_right": ["Right"]})
         self.assertEqual(state["progress"], {"x": 300.0, "goal_x": 300.0})
+
+    def test_a_fast_run_reaches_each_checkpoint_on_the_same_frame(self):
+        # A fast run, as the stage checks run pending tests, is the same game frame by frame.
+        frames = []
+        for fast in (False, True):
+            record = run_test(self.test, self.game, timeout=60, logs_dir=self.tmp / "logs", fast=fast)
+            self.assertEqual(record["verdict"], "PASS")
+            frames.append([ln for ln in Path(record["log"]).read_text().splitlines() if ln.startswith("CHECKPOINT ")])
+        self.assertEqual(len(frames[0]), 4)
+        self.assertEqual(frames[0], frames[1])
 
     def test_each_planted_bug_fails_at_its_checkpoint(self):
         for name, old, new, reached, failed, reason in PLANTED_BUGS:

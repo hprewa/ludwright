@@ -4,9 +4,10 @@ agent and in CI.
 A game goes through stages (SPEC.md, "The process, end to end"). Each is a skill in .agents/skills/,
 in the same frame (README.md, "Stages"), and each has a check here, run from the game repo's root:
 
-    python3 .ludwright/tools/stages.py brief [design.md]     stage 1: the brief
-    python3 .ludwright/tools/stages.py tests-first [repo]    stage 2: a test for each mechanic
-    python3 .ludwright/tools/stages.py ci [repo]             every check that applies, as CI runs them
+    python3 .ludwright/tools/stages.py brief [design.md]          stage 1: the brief
+    python3 .ludwright/tools/stages.py tests-first [repo]         stage 2: a test for each mechanic
+    python3 .ludwright/tools/stages.py walking-skeleton [repo]    stage 3: the game's first code
+    python3 .ludwright/tools/stages.py ci [repo]                  every check that applies, as CI runs them
 
 Exit 0 when the check passes; 1 when it fails, with one line per problem, in plain words.
 
@@ -42,8 +43,28 @@ before the mechanic is built. It passes when design.md passes the brief check, a
     and presses (its twin holds) each control the mechanic names
   - each pending test, run through the runner on the game as it is, fails at a checkpoint, as a
     test of a missing mechanic should: never passes, never BLOCKED or REPLAN, and never a script
-    error in the test, which the runner alone would count as a failed checkpoint. Its log goes to
-    results/logs/pending/, and nothing goes to results/results.jsonl. This part needs Godot.
+    error in the test, which the runner alone would count as a failed checkpoint. It runs fast, at
+    a fixed 60 frames a second but as fast as the machine goes, since only where it fails matters.
+    Its log goes to results/logs/pending/, and nothing goes to results/results.jsonl. This part
+    needs Godot.
+
+The walking skeleton (stage 3) is the game's first code: the Godot project, its main scene, the
+player, one input, and the published state. It passes when the tests-first check's rules about the
+tests still hold, and:
+  - the game's project.godot names a main scene that is there
+  - the game boots clean: its first 2 seconds, run alone, print no error and no warning
+    (runner/run.py's boot(), the bench's measure too)
+  - the state it has published by then has every `progress.` value design.md's Published state
+    lists, and at least one of its controls with a key
+  - each test of a START or READY mechanic passes, and is in "tests", not "pending"
+  - each other pending test fails at a checkpoint, as in the tests-first check
+A test the skeleton passes beyond those, such as the one input's, moves to "tests" too. The boot's
+log and the runs' go to results/logs/skeleton/ and results/logs/pending/, and nothing goes to
+results/results.jsonl. It needs Godot.
+
+`ci` runs the brief check, then the check of the furthest stage the game has reached, which holds
+the earlier stage's: the walking skeleton check once a test of a START or READY mechanic is in
+"tests", and before that the tests-first check, once ludwright.json has a "pending" list.
 """
 
 import argparse
@@ -258,6 +279,7 @@ RELEASE = re.compile(r"""\brelease\(\s*["']([^"']+)["']""")
 READS_FIELD = re.compile(r"""(?:\.|\[\s*["'])(""" + "|".join(STATE_NAMES) + r")\b")
 READS_KEY = re.compile(r"""\bprogress(?:\.([A-Za-z_]\w*)\b(?!\s*\()|\[\s*["'](\w+)["']|\.(?:get|has)\(\s*["'](\w+)["'])""")
 NOT_TESTS = {".git", ".godot", ".ludwright", "results", "build", "web", "node_modules"}
+SKELETON = ("START", "READY")  # the checkpoints of the mechanics the walking skeleton builds
 
 
 def code(text, mark):
@@ -347,7 +369,7 @@ def read_tests(repo):
     """Stage 2's problems in the game repo at `repo` that need no game to find (paths from its root),
     and what it holds."""
     repo = Path(repo)
-    facts = {"config": None, "mechanics": 0}
+    facts = {"config": None, "mechanics": 0, "brief": None, "skeleton": []}
     if not (repo / "design.md").is_file():
         return ["no design.md: stage 2 writes its tests from the brief, so stage 1 comes first"], facts
     wrong, brief = read_brief((repo / "design.md").read_text(encoding="utf-8"))
@@ -363,7 +385,7 @@ def read_tests(repo):
     if config["pending"] is None:
         return ['ludwright.json has no "pending" list: stage 2 lists there the tests it writes, until their '
                 'mechanics are built'], facts
-    facts.update(config=config, mechanics=len(brief["rows"]))
+    facts.update(config=config, mechanics=len(brief["rows"]), brief=brief)
     rows = {row["mechanic"]: row for row in brief["rows"]}
     listed, pending, web = config["tests"], config["pending"], config["web_tests"]
     found = marked(repo, config["game"])
@@ -379,6 +401,8 @@ def read_tests(repo):
                             'words of "## Mechanics and their checks"')
         checked = [rows[mechanic] for mechanic in test["checks"] if mechanic in rows]
         covered |= {row["mechanic"] for row in checked}
+        if (path in listed or path in pending) and any(row["checkpoint"] in SKELETON for row in checked):
+            facts["skeleton"].append(path)
         problems += [f'{path} checks "{mechanic}", which isn\'t a mechanic of design.md: copy its words from '
                      '"## Mechanics and their checks"' for mechanic in test["checks"] if mechanic not in rows]
         if path in pending and len(test["checks"]) > 1:
@@ -462,14 +486,15 @@ def pending_problem(test, record):
     return None
 
 
-def run_pending(repo, config):
-    """Each pending test through the runner on the game as it is: (test, record, problem or None)."""
+def run_pending(repo, config, tests):
+    """Each of `tests`, pending, through the runner on the game as it is: (test, record, problem or None)."""
     on_path()
     from runner.run import run_test
 
     runs = []
-    for test in config["pending"]:
-        record = run_test(repo / test, repo / config["game"], logs_dir=repo / "results" / "logs" / "pending")
+    for test in tests:
+        record = run_test(repo / test, repo / config["game"], logs_dir=repo / "results" / "logs" / "pending",
+                          fast=True)
         runs.append((test, record, pending_problem(test, record)))
     return runs
 
@@ -479,7 +504,7 @@ def check_tests(path):
     repo = Path(path)
     problems, facts = read_tests(repo)
     config = facts["config"]
-    runs = run_pending(repo, config) if config and config["pending"] else []
+    runs = run_pending(repo, config, config["pending"]) if config else []
     problems += [problem for _, _, problem in runs if problem]
     if problems:
         print(f"Tests-first check failed: {plural(len(problems), 'problem')}:")
@@ -488,19 +513,152 @@ def check_tests(path):
     else:
         print(f"Tests-first check passed: each of design.md's {plural(facts['mechanics'], 'mechanic')} has a test "
               f"with its web twin ({plural(len(config['tests']), 'test')} in tests, {len(config['pending'])} pending).")
+    print_pending(runs)
+    return 1 if problems else 0
+
+
+def failed_at(record):
+    """Where a run failed and why: ("READY", "not reached within 120 frames"), or (None, why)."""
+    checkpoint, reason = record["failed_checkpoint"], record["reason"] or ""
+    if checkpoint and reason.startswith(checkpoint + " "):
+        reason = reason[len(checkpoint) + 1:]
+    return checkpoint, reason
+
+
+def print_pending(runs):
+    """The pending tests that fail as they should."""
     good = [(test, record) for test, record, problem in runs if not problem]
     if good:
         print("Pending, and failing as they should on the game as it is:")
         for test, record in good:
-            reason = record["reason"]
-            if reason.startswith(record["failed_checkpoint"] + " "):
-                reason = reason[len(record["failed_checkpoint"]) + 1:]
-            print(f"- {test}: FAIL at {record['failed_checkpoint']}, as it should: {reason}")
+            checkpoint, reason = failed_at(record)
+            print(f"- {test}: FAIL at {checkpoint}, as it should: {reason}")
+
+
+# Stage 3: the walking skeleton.
+MAIN_SCENE = re.compile(r'^run/main_scene\s*=\s*"([^"]*)"', re.M)
+
+
+def listing(items):
+    """`a`, `b` and `c`."""
+    names = [f"`{item}`" for item in items]
+    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def project_problems(repo, game):
+    """The game's main scene: named in its project.godot, which ludwright.json's check finds, and there."""
+    scene = MAIN_SCENE.search((repo / game / "project.godot").read_text(encoding="utf-8", errors="replace"))
+    if not scene or not scene.group(1):
+        return [f"{game}/project.godot names no main scene: set run/main_scene, under [application], to the "
+                "scene the game starts in"]
+    if scene.group(1).startswith("res://") and not (repo / game / scene.group(1)[len("res://"):]).is_file():
+        return [f"{game}/project.godot's main scene, {scene.group(1)}, isn't there"]
+    return []
+
+
+def boot_problems(result, state, brief, log):
+    """The clean boot, and the state the game published in it, against the brief."""
+    problems = [f"the game's first 2 seconds print {plural(result[kind + 's'], kind)}: {result['first_' + kind]}. "
+                f"A clean boot prints none (log: {log})" for kind in ("error", "warning") if result[kind + "s"]]
+    if not isinstance(state, dict):
+        return problems + ["after its first 2 seconds the game has published no state: call publish() every physics "
+                           "frame, from a copy of contract/wright_state.gd in the game (contract/CONTRACT.md)"]
+    progress = state.get("progress") if isinstance(state.get("progress"), dict) else {}
+    missing = sorted(brief["declared"] - set(progress))
+    if missing:
+        problems.append(f"the game doesn't publish {listing(f'progress.{key}' for key in missing)}, which "
+                        "design.md's Published state lists: publish every value from the first frame, with its "
+                        "starting value, so every test can read it")
+    controls = state.get("controls") if isinstance(state.get("controls"), dict) else {}
+    if not any(controls.get(control) for control in brief["controls"]):
+        problems.append(f"the game publishes none of design.md's controls with a key ({listing(brief['controls'])}): "
+                        "stage 3 wires one in the input map, with its key and its touch way from Controls")
+    return problems
+
+
+def skeleton_problem(test, record, pending):
+    """Why a test of a START or READY mechanic isn't passing the way stage 3 leaves it, or None."""
+    twin = test[:-len("_test.gd")] + "_web.js"
+    moves = f'moves from "pending" to "tests", and {twin} to "web_tests"'
+    if record["verdict"] == "PASS":
+        return f"{test} passes, so it {moves}" if pending else None
+    if record["verdict"] in ("BLOCKED", "REPLAN"):
+        return pending_problem(test, record)
+    checkpoint, reason = failed_at(record)
+    error = script_error(record["log"], Path(test).name)
+    after = f", after a script error at line {error[0]}: {error[1]}" if error else ""
+    then = f"; once it passes, it {moves}" if pending else ""
+    where = f" at {checkpoint}" if checkpoint else ""
+    return f"{test} fails{where}: {reason}{after}. The skeleton passes each test of a START or READY mechanic{then}"
+
+
+def run_skeleton(repo, config, brief, skeleton):
+    """Boots the game, then runs the tests of its START and READY mechanics and its other pending tests.
+    Returns the problems, the tests of START and READY mechanics that pass, the other pending tests'
+    runs (test, record, problem or None), and the design.md controls the game publishes with a key."""
+    on_path()
+    from runner.run import Blocked, boot, find_godot, run_test
+
+    logs = repo / "results" / "logs" / "skeleton"
+    try:
+        result = boot(find_godot(), repo / config["game"], logs / "boot.log")
+    except Blocked as e:
+        return [f"couldn't boot the game (BLOCKED): {e}"], [], [], []
+    try:
+        state = json.loads((logs / "boot.state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        state = None
+    problems = boot_problems(result, state, brief, (logs / "boot.log").relative_to(repo).as_posix())
+    passing = []
+    for test in skeleton:
+        record = run_test(repo / test, repo / config["game"], logs_dir=logs)
+        problem = skeleton_problem(test, record, test in config["pending"])
+        if problem:
+            problems.append(problem)
+        elif record["verdict"] == "PASS":
+            passing.append(test)
+    runs = run_pending(repo, config, [test for test in config["pending"] if test not in skeleton])
+    problems += [problem for _, _, problem in runs if problem]
+    published = state.get("controls") if isinstance(state, dict) else None
+    controls = [c for c in brief["controls"] if isinstance(published, dict) and published.get(c)]
+    return problems, passing, runs, controls
+
+
+def check_skeleton(path):
+    """Stage 3's check on the game repo at `path`: prints the verdict, returns the exit code."""
+    repo = Path(path)
+    problems, facts = read_tests(repo)
+    config, brief, skeleton = facts["config"], facts["brief"], facts["skeleton"]
+    passing, runs, controls = [], [], []
+    if config:
+        wrong = project_problems(repo, config["game"])
+        problems += wrong
+        if not wrong:
+            found, passing, runs, controls = run_skeleton(repo, config, brief, skeleton)
+            problems += found
+    if problems:
+        print(f"Walking skeleton check failed: {plural(len(problems), 'problem')}:")
+        for problem in problems:
+            print(f"- {problem}")
+    else:
+        pending = len(config["pending"])  # none of them the skeleton's: that would be a problem
+        rest = ("nothing is pending" if not pending else "the 1 pending test fails as it should" if pending == 1
+                else f"the {pending} pending tests fail as they should")
+        print(f"Walking skeleton check passed: the game boots clean (0 errors and 0 warnings in its first 2 seconds), "
+              f"publishes design.md's {plural(len(brief['declared']), 'progress value')} and its "
+              f"{'control' if len(controls) == 1 else 'controls'} {listing(controls)}, and passes its "
+              f"{plural(len(skeleton), 'test')} of START and READY mechanics; {rest}.")
+    if passing:
+        print("The skeleton's tests, passing as they should:")
+        for test in passing:
+            print(f"- {test}: PASS")
+    print_pending(runs)
     return 1 if problems else 0
 
 
 def check_ci(path):
-    """Every stage's check that applies to the game repo at `path`, the way its CI runs them."""
+    """The brief check, then the check of the furthest stage the game repo at `path` has reached, which
+    holds the earlier stage's: the way its CI runs them."""
     repo = Path(path)
     code = 0
     if (repo / "design.md").is_file():
@@ -511,10 +669,17 @@ def check_ci(path):
         staged = "pending" in json.loads((repo / "ludwright.json").read_text(encoding="utf-8"))
     except (OSError, ValueError, TypeError):
         staged = False
-    if staged:
-        code |= check_tests(repo)
-    else:
-        print('ludwright.json has no "pending" list: the tests-first check (stage 2) is skipped.')
+    if not staged:
+        print('ludwright.json has no "pending" list: the tests-first check (stage 2) and the walking skeleton check '
+              "(stage 3) are skipped.")
+        return code
+    facts = read_tests(repo)[1]
+    if facts["config"] and any(test in facts["config"]["tests"] for test in facts["skeleton"]):
+        return code | check_skeleton(repo)
+    code |= check_tests(repo)
+    if facts["config"]:
+        print('No test of a START or READY mechanic is in "tests" yet: the walking skeleton check (stage 3) is '
+              "skipped.")
     return code
 
 
@@ -525,6 +690,8 @@ STAGES = {
               "help": "the brief (default: design.md)"},
     "tests-first": {"number": 2, "title": "Tests first", "check": check_tests, "path": ".",
                     "help": "the game repo's root (default: here)"},
+    "walking-skeleton": {"number": 3, "title": "Walking skeleton", "check": check_skeleton, "path": ".",
+                         "help": "the game repo's root (default: here)"},
 }
 
 

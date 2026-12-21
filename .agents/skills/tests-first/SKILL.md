@@ -119,11 +119,12 @@ when:
 - a pending test passes, is BLOCKED or REPLAN, stops on a script error of its own (which the
   runner alone would count as a failed checkpoint), or fails without failing a checkpoint
 
-The pending runs keep their logs in `results/logs/pending/` and add nothing to
+The pending tests run fast, at a fixed 60 frames a second but as fast as the machine goes, since
+only where they fail matters. Their logs go to `results/logs/pending/`, and nothing to
 `results/results.jsonl`. A game repo's CI runs this check with the brief's, `stages.py ci`, on
-every push once ludwright.json has a `"pending"` list, so a test that stopped failing for the
-right reason can't be merged. In Ludwright's own repo, the command is
-`python3 tools/stages.py tests-first <the game repo's folder>`.
+every push once ludwright.json has a `"pending"` list, and from stage 3 on inside the walking
+skeleton check, so a test that stopped failing for the right reason can't be merged. In Ludwright's
+own repo, the command is `python3 tools/stages.py tests-first <the game repo's folder>`.
 
 ## The gate
 

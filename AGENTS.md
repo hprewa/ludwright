@@ -74,6 +74,7 @@ read the skill's SKILL.md when its task comes up, and follow it.
 | `conductor` (`.agents/skills/conductor/SKILL.md`) | Run the next PROGRESS.md step through branch, pull request, CI, dev link, Harsh's merge and the prod check |
 | `brief` (`.agents/skills/brief/SKILL.md`) | Stage 1 of a game: turn an idea into design.md, the one-page brief, and pass its check (`tools/stages.py brief`) |
 | `tests-first` (`.agents/skills/tests-first/SKILL.md`) | Stage 2 of a game: a headless test and its web twin for each mechanic of design.md, pending until it's built, and pass its check (`tools/stages.py tests-first`) |
+| `walking-skeleton` (`.agents/skills/walking-skeleton/SKILL.md`) | Stage 3 of a game: its first code, the Godot project with the player, one control and the published state, booting clean and passing the tests of its START and READY mechanics, and pass its check (`tools/stages.py walking-skeleton`) |
 
 A new skill gets its folder, its symlink and a row here. CI checks all three, and the
 standard's rules (`tests/test_skills.py`).

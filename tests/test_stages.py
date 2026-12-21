@@ -12,6 +12,12 @@ show each rule failing, on the fixture game repo copied out of Ludwright. Then, 
 (GODOT): pending tests run on the fixture game, which lacks one mechanic, and only a test that
 fails at a checkpoint passes; and the skill's example tests, all pending, fail as they should on a
 game that isn't made yet.
+
+Stage 3, the walking skeleton: the Godot project, booting clean, publishing every value of the
+brief and a control, and passing the tests of its START and READY mechanics while the pending
+tests still fail. With Godot: the fixture game, finished, passes; planted mistakes in it each fail
+for their reason; and Boat Cat's skeleton, the skill's example, passes with the tests-first
+skill's example tests.
 """
 
 import json
@@ -32,6 +38,7 @@ FIXTURE = ROOT / "tests" / "fixtures" / "game_repo"
 GOOD = (FIXTURE / "design.md").read_text(encoding="utf-8")
 BRIEF_SKILL = ROOT / ".agents" / "skills" / "brief"
 TESTS_SKILL = ROOT / ".agents" / "skills" / "tests-first"
+BOAT_CAT = ROOT / "tests" / "fixtures" / "boat_cat_skeleton"
 FRAME = ["Reads and writes", "Explain as you go", "Steps", "The check", "The gate", "Credit"]
 
 MOVES = "| Holding `move_right` moves the box | `progress.x` rises once it is held | PROGRESS |"
@@ -434,17 +441,13 @@ class TestsFirstCheckTest(unittest.TestCase):
         self.assertIn("- tests/back_test.gd couldn't run (BLOCKED): Godot not found", out.stdout)
 
     def test_ci_runs_the_checks_that_apply(self):
-        out = run_check("ci", "tests/fixtures/game_repo")
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.assertIn("Brief check passed: tests/fixtures/game_repo/design.md has", out.stdout)
-        self.assertIn("Tests-first check passed", out.stdout)
         repo = game_repo(self)
         apply(repo, [("remove", "design.md"), ("config", {"pending": None})])
         out = stages(repo, "ci")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn("No design.md: the brief check (stage 1) is skipped.", out.stdout)
-        self.assertIn('ludwright.json has no "pending" list: the tests-first check (stage 2) is skipped.',
-                      out.stdout)
+        self.assertIn('ludwright.json has no "pending" list: the tests-first check (stage 2) and the walking '
+                      "skeleton check (stage 3) are skipped.", out.stdout)
         apply(repo, [("write", "design.md", GOOD), ("config", {"pending": ["tests/move_test.gd"]})] + ONE_MORE)
         apply(repo, [("edit", "design.md", MOVES, "| Holding `move_right` moves the box |  | PROGRESS |")])
         out = stages(repo, "ci")
@@ -453,9 +456,157 @@ class TestsFirstCheckTest(unittest.TestCase):
         self.assertIn("Tests-first check failed", out.stdout)
 
 
+# Stage 3. The fixture game is finished, and its one test checks its START and READY mechanics
+# among the rest, so the walking skeleton check runs it as the skeleton's test.
+MAIN = "game/main.gd"
+PHYSICS = "func _physics_process(delta):\n"
+NOISE = 'func _ready():\n\tpush_warning("a planted warning")\n\tpush_error("a planted error")\n\n\n'
+PROJECT = (FIXTURE / "game" / "project.godot").read_text()
+INPUT_MAP = PROJECT[PROJECT.index("[input]"):]
+TITLE_TEST = """extends "../.ludwright/contract/wright_test.gd"
+# Checks: The game boots and shows its title
+
+
+func plan() -> void:
+	checkpoint("START", func(): return valid_state() and state.screen == "title", 60)
+"""
+TITLE_WEB = """// Checks: The game boots and shows its title
+module.exports = async ({ checkpoint, validState }) => {
+  await checkpoint("START", (s) => validState(s) && s.screen === "title", 60);
+};
+"""
+SKELETON_PLANTS = {
+    "no Godot project": (
+        [("remove", "game/project.godot")],
+        ["ludwright.json: 'game' is game, but there is no project.godot in it"]),
+    "no main scene": (
+        [("edit", "game/project.godot", 'run/main_scene="res://main.tscn"\n', "")],
+        ["game/project.godot names no main scene: set run/main_scene, under [application], to the scene the "
+         "game starts in"]),
+    "a main scene that isn't there": (
+        [("edit", "game/project.godot", "res://main.tscn", "res://gone.tscn")],
+        ["game/project.godot's main scene, res://gone.tscn, isn't there"]),
+    "noise as it boots": (
+        [("edit", MAIN, PHYSICS, NOISE + PHYSICS)],
+        ["the game's first 2 seconds print 1 error: ERROR: a planted error. A clean boot prints none",
+         "the game's first 2 seconds print 1 warning: WARNING: a planted warning. A clean boot prints none"]),
+    "no state published": (
+        [("edit", MAIN, "state.publish(", "print_verbose(")],
+        ["after its first 2 seconds the game has published no state: call publish() every physics frame",
+         "tests/game_test.gd fails at START: not reached within 60 frames"]),
+    "a value of the brief the game doesn't publish": (
+        [("edit", MAIN, ', "goal_x": GOAL_X}', "}")],
+        ["the game doesn't publish `progress.goal_x`, which design.md's Published state lists"]),
+    "no control": (
+        [("edit", "game/project.godot", INPUT_MAP, "")],
+        ["the game publishes none of design.md's controls with a key (`move_right`)",
+         "tests/game_test.gd fails at PROGRESS: the game publishes no key for control move_right"]),
+    "a test of the skeleton that fails": (
+        [("edit", MAIN, "const TITLE_FRAMES := 30", "const TITLE_FRAMES := 3000")],
+        ["tests/game_test.gd fails at READY: not reached within 120 frames"]),
+    "a test of the skeleton still pending": (
+        [("write", "tests/title_test.gd", TITLE_TEST), ("write", "tests/title_web.js", TITLE_WEB),
+         ("config", {"pending": ["tests/title_test.gd"]})],
+        ['tests/title_test.gd passes, so it moves from "pending" to "tests", and tests/title_web.js to '
+         '"web_tests"']),
+    "a pending test that passes": (
+        PENDING_MOVE,
+        ['tests/move_test.gd passes, though it is pending']),
+    "a test that doesn't say what it checks": (
+        [("edit", "tests/game_test.gd", ALL_CHECKS, "")],
+        ['tests/game_test.gd has no "# Checks:" line']),
+}
+BOAT_CAT_BUILT = ["title", "play", "slide_left"]  # the skeleton's tests, and its one input's
+
+
+def boat_cat(case):
+    """Boat Cat's repo at stage 3's end, from the three skills' examples: the brief, its tests, and the
+    skeleton, whose one input passes slide_left too."""
+    root = Path(tempfile.mkdtemp(prefix="ludwright-stage3-"))
+    case.addCleanup(shutil.rmtree, root)
+    repo = root / "repo"
+    shutil.copytree(BOAT_CAT, repo / "game")
+    shutil.copy(BRIEF_SKILL / "references" / "example-design.md", repo / "design.md")
+    shutil.copytree(TESTS_SKILL / "references" / "example", repo / "tests")
+    (repo / ".ludwright").symlink_to(ROOT)
+    tests = sorted(f"tests/{p.name}" for p in (repo / "tests").glob("*_test.gd"))
+    built = [f"tests/{name}_test.gd" for name in BOAT_CAT_BUILT]
+    (repo / "ludwright.json").write_text(json.dumps({
+        "game": "game", "tests": built, "web_tests": [t.replace("_test.gd", "_web.js") for t in built],
+        "pending": [t for t in tests if t not in built]}))
+    return repo
+
+
+class WalkingSkeletonCheckTest(unittest.TestCase):
+    def test_the_fixture_game_passes(self):
+        # Needs Godot, like every test of stage 3.
+        repo = game_repo(self)
+        out = stages(repo, "walking-skeleton")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Walking skeleton check passed: the game boots clean (0 errors and 0 warnings in its first "
+                      "2 seconds), publishes design.md's 2 progress values and its control `move_right`, and passes "
+                      "its 1 test of START and READY mechanics; nothing is pending.", out.stdout)
+        self.assertIn("- tests/game_test.gd: PASS", out.stdout)
+        self.assertTrue((repo / "results" / "logs" / "skeleton" / "boot.log").is_file())
+        self.assertFalse((repo / "results" / "results.jsonl").exists())
+
+    def test_each_planted_mistake_fails_for_its_reason(self):
+        for label, (steps, expected) in SKELETON_PLANTS.items():
+            with self.subTest(label):
+                repo = game_repo(self)
+                apply(repo, steps)
+                out = stages(repo, "walking-skeleton")
+                self.assertEqual(out.returncode, 1, f"{label}: {out.stdout}{out.stderr}")
+                self.assertIn("Walking skeleton check failed", out.stdout)
+                for phrase in expected:
+                    self.assertIn(phrase, out.stdout, label)
+
+    def test_the_skills_example_passes_with_the_tests_first_example(self):
+        # Boat Cat at stage 3's end: the title shows, play starts, and the left arrow slides the cat,
+        # but there are no fish yet. The five pending tests take their time to fail: about a minute.
+        repo = boat_cat(self)
+        self.assertEqual((repo / "game" / "wright_state.gd").read_text(),
+                         (ROOT / "contract" / "wright_state.gd").read_text())
+        out = stages(repo, "walking-skeleton")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Walking skeleton check passed: the game boots clean (0 errors and 0 warnings in its first "
+                      "2 seconds), publishes design.md's 5 progress values and its control `move_left`, and passes "
+                      "its 2 tests of START and READY mechanics; the 5 pending tests fail as they should.",
+                      out.stdout)
+        for test in ("title", "play"):
+            self.assertIn(f"- tests/{test}_test.gd: PASS", out.stdout)
+        self.assertIn("- tests/slide_right_test.gd: FAIL at PROGRESS, as it should: the game publishes no key for "
+                      "control move_right", out.stdout)
+        for test in ("catch", "miss"):
+            self.assertIn(f"- tests/{test}_test.gd: FAIL at PROGRESS, as it should", out.stdout)
+        for test in ("win", "lose"):
+            self.assertIn(f"- tests/{test}_test.gd: FAIL at COMPLETION, as it should", out.stdout)
+        # The tests in "tests" pass, the one input's among them, the way CI runs them.
+        out = subprocess.run([sys.executable, ".ludwright/tools/game.py", "test"], cwd=repo, capture_output=True,
+                             text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_ci_runs_the_furthest_stage_the_game_has_reached(self):
+        repo = game_repo(self)
+        out = stages(repo, "ci")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Brief check passed", out.stdout)
+        self.assertIn("Walking skeleton check passed", out.stdout)
+        self.assertNotIn("Tests-first check", out.stdout)
+        # Before the skeleton, every test is pending: the tests-first check runs, and stage 3's waits.
+        apply(repo, [("write", "tests/title_test.gd", TITLE_TEST), ("write", "tests/title_web.js", TITLE_WEB),
+                     ("config", {"tests": [], "web_tests": [], "pending": ["tests/title_test.gd"]}),
+                     ("remove", "tests/game_test.gd"), ("remove", "tests/game_web.js")])
+        out = stages(repo, "ci")
+        self.assertIn("Tests-first check", out.stdout)
+        self.assertIn('No test of a START or READY mechanic is in "tests" yet: the walking skeleton check (stage 3) '
+                      "is skipped.", out.stdout)
+        self.assertNotIn("Walking skeleton check", out.stdout)
+
+
 class StageFrameTest(unittest.TestCase):
     def test_every_stage_is_a_skill_in_the_frame_with_its_check(self):
-        self.assertEqual(list(STAGES), ["brief", "tests-first"])
+        self.assertEqual(list(STAGES), ["brief", "tests-first", "walking-skeleton"])
         for name, stage in STAGES.items():
             with self.subTest(name):
                 text = (ROOT / ".agents" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
