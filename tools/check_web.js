@@ -4,10 +4,14 @@
 // isolation, as on GitHub Pages.
 //   node tools/check_web.js <url of the game's page> <web test .js> [screenshot.png] [--phone]
 // A web test is a module exporting an async function, which gets
-//   checkpoint(name, reached, seconds)  wait until reached(state) is true, or fail
+//   checkpoint(name, reached, seconds)  wait until reached(state) is true, or fail; reached
+//                                       may be async, to steer while it waits
 //   validState(state)                   the contract's check that every field is there
 //   hold(control)                       hold the first key the game publishes for a control
-//   touch(x, y)                         hold a finger on the game, at fractions of its size
+//   release(control)                    let go of it
+//   touch(x, y)                         hold a finger on the game, at fractions of its size,
+//                                       lifting any finger already down
+//   lift()                              lift the finger
 //   phone                               true with --phone
 // tests/fixtures/game_repo/tests/game_web.js is one. With --phone, the page runs on an
 // emulated phone (Pixel 7: small touch screen, no keyboard), so a test touches instead of
@@ -53,14 +57,21 @@ async function main(url, testFile, screenshot, phone) {
   const state = () => page.evaluate(() => (window.wrightState ? JSON.parse(window.wrightState) : null));
   const reached = [];
 
+  // A plan uses only the contract's names, starts with START and keeps their order; PROGRESS
+  // may repeat. A hidden test plays on to COMPLETION; a game's own test of one mechanic stops
+  // at that mechanic's checkpoint.
   async function checkpoint(name, isReached, seconds) {
     if (!NAMES.includes(name)) throw new Replan(`unknown checkpoint ${name} (use ${NAMES.join(", ")})`);
-    if (!reached.length && name !== "START") throw new Replan("the plan must start with START and end with COMPLETION");
+    if (!reached.length && name !== "START") throw new Replan("the plan must start with START");
+    const furthest = reached.length ? NAMES.indexOf(reached[reached.length - 1]) : 0;
+    if (NAMES.indexOf(name) < furthest) {
+      throw new Replan(`${name} comes after ${NAMES[furthest]}: a plan keeps the order ${NAMES.join(", ")}`);
+    }
     const end = Date.now() + seconds * 1000;
     let s = null;
     while (Date.now() < end) {
       s = await state();
-      if (s && isReached(s)) {
+      if (s && (await isReached(s))) {
         console.log(`CHECKPOINT ${name} frame=${s.frame}`);
         reached.push(name);
         return;
@@ -70,28 +81,48 @@ async function main(url, testFile, screenshot, phone) {
     throw new Error(`CHECKPOINT_FAILED ${name} not reached within ${seconds} s state=${JSON.stringify(s)}`);
   }
 
-  async function hold(control) {
-    if (phone) throw new Replan(`hold("${control}") on a phone, which has no keyboard: use touch(x, y)`);
+  async function key(control) {
+    if (phone) throw new Replan(`hold("${control}") or release("${control}") on a phone, which has no keyboard: use touch(x, y)`);
     const keys = ((await state()) || {}).controls?.[control] || [];
     if (!keys.length) throw new Error(`the game publishes no key for control ${control}`);
-    await page.locator("canvas").click();
-    await page.keyboard.down(browserKey(keys[0]));
+    return browserKey(keys[0]);
+  }
+
+  let focused = false;
+  async function hold(control) {
+    const name = await key(control);
+    if (!focused) await page.locator("canvas").click();
+    focused = true;
+    await page.keyboard.down(name);
+  }
+
+  async function release(control) {
+    await page.keyboard.up(await key(control));
+  }
+
+  let cdp = null;
+  let down = false;
+  let box = null; // the canvas, looked up once: it stays put, and each look costs a few frames
+  async function lift() {
+    if (!down) return;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    down = false;
   }
 
   async function touch(x, y) {
-    const box = await page.locator("canvas").boundingBox();
+    await lift();
+    box = box || (await page.locator("canvas").boundingBox());
     const point = { x: box.x + box.width * x, y: box.y + box.height * y };
-    const cdp = await context.newCDPSession(page);
+    cdp = cdp || (await context.newCDPSession(page));
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    down = true;
   }
 
   try {
     await page.goto(url);
     console.log(`crossOriginIsolated=${await page.evaluate(() => window.crossOriginIsolated)}`);
-    await plan({ checkpoint, validState, hold, touch, phone });
-    if (reached[0] !== "START" || reached[reached.length - 1] !== "COMPLETION") {
-      throw new Replan("the plan must start with START and end with COMPLETION");
-    }
+    await plan({ checkpoint, validState, hold, release, touch, lift, phone });
+    if (!reached.length) throw new Replan("the web test adds no checkpoints");
     console.log(`RESULT checkpoints=${reached.length}`);
     return 0;
   } catch (e) {

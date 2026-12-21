@@ -1,5 +1,6 @@
 {
   "game": "game",
   "tests": ["tests/game_test.gd"],
-  "web_tests": ["tests/game_web.js"]
+  "web_tests": ["tests/game_web.js"],
+  "pending": []
 }

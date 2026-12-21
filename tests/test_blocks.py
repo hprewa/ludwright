@@ -12,7 +12,7 @@ PLANTS = json.loads((Path(__file__).resolve().parent / "fixtures" / "game_repo" 
 BLOCKS = Path(__file__).resolve().parent.parent / "blocks"
 CARDS = {"runner": "Runner", "verdicts": "Verdicts", "state-contract": "State contract", "ci": "CI",
          "dev-builds": "Dev builds", "prod": "Prod", "conductor": "Conductor", "game-repos": "Game repos",
-         "evaluator": "Evaluator", "brief": "Brief"}
+         "evaluator": "Evaluator", "brief": "Brief", "tests-first": "Tests first"}
 SECTIONS = ["What it is", "Why it's there", "See it work", "Your part", "How to check it"]
 RUN = re.compile(r"\]\(https://hprewa\.github\.io/ludwright-demo/evaluator/#run=\d+\)")
 

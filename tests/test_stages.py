@@ -5,21 +5,33 @@ Stage 1, the brief: design.md must have every section of the brief, and every me
 test can see: a value of the published state (contract/CONTRACT.md), named in backticks, at one of
 the four checkpoints. Planted briefs show each rule failing; the fixture game repo's design.md, and
 the skill's own example, pass; its template, unfilled, fails.
+
+Stage 2, tests first: a headless test for each mechanic, saying which with a "# Checks:" line, and
+its web twin; ludwright.json lists a test as pending until its mechanic is built. Planted repos
+show each rule failing, on the fixture game repo copied out of Ludwright. Then, with Godot 4.8
+(GODOT): pending tests run on the fixture game, which lacks one mechanic, and only a test that
+fails at a checkpoint passes; and the skill's example tests, all pending, fail as they should on a
+game that isn't made yet.
 """
 
+import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from tools.stages import STAGES, brief_problems
+from tools.stages import STAGES, brief_problems, read_tests
 
 ROOT = Path(__file__).resolve().parent.parent
 STAGES_PY = ROOT / "tools" / "stages.py"
-GOOD = (ROOT / "tests" / "fixtures" / "game_repo" / "design.md").read_text(encoding="utf-8")
+FIXTURE = ROOT / "tests" / "fixtures" / "game_repo"
+GOOD = (FIXTURE / "design.md").read_text(encoding="utf-8")
 BRIEF_SKILL = ROOT / ".agents" / "skills" / "brief"
+TESTS_SKILL = ROOT / ".agents" / "skills" / "tests-first"
 FRAME = ["Reads and writes", "Explain as you go", "Steps", "The check", "The gate", "Credit"]
 
 MOVES = "| Holding `move_right` moves the box | `progress.x` rises once it is held | PROGRESS |"
@@ -142,9 +154,308 @@ class BriefCheckTest(unittest.TestCase):
             self.assertIn("no such file", out.stdout)
 
 
+# Stage 2. A one-mechanic test of the fixture game, and its twin: the shape stage 2 writes.
+MOVE = "Holding `move_right` moves the box"
+MOVE_TEST = """extends "../.ludwright/contract/wright_test.gd"
+# Checks: Holding `move_right` moves the box
+
+
+func plan() -> void:
+	checkpoint("START", valid_state, 60)
+	checkpoint("READY", func(): return state.session_active and state.progress.x == 0, 120)
+	checkpoint("PROGRESS", func(): return state.progress.x > 0, 60, func(): press("move_right"))
+"""
+MOVE_WEB = """// Checks: Holding `move_right` moves the box
+module.exports = async ({ checkpoint, validState, hold, touch, phone }) => {
+  await checkpoint("START", validState, 60);
+  await checkpoint("READY", (s) => s.session_active && s.progress.x === 0, 10);
+  if (phone) await touch(0.5, 0.5);
+  else await hold("move_right");
+  await checkpoint("PROGRESS", (s) => s.progress.x > 0, 5);
+};
+"""
+WIN_CHECKS = "# Checks: Reaching the goal wins\n"
+ALL_CHECKS = ("# Checks: The game boots and shows its title\n# Checks: The title gives way to play\n"
+              "# Checks: Holding `move_right` moves the box\n" + WIN_CHECKS)
+TWO_MECHANICS = "# Checks: The title gives way to play\n# Checks: Holding `move_right` moves the box\n"
+LISTED = ["tests/game_test.gd"]
+ONE_MORE = [("write", "tests/move_test.gd", MOVE_TEST), ("write", "tests/move_web.js", MOVE_WEB)]
+PENDING_MOVE = ONE_MORE + [("config", {"pending": ["tests/move_test.gd"]})]
+
+# Planted mistakes, each a list of steps on a copy of the fixture game repo, and what the check says.
+TESTS_PLANTS = {
+    "a test that doesn't say what it checks": (
+        [("edit", "tests/game_test.gd", ALL_CHECKS, "")],
+        ['tests/game_test.gd has no "# Checks:" line: say which mechanic of design.md it checks']),
+    "a Checks line that isn't a mechanic": (
+        [("edit", "tests/game_test.gd", "# Checks: Reaching the goal wins", "# Checks: Reaching the goal")],
+        ['tests/game_test.gd checks "Reaching the goal", which isn\'t a mechanic of design.md']),
+    "a mechanic no test checks": (
+        [("edit", "tests/game_test.gd", WIN_CHECKS, ""),
+         ("edit", "tests/game_web.js", "// Checks: Reaching the goal wins\n", "")],
+        ['no test checks "Reaching the goal wins" (COMPLETION): stage 2 writes a test for each mechanic']),
+    "a value the brief doesn't publish": (
+        [("edit", "tests/game_test.gd", "state.progress.x > 0", "state.progress.box_x > 0")],
+        ['tests/game_test.gd reads `progress.box_x`, which "## Published state" doesn\'t list']),
+    "a control the brief doesn't list": (
+        [("edit", "tests/game_test.gd", 'press("move_right")', 'press("move_up")')],
+        ['tests/game_test.gd presses `move_up`, which "## Controls" doesn\'t list',
+         f'tests/game_test.gd checks "{MOVE}" but never presses `move_right`']),
+    "a twin that never holds its mechanic's control": (
+        [("edit", "tests/game_web.js", 'else await hold("move_right");', 'else await touch(0.5, 0.5);')],
+        [f'tests/game_web.js checks "{MOVE}" but never holds `move_right`']),
+    "a twin with another plan": (
+        [("edit", "tests/game_web.js", '  await checkpoint("PROGRESS", (s) => s.progress.x > 0, 5);\n', "")],
+        ["tests/game_web.js's plan is START, READY, COMPLETION, but tests/game_test.gd's is START, READY, "
+         "PROGRESS, COMPLETION: a twin has the same checkpoints, in the same order"]),
+    "a twin that checks other mechanics": (
+        [("edit", "tests/game_web.js", "// Checks: Reaching the goal wins\n", "")],
+        ['tests/game_web.js\'s "// Checks:" lines don\'t match tests/game_test.gd\'s: a twin checks the same '
+         "mechanics"]),
+    "a test with no twin": (
+        [("rename", "tests/game_web.js", "tests/play_web.js"), ("config", {"web_tests": ["tests/play_web.js"]})],
+        ["tests/game_test.gd has no web twin: write tests/game_web.js, the same plan played in a browser",
+         "tests/play_web.js has no headless test beside it: write tests/play_test.gd"]),
+    "a test not named for its twin": (
+        [("rename", "tests/game_test.gd", "tests/game.gd"), ("config", {"tests": ["tests/game.gd"]})],
+        ["tests/game.gd: name it <name>_test.gd, so its web twin is <name>_web.js"]),
+    "a listed test whose twin isn't in web_tests": (
+        ONE_MORE + [("config", {"tests": LISTED + ["tests/move_test.gd"]})],
+        ['tests/move_web.js isn\'t in ludwright.json\'s "web_tests", though tests/move_test.gd is in "tests"']),
+    "a test that ludwright.json doesn't list": (
+        ONE_MORE,
+        ['tests/move_test.gd says which mechanic it checks, but ludwright.json lists it in neither "tests" '
+         'nor "pending"']),
+    "a pending test that checks two mechanics": (
+        PENDING_MOVE + [("edit", "tests/move_test.gd", f"# Checks: {MOVE}\n", TWO_MECHANICS),
+                        ("edit", "tests/move_web.js", f"// Checks: {MOVE}\n", TWO_MECHANICS.replace("#", "//"))],
+        ['tests/move_test.gd is pending and checks 2 mechanics: a pending test checks one']),
+    "a pending test's twin in web_tests": (
+        PENDING_MOVE + [("config", {"web_tests": ["tests/game_web.js", "tests/move_web.js"]})],
+        ['tests/move_web.js is in "web_tests", but tests/move_test.gd is pending']),
+    "a pending test that plays on past its mechanic": (
+        PENDING_MOVE + [
+            ("edit", "tests/move_test.gd", 'press("move_right"))\n',
+             'press("move_right"))\n\tcheckpoint("COMPLETION", func(): return state.screen == "won", 300)\n'),
+            ("edit", "tests/move_web.js", "s.progress.x > 0, 5);\n",
+             's.progress.x > 0, 5);\n  await checkpoint("COMPLETION", (s) => s.screen === "won", 15);\n')],
+        ["tests/move_test.gd's plan goes on to COMPLETION, past what it checks (PROGRESS): stop at PROGRESS"]),
+    "a test without its mechanic's checkpoint": (
+        PENDING_MOVE + [
+            ("edit", "tests/move_test.gd", "\tcheckpoint(\"PROGRESS\", func(): return state.progress.x > 0, 60, "
+             "func(): press(\"move_right\"))\n", ""),
+            ("edit", "tests/move_web.js", '  await checkpoint("PROGRESS", (s) => s.progress.x > 0, 5);\n', "")],
+        [f'tests/move_test.gd checks "{MOVE}", a PROGRESS mechanic, but its plan has no PROGRESS checkpoint']),
+    "a test that doesn't read what its check names": (
+        PENDING_MOVE + [
+            ("edit", "tests/move_test.gd", "state.session_active and state.progress.x == 0", "state.session_active"),
+            ("edit", "tests/move_test.gd", "state.progress.x > 0, 60", "state.frame > 100, 60")],
+        [f'tests/move_test.gd checks "{MOVE}" but reads none of the values its check names (`progress.x`)']),
+    "no pending list": (
+        [("config", {"pending": None})],
+        ['ludwright.json has no "pending" list: stage 2 lists there the tests it writes']),
+    "no design.md": (
+        [("remove", "design.md")],
+        ["no design.md: stage 2 writes its tests from the brief, so stage 1 comes first"]),
+    "a brief that fails its check": (
+        [("edit", "design.md", MOVES, "| Holding `move_right` moves the box |  | PROGRESS |")],
+        ["design.md doesn't pass the brief check (1 problem): run stages.py brief, and fix the brief first"]),
+}
+
+# The fixture game lacks one mechanic: moving back. Its brief gets it; tests of it must fail.
+BACK = "Holding `move_left` moves the box back"
+BACK_CONTROL = "| `move_left` | The left arrow, held | A finger or the left mouse button, held on the game's left half |"
+BACK_ROW = f"| {BACK} | `progress.x` falls once it is held | PROGRESS |"
+BACK_TEST = """extends "../.ludwright/contract/wright_test.gd"
+# Checks: Holding `move_left` moves the box back
+
+var furthest := 0.0
+
+
+func plan() -> void:
+	checkpoint("START", valid_state, 60)
+	checkpoint("READY", func(): return state.session_active and state.progress.x == 0, 120)
+	checkpoint("PROGRESS", func(): return state.progress.x > 50, 60, func(): press("move_right"))
+	checkpoint("PROGRESS", func(): return state.progress.x < furthest, 60, back)
+
+
+func back() -> void:
+	furthest = state.progress.x
+	release("move_right")
+	press("move_left")
+"""
+# A script error (a float has no length()), which the runner alone would call a FAIL at READY.
+TYPO_TEST = """extends "../.ludwright/contract/wright_test.gd"
+# Checks: Holding `move_left` moves the box back
+
+
+func plan() -> void:
+	checkpoint("START", valid_state, 60)
+	checkpoint("READY", func(): return state.session_active and state.progress.x.length() == 0, 120)
+	checkpoint("PROGRESS", func(): return state.progress.x < 0, 60, func(): press("move_left"))
+"""
+# A comma missing: the test doesn't load.
+BROKEN_TEST = TYPO_TEST.replace("state.progress.x.length() == 0", "state.progress.x == 0").replace(
+    "state.progress.x < 0, 60", "state.progress.x < 0 60")
+
+
+def twin(mechanic, plan, control):
+    """A web twin: `mechanic`'s Checks line, `plan`'s checkpoints, holding `control` from PROGRESS on."""
+    lines = [f"// Checks: {mechanic}", "module.exports = async ({ checkpoint, validState, hold, touch, phone }) => {"]
+    for name in plan:
+        if name == "PROGRESS" and control:
+            lines += ["  if (phone) await touch(0.5, 0.5);", f'  else await hold("{control}");']
+            control = None
+        lines.append(f'  await checkpoint("{name}", (s) => validState(s) && s.progress.x >= 0, 10);')
+    return "\n".join(lines + ["};", ""])
+
+
+def game_repo(case):
+    """The fixture game repo in a temporary folder, with Ludwright beside it in .ludwright/, the way
+    the game workflow lays a game repo out."""
+    root = Path(tempfile.mkdtemp(prefix="ludwright-stage2-"))
+    case.addCleanup(shutil.rmtree, root)
+    repo = root / "repo"
+    shutil.copytree(FIXTURE, repo, ignore=shutil.ignore_patterns(".godot"))
+    (repo / ".ludwright").symlink_to(ROOT)
+    return repo
+
+
+def apply(repo, steps):
+    for step in steps:
+        if step[0] == "edit":
+            path, old, new = repo / step[1], step[2], step[3]
+            text = path.read_text(encoding="utf-8")
+            assert text.count(old) == 1, (step[1], old)
+            path.write_text(text.replace(old, new), encoding="utf-8")
+        elif step[0] == "write":
+            (repo / step[1]).write_text(step[2], encoding="utf-8")
+        elif step[0] == "rename":
+            (repo / step[1]).rename(repo / step[2])
+        elif step[0] == "remove":
+            (repo / step[1]).unlink()
+        elif step[0] == "config":
+            config = json.loads((repo / "ludwright.json").read_text())
+            config.update(step[1])
+            config = {key: value for key, value in config.items() if value is not None}
+            (repo / "ludwright.json").write_text(json.dumps(config, indent=2))
+
+
+def stages(repo, *args, **env):
+    return subprocess.run([sys.executable, ".ludwright/tools/stages.py", *args], cwd=repo, capture_output=True,
+                          text=True, env={**os.environ, **env})
+
+
+class TestsFirstCheckTest(unittest.TestCase):
+    def test_the_fixture_passes_with_nothing_pending(self):
+        self.assertEqual(read_tests(FIXTURE)[0], [])
+        out = run_check("tests-first", "tests/fixtures/game_repo")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Tests-first check passed: each of design.md's 4 mechanics has a test with its web twin "
+                      "(1 test in tests, 0 pending).", out.stdout)
+
+    def test_each_planted_mistake_fails_for_its_reason(self):
+        for label, (steps, expected) in TESTS_PLANTS.items():
+            with self.subTest(label):
+                repo = game_repo(self)
+                apply(repo, steps)
+                problems = read_tests(repo)[0]
+                for phrase in expected:
+                    self.assertTrue(any(phrase in p for p in problems), f"{label}: {phrase!r} not in {problems}")
+
+    def test_the_skills_example_passes_on_a_game_not_made_yet(self):
+        # Stage 2's end on a new game: every test pending, and a Godot project with nothing in it yet,
+        # so each pending test fails at START. Needs Godot.
+        root = Path(tempfile.mkdtemp(prefix="ludwright-stage2-"))
+        self.addCleanup(shutil.rmtree, root)
+        repo = root / "repo"
+        (repo / "game").mkdir(parents=True)
+        (repo / "game" / "project.godot").write_text('config_version=5\n\n[application]\n\nconfig/name="Boat Cat"\n')
+        (repo / "game" / "export_presets.cfg").write_text('[preset.0]\n\nname="Web"\nplatform="Web"\n')
+        shutil.copy(BRIEF_SKILL / "references" / "example-design.md", repo / "design.md")
+        shutil.copytree(TESTS_SKILL / "references" / "example", repo / "tests")
+        (repo / ".ludwright").symlink_to(ROOT)
+        pending = sorted(f"tests/{p.name}" for p in (repo / "tests").glob("*_test.gd"))
+        self.assertEqual(len(pending), 8)
+        (repo / "ludwright.json").write_text(json.dumps({"game": "game", "tests": [], "web_tests": [],
+                                                         "pending": pending}))
+        self.assertEqual(read_tests(repo)[0], [])
+        out = stages(repo, "tests-first")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Tests-first check passed: each of design.md's 8 mechanics has a test with its web twin "
+                      "(0 tests in tests, 8 pending).", out.stdout)
+        for test in pending:
+            self.assertIn(f"- {test}: FAIL at START, as it should: the game has no main scene", out.stdout)
+
+    def test_pending_tests_run_on_the_game_as_it_is(self):
+        # Needs Godot. The fixture game can't move back; four pending tests of that, and one of a
+        # mechanic it has.
+        repo = game_repo(self)
+        apply(repo, [("edit", "design.md", TOUCH, TOUCH + "\n" + BACK_CONTROL),
+                     ("edit", "design.md", MOVES, MOVES + "\n" + BACK_ROW),
+                     ("write", "tests/back_test.gd", BACK_TEST),
+                     ("write", "tests/back_web.js", twin(BACK, ["START", "READY", "PROGRESS", "PROGRESS"], "move_left")),
+                     ("write", "tests/typo_test.gd", TYPO_TEST),
+                     ("write", "tests/typo_web.js", twin(BACK, ["START", "READY", "PROGRESS"], "move_left")),
+                     ("write", "tests/broken_test.gd", BROKEN_TEST),
+                     ("write", "tests/broken_web.js", twin(BACK, ["START", "READY", "PROGRESS"], "move_left")),
+                     ("write", "tests/moves_test.gd", MOVE_TEST),
+                     ("write", "tests/moves_web.js", MOVE_WEB),
+                     ("config", {"pending": ["tests/back_test.gd", "tests/typo_test.gd", "tests/broken_test.gd",
+                                             "tests/moves_test.gd"]})])
+        self.assertEqual(read_tests(repo)[0], [])
+        out = stages(repo, "tests-first")
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("Tests-first check failed: 3 problems:", out.stdout)
+        self.assertIn("- tests/typo_test.gd has a script error at line 7: Invalid call. Nonexistent function "
+                      "'length' in base 'float'. A pending test must fail at a checkpoint, not on an error.",
+                      out.stdout)
+        self.assertIn('- tests/broken_test.gd is wrong: the runner says REPLAN (line 8: Parse Error: Expected closing ")" '
+                      "after call arguments.)", out.stdout)
+        self.assertIn('- tests/moves_test.gd passes, though it is pending: if its mechanic is built, move it to '
+                      '"tests" and its twin to "web_tests"; if not, it checks nothing.', out.stdout)
+        self.assertIn("- tests/back_test.gd: FAIL at PROGRESS, as it should: the game publishes no key for "
+                      "control move_left", out.stdout)
+        self.assertNotIn("back_test.gd has", out.stdout)
+        logs = sorted(p.name for p in (repo / "results" / "logs" / "pending").glob("*.log"))
+        self.assertEqual(len(logs), 4, logs)
+        self.assertFalse((repo / "results" / "results.jsonl").exists())
+
+        # With only the test that fails as it should, the check passes; without Godot, it can't.
+        for name in ("typo", "broken", "moves"):
+            apply(repo, [("remove", f"tests/{name}_test.gd"), ("remove", f"tests/{name}_web.js")])
+        apply(repo, [("config", {"pending": ["tests/back_test.gd"]})])
+        out = stages(repo, "tests-first")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Tests-first check passed: each of design.md's 5 mechanics has a test with its web twin "
+                      "(1 test in tests, 1 pending).", out.stdout)
+        out = stages(repo, "tests-first", GODOT=str(Path(tempfile.gettempdir()) / "no-godot-here"))
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("- tests/back_test.gd couldn't run (BLOCKED): Godot not found", out.stdout)
+
+    def test_ci_runs_the_checks_that_apply(self):
+        out = run_check("ci", "tests/fixtures/game_repo")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Brief check passed: tests/fixtures/game_repo/design.md has", out.stdout)
+        self.assertIn("Tests-first check passed", out.stdout)
+        repo = game_repo(self)
+        apply(repo, [("remove", "design.md"), ("config", {"pending": None})])
+        out = stages(repo, "ci")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("No design.md: the brief check (stage 1) is skipped.", out.stdout)
+        self.assertIn('ludwright.json has no "pending" list: the tests-first check (stage 2) is skipped.',
+                      out.stdout)
+        apply(repo, [("write", "design.md", GOOD), ("config", {"pending": ["tests/move_test.gd"]})] + ONE_MORE)
+        apply(repo, [("edit", "design.md", MOVES, "| Holding `move_right` moves the box |  | PROGRESS |")])
+        out = stages(repo, "ci")
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("Brief check failed", out.stdout)
+        self.assertIn("Tests-first check failed", out.stdout)
+
+
 class StageFrameTest(unittest.TestCase):
     def test_every_stage_is_a_skill_in_the_frame_with_its_check(self):
-        self.assertIn("brief", STAGES)
+        self.assertEqual(list(STAGES), ["brief", "tests-first"])
         for name, stage in STAGES.items():
             with self.subTest(name):
                 text = (ROOT / ".agents" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")

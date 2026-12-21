@@ -96,18 +96,20 @@ A `ludwright.json` at the repo's root says where things are; paths start at the 
 ```
 
 - `game`: the Godot project, the folder with `project.godot`. It needs a Web export preset.
-- `tests`: hidden tests, run headless by the runner (`contract/CONTRACT.md`).
+- `tests`: the game's tests, run headless by the runner (`contract/CONTRACT.md`).
 - `web_tests`: the same plans, played in a browser by `tools/check_web.js`.
 - `itch`: the game's itch.io page. Without it there is no prod.
+- `pending`, once stage 2 has written the tests (below, "Stages"): the tests of mechanics not
+  built yet, whose web twins stay out of `web_tests`. With it, `tests` and `web_tests` may be
+  empty. The step that builds a mechanic moves its test to `tests` and its twin to `web_tests`.
 
 Every job checks Ludwright out into `.ludwright/` at the pinned commit, so a game runs the scripts
 of the version it pins, and moves to a newer Ludwright by changing that commit. Godot skips
 folders whose names start with a dot, so `.ludwright/` never gets into the game. The jobs:
 
 - `tests`: checks that `DECISIONS.md` only grew at the bottom (below, "Process gates"), the
-  pinned Godot and `ludwright.json`, then runs the game's tests through the runner and, once the
-  game has a `design.md`, the brief check (below, "Stages"). `results/` is kept as the `results`
-  artifact.
+  pinned Godot and `ludwright.json`, then runs the game's tests through the runner, and the stage
+  checks that apply (below, "Stages"). `results/` is kept as the `results` artifact.
 - `web`: exports the game with Godot's single-threaded Web export (`tools/export_web.sh`) to
   `build/web/`, with `build.txt` naming the branch and commit.
 - `dev`: plays each web test on the export in headless Chromium, with the keyboard and on an
@@ -232,18 +234,28 @@ it. In a game repo, the commands run from its root, with Ludwright in `.ludwrigh
 | Stage | Skill | Writes | Its check |
 | --- | --- | --- | --- |
 | 1 Brief | `brief` | `design.md`: the game's one-page brief | `python3 .ludwright/tools/stages.py brief` |
+| 2 Tests first | `tests-first` | `tests/`: a headless test and its web twin for each mechanic, listed as `pending` in `ludwright.json` | `python3 .ludwright/tools/stages.py tests-first` |
 
 Every stage's skill has the same frame, under its title "Stage <n>: <name>": **Reads and writes**;
 **Explain as you go**, for a beginner unless they want it short; **Steps**; **The check**; **The
 gate**, what the person approves by merging the step; and **Credit**, for what was adapted from
-elsewhere. `tests/test_stages.py` checks the frame, and plants mistakes in a brief that the check
-must catch.
+elsewhere. `tests/test_stages.py` checks the frame, and plants mistakes in a brief and in a game's
+tests that the checks must catch.
 
 The brief's shape is in `.agents/skills/brief/references/design-template.md`, with a finished
 example beside it. Every mechanic has a check a test can see: a value the game publishes (the
-state contract, below), in backticks, at one of the four checkpoints. Once a game has a
-`design.md`, the game workflow's `tests` job runs the brief check after the tests, even when they
-failed.
+state contract, below), in backticks, at one of the four checkpoints.
+
+Stage 2 writes a test for each mechanic before it's built: `<name>_test.gd`, whose
+`# Checks:` line names the mechanic in design.md's words, and its web twin, `<name>_web.js`,
+the same plan in a browser. Each stays in `pending` until its mechanic is built, and its check
+runs each pending test on the game as it is: it must fail at a checkpoint, as a test of a missing
+mechanic should, and never pass, stop on an error of its own, or be BLOCKED or REPLAN. The example
+tests, for the brief's example, are in `.agents/skills/tests-first/references/example/`.
+
+The game workflow's `tests` job runs `python3 .ludwright/tools/stages.py ci` after the tests, even
+when they failed: the brief check once the game has a `design.md`, and the tests-first check once
+`ludwright.json` has a `pending` list.
 
 ## State contract
 

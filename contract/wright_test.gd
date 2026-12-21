@@ -55,6 +55,11 @@ func press(control: String) -> void:
 	_input_check = {"control": control, "before": _values(), "frame": frame}
 
 
+# Lets go of a control pressed with press(), as a real key event.
+func release(control: String) -> void:
+	_send_key(control, false)
+
+
 func _initialize():
 	_path = OS.get_environment("WRIGHT_STATE")
 	if _path == "":
@@ -100,15 +105,21 @@ func _physics_process(_delta):
 	return false
 
 
-# A plan must start with START, end with COMPLETION, and use only the contract's names.
+# A plan uses only the contract's names, starts with START and keeps their order; PROGRESS
+# may repeat. A hidden test plays on to COMPLETION; a game's own test of one mechanic stops
+# at that mechanic's checkpoint.
 func _plan_problem() -> String:
 	if _steps.is_empty():
 		return "plan() adds no checkpoints"
+	var furthest := 0
 	for step in _steps:
 		if step.name not in NAMES:
 			return "unknown checkpoint %s (use %s)" % [step.name, ", ".join(NAMES)]
-	if _steps[0].name != "START" or _steps[-1].name != "COMPLETION":
-		return "the plan must start with START and end with COMPLETION"
+		if NAMES.find(step.name) < furthest:
+			return "%s comes after %s: a plan keeps the order %s" % [step.name, NAMES[furthest], ", ".join(NAMES)]
+		furthest = NAMES.find(step.name)
+	if _steps[0].name != "START":
+		return "the plan must start with START"
 	return ""
 
 

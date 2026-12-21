@@ -57,7 +57,23 @@ class GameConfigTest(unittest.TestCase):
             "web_tests": ["tests/game_web.js"],
             "itch": "you/your-game",
             "page": "https://you.itch.io/your-game",
+            "pending": None,
         })
+
+    def test_pending_tests_are_listed_apart(self):
+        # Stage 2 writes a test for each mechanic before it's built, and lists it as pending.
+        root = self.repo({**GOOD, "pending": ["tests/later_test.gd"]})
+        (root / "tests" / "later_test.gd").write_text("extends SceneTree\n")
+        self.assertEqual(load(root)["pending"], ["tests/later_test.gd"])
+        self.assertEqual(load(self.repo({**GOOD, "pending": []}))["pending"], [])
+        # At stage 2 every test is pending, so "tests" and "web_tests" may be empty then, and only then.
+        root = self.repo({**GOOD, "tests": [], "web_tests": [], "pending": ["tests/later_test.gd"]})
+        (root / "tests" / "later_test.gd").write_text("extends SceneTree\n")
+        config = load(root)
+        self.assertEqual((config["tests"], config["web_tests"], config["pending"]), ([], [], ["tests/later_test.gd"]))
+        run = subprocess.run([sys.executable, str(GAME_PY), "test"], cwd=root, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn("No tests to run yet: 1 is pending, and stages.py tests-first checks it.", run.stdout)
 
     def test_itch_is_optional_and_paths_are_tidied(self):
         config = load(self.repo({**GOOD, "game": "./game/", "itch": None}))
@@ -86,6 +102,11 @@ class GameConfigTest(unittest.TestCase):
             "the page's address": {**GOOD, "itch": "you/your-game"},
             "the page's address ": {**GOOD, "itch": "https://itch.io/your-game"},
             "one line": {**GOOD, "tests": ["tests/game_test.gd\nx=1"]},
+            "'pending' must be a list": {**GOOD, "pending": "tests/game_test.gd"},
+            "in 'pending', tests/later_test.gd is not found": {**GOOD, "pending": ["tests/later_test.gd"]},
+            "in 'pending', tests/game_web.js must be a .gd file": {**GOOD, "pending": ["tests/game_web.js"]},
+            "tests/game_test.gd is in both 'tests' and 'pending'": {**GOOD, "pending": ["tests/game_test.gd"]},
+            "'tests' and 'pending' are both empty": {**GOOD, "tests": [], "web_tests": [], "pending": []},
         }
         for phrase, config in cases.items():
             with self.subTest(phrase.strip()):
@@ -105,6 +126,7 @@ class GameConfigTest(unittest.TestCase):
             "web_tests": ["tests/game_web.js"],
             "itch": "",
             "page": "",
+            "pending": [],
         })
 
     def test_cli_for_scripts(self):
@@ -113,6 +135,7 @@ class GameConfigTest(unittest.TestCase):
                                            capture_output=True, text=True, check=True).stdout
         self.assertEqual(get("itch"), "you/your-game\n")
         self.assertEqual(get("web_tests"), "tests/game_web.js\ntests/game_web.js\n")
+        self.assertEqual(get("pending"), "")  # an empty list prints nothing, so a loop over it runs no times
         bad = subprocess.run([sys.executable, str(GAME_PY), "check"], cwd=self.repo({**GOOD, "itch": "x"}),
                              capture_output=True, text=True)
         self.assertEqual(bad.returncode, 1)

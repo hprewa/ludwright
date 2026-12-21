@@ -44,6 +44,12 @@ class VerdictTest(unittest.TestCase):
     def test_pass(self):
         self.assertVerdict(self.run_case(self.test, self.game), "PASS")
 
+    def test_pass_on_a_plan_that_stops_before_completion(self):
+        # A game's own test of one mechanic stops at its checkpoint; it lets go of the key, too.
+        record = self.run_case(FIXTURES / "stop_at_progress_test.gd", self.game)
+        self.assertVerdict(record, "PASS")
+        self.assertEqual(record["checkpoints"], ["START", "READY", "PROGRESS", "PROGRESS"])
+
     # FAIL: the game is wrong
 
     def test_fail_on_failed_check(self):
@@ -77,6 +83,10 @@ class VerdictTest(unittest.TestCase):
     def test_replan_on_unknown_checkpoint(self):
         record = self.run_case(FIXTURES / "unknown_checkpoint_test.gd", self.game)
         self.assertVerdict(record, "REPLAN", "unknown checkpoint FINISHED")
+
+    def test_replan_when_the_plan_goes_back(self):
+        record = self.run_case(FIXTURES / "out_of_order_test.gd", self.game)
+        self.assertVerdict(record, "REPLAN", "READY comes after PROGRESS")
 
     # BLOCKED: the run could not happen
 
