@@ -20,11 +20,15 @@ Godot's full output is saved as a log file; the results file gets one JSON line
 per run, BLOCKED runs included. The runner sets WRIGHT_STATE to a file next to
 the log, so the game's last published state (contract/CONTRACT.md) is kept with it.
 Exit code: 0 PASS, 1 FAIL, 2 BLOCKED, 3 REPLAN.
+
+boot() measures a clean boot, the same way for the bench's scores and stage 3's check: the
+game's first 2 seconds, alone, counted in errors and warnings.
 """
 
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -37,6 +41,9 @@ from pathlib import Path
 DEFAULT_TIMEOUT = 60.0
 DEFAULT_RESULTS = Path("results/results.jsonl")
 EXIT_CODES = {"PASS": 0, "FAIL": 1, "BLOCKED": 2, "REPLAN": 3}
+BOOT_FRAMES = 120  # a clean boot is the game's first 2 seconds, at 60 frames a second
+ERROR_LINE = re.compile(r"^(?:ERROR|SCRIPT ERROR|USER ERROR|Error):")
+WARNING_LINE = re.compile(r"^(?:WARNING|USER WARNING):")
 
 
 class Blocked(Exception):
@@ -65,8 +72,10 @@ def godot_version(godot):
     return out.stdout.strip()
 
 
-def run_test(test, project=None, timeout=DEFAULT_TIMEOUT, godot=None, logs_dir=Path("results/logs")):
-    """Run `test` (a GDScript extending SceneTree) and return the result record."""
+def run_test(test, project=None, timeout=DEFAULT_TIMEOUT, godot=None, logs_dir=Path("results/logs"), fast=False):
+    """Run `test` (a GDScript extending SceneTree) and return the result record. With `fast`, the game
+    runs at a fixed 60 frames a second, as fast as the machine allows, not in real time: for a test
+    where only where it fails matters, such as a pending one (tools/stages.py)."""
     started = datetime.now(timezone.utc)
     test = Path(test).resolve()
     project_dir = Path(project).resolve() if project else None
@@ -96,13 +105,13 @@ def run_test(test, project=None, timeout=DEFAULT_TIMEOUT, godot=None, logs_dir=P
             raise Blocked(f"test script not found: {record['test']}")
         if project_dir and not (project_dir / "project.godot").is_file():
             raise Blocked(f"no project.godot in {record['project']}")
-        record.update(_run_godot(godot, test, project_dir, timeout, Path(logs_dir), started))
+        record.update(_run_godot(godot, test, project_dir, timeout, Path(logs_dir), started, fast))
     except Blocked as e:
         record.update(verdict="BLOCKED", reason=str(e))
     return record
 
 
-def _run_godot(godot, test, project_dir, timeout, logs_dir, started):
+def _run_godot(godot, test, project_dir, timeout, logs_dir, started, fast):
     logs_dir.mkdir(parents=True, exist_ok=True)
     log_path = logs_dir / f"{started:%Y%m%dT%H%M%S%f}-{test.stem}.log"
     state_path = log_path.with_suffix(".state.json")
@@ -111,7 +120,8 @@ def _run_godot(godot, test, project_dir, timeout, logs_dir, started):
     # Without a project, Godot would pick up any project.godot in the working
     # directory, so give it an empty one.
     with tempfile.TemporaryDirectory(prefix="ludwright-") as empty:
-        cmd = [godot, "--headless", "--path", str(project_dir or empty), "-s", str(test)]
+        cmd = [godot, "--headless", *(["--fixed-fps", "60"] if fast else []), "--path", str(project_dir or empty),
+               "-s", str(test)]
         t0 = time.monotonic()
         with open(log_path, "w") as log:
             # Own process group, so a timeout kills Godot and anything it started. Windows has
@@ -184,6 +194,38 @@ def judge(outcome, lines, test, timeout, exit_code):
     if outcome == "timeout":
         return "FAIL", f"still running after {timeout:g} s"
     return "FAIL", f"exit code {exit_code}"
+
+
+def boot(godot, game, log, timeout=DEFAULT_TIMEOUT):
+    """The clean boot (SPEC.md, "Scores"): the game in `game` run alone, the way a person starts it,
+    for its first BOOT_FRAMES frames, at a fixed 60 a second so they are 2 seconds of the game
+    however fast the machine is. Godot's log goes to `log`, and the last state the game published
+    (contract/CONTRACT.md) beside it, as <log>.state.json. Returns the errors and warnings in the
+    log, and the first of each; Godot exiting with an error, crashing or still running at the
+    timeout counts as an error too."""
+    log = Path(log)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    state = log.with_suffix(".state.json")
+    state.unlink(missing_ok=True)
+    env = {**os.environ, "WRIGHT_STATE": str(state.resolve())}
+    cmd = [godot, "--headless", "--fixed-fps", "60", "--path", str(game), "--quit-after", str(BOOT_FRAMES)]
+    try:
+        out = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout,
+                             env=env)
+        text = out.stdout
+        if out.returncode < 0:
+            text += f"\n[boot] Godot crashed (signal {-out.returncode})\n"
+        elif out.returncode:
+            text += f"\n[boot] Godot exited with code {out.returncode}\n"
+    except subprocess.TimeoutExpired as e:
+        text = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else e.stdout or ""
+        text += f"\n[boot] still running after {timeout:g} s\n"
+    log.write_text(text)
+    lines = text.splitlines()
+    errors = [line for line in lines if ERROR_LINE.match(line) or line.startswith("[boot]")]
+    warnings = [line for line in lines if WARNING_LINE.match(line)]
+    return {"errors": len(errors), "warnings": len(warnings), "first_error": errors[0] if errors else None,
+            "first_warning": warnings[0] if warnings else None}
 
 
 def append_result(record, results_path=DEFAULT_RESULTS):

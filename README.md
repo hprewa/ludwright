@@ -46,6 +46,13 @@ Each record has: `test`, `project`, `verdict`, `reason`, `passed`, `outcome`, `e
 `checkpoints` (reached, in order), `failed_checkpoint`, `log`, `state` (the game's last published
 state), `godot` (version) and `started_at`. BLOCKED runs are recorded too.
 
+The runner also measures a **clean boot**, `boot()`: the game run alone for its first 120 frames,
+at a fixed 60 a second so they are 2 seconds of the game on any machine, counting the errors and
+warnings in Godot's log. The bench scores it, and stage 3's check needs none (below, "Stages"). A
+test can also run fast, `run_test(..., fast=True)`: at a fixed 60 frames a second, as fast as the
+machine goes, and frame for frame the same game unless it reads the clock. The stage checks run
+pending tests that way.
+
 ## CI
 
 Every push to every branch runs `.github/workflows/tests.yml`, in the godot-ci image
@@ -235,6 +242,7 @@ it. In a game repo, the commands run from its root, with Ludwright in `.ludwrigh
 | --- | --- | --- | --- |
 | 1 Brief | `brief` | `design.md`: the game's one-page brief | `python3 .ludwright/tools/stages.py brief` |
 | 2 Tests first | `tests-first` | `tests/`: a headless test and its web twin for each mechanic, listed as `pending` in `ludwright.json` | `python3 .ludwright/tools/stages.py tests-first` |
+| 3 Walking skeleton | `walking-skeleton` | The game's first code: the Godot project, its main scene, the player, one control and the published state | `python3 .ludwright/tools/stages.py walking-skeleton` |
 
 Every stage's skill has the same frame, under its title "Stage <n>: <name>": **Reads and writes**;
 **Explain as you go**, for a beginner unless they want it short; **Steps**; **The check**; **The
@@ -251,11 +259,22 @@ Stage 2 writes a test for each mechanic before it's built: `<name>_test.gd`, who
 the same plan in a browser. Each stays in `pending` until its mechanic is built, and its check
 runs each pending test on the game as it is: it must fail at a checkpoint, as a test of a missing
 mechanic should, and never pass, stop on an error of its own, or be BLOCKED or REPLAN. The example
-tests, for the brief's example, are in `.agents/skills/tests-first/references/example/`.
+tests, for the brief's example, are in `.agents/skills/tests-first/references/example/`. Pending
+tests run fast, at a fixed 60 frames a second but as fast as the machine goes, since only where
+they fail matters; every other test runs in real time.
+
+Stage 3 builds the walking skeleton: the smallest game that runs from its first screen into play,
+with the player, one control and every value of the brief published. Its check boots the game
+alone for its first 2 seconds, which must print no error and no warning (the clean boot the bench
+measures too, `runner/run.py`'s `boot()`), then needs each test of a START or READY mechanic to
+pass, from `tests`, and every test still pending to fail as in stage 2. Boat Cat's skeleton, the
+example, is a test fixture, `tests/fixtures/boat_cat_skeleton/`, as Godot projects in this repo are.
 
 The game workflow's `tests` job runs `python3 .ludwright/tools/stages.py ci` after the tests, even
-when they failed: the brief check once the game has a `design.md`, and the tests-first check once
-`ludwright.json` has a `pending` list.
+when they failed: the brief check once the game has a `design.md`, then the check of the furthest
+stage the game has reached, which holds the earlier one's: the tests-first check once
+`ludwright.json` has a `pending` list, and the walking skeleton check once a test of a START or
+READY mechanic is in `tests`.
 
 ## State contract
 
