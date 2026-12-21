@@ -1,0 +1,8 @@
+# Godot's cache
+.godot/
+# Ludwright at the pinned commit, cloned or linked, and what its checks write (AGENTS.md)
+.ludwright
+build/
+results/
+web/
+node_modules/

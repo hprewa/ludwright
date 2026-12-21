@@ -1,0 +1,15 @@
+# Plan
+
+The agreed order of work for {{GAME}}. PROGRESS.md says where it stands, step by step. This file
+changes only through a pull request {{PERSON}} merges, with a DECISIONS.md line saying why. The one
+exception is a part's status, which the step that starts or ends the part updates.
+
+Each part ends at a gate {{PERSON}} checks. The stages are Ludwright's (its README, "Stages"): each
+has a skill in `.ludwright/.agents/skills/` and a check CI runs.
+
+## Parts
+
+| Part | What gets built | Done when | {{PERSON}} checks | Status |
+| --- | --- | --- | --- | --- |
+| 1 Start | Ludwright's onboarding (stage 0): the game's repo with its project files, CI at a pinned Ludwright, dev builds on GitHub Pages, prod on itch.io, and a hello world with its test | A change of {{PERSON}}'s own has gone branch, dev link, merge, itch.io, and `onboard.py check` passes | Play the hello world on its itch.io page, on a phone too | In progress |
+| 2 Make the game | Ludwright's stages 1 to 4: the brief, the tests first, the walking skeleton, then one mechanic a step | Every test of the brief passes from `tests`, with none pending | Play the whole game | Not started |

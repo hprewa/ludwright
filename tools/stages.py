@@ -417,7 +417,8 @@ def read_tests(repo):
                             'nor "pending"')
         if not test["checks"]:
             problems.append(f'{path} has no "# Checks:" line: say which mechanic of design.md it checks, in the '
-                            'words of "## Mechanics and their checks"')
+                            'words of "## Mechanics and their checks". A test that checks none, like the hello '
+                            "world's from onboarding, comes out, with its web twin")
         checked = [rows[mechanic] for mechanic in test["checks"] if mechanic in rows]
         covered |= {row["mechanic"] for row in checked}
         facts["checks"][path] = [row["mechanic"] for row in checked]

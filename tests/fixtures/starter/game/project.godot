@@ -1,0 +1,16 @@
+config_version=5
+
+[application]
+config/name="Hello world"
+run/main_scene="res://main.tscn"
+
+[display]
+
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.11, 0.13, 0.2, 1)

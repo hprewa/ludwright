@@ -1,0 +1,11 @@
+{
+  "name": "ludwright",
+  "description": "Make Godot 4.8 games with your coding agent, one checked step at a time: onboarding sets up your game's repo, dev builds and itch.io page, then the brief, tests first, the walking skeleton and the feature loop build the game, each step through a branch, a dev build you play, your merge and itch.io.",
+  "author": {
+    "name": "hprewa"
+  },
+  "homepage": "https://github.com/hprewa/ludwright",
+  "repository": "https://github.com/hprewa/ludwright",
+  "license": "MIT",
+  "skills": "./.agents/skills/"
+}

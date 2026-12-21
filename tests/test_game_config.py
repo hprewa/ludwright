@@ -27,6 +27,10 @@ GOOD = {
     "web_tests": ["tests/game_web.js"],
     "itch": "https://you.itch.io/your-game",
 }
+# The developer choices, each at its default (SPEC.md, "Developer choices").
+DEFAULTS = {"dimension": "2D", "art": "AI plus packs", "animation": "cut-out rig", "lighting": "2D lights",
+            "platform": "web", "rigor": "light", "mode": "build it for me", "team": "solo",
+            "guidance": "explain every block"}
 
 
 class GameConfigTest(unittest.TestCase):
@@ -58,7 +62,27 @@ class GameConfigTest(unittest.TestCase):
             "itch": "you/your-game",
             "page": "https://you.itch.io/your-game",
             "pending": None,
+            "person": None,
+            "choices": None,
         })
+
+    def test_the_person_and_their_choices(self):
+        # Onboarding (stage 0) writes who makes the game, by a handle, and their developer choices.
+        config = load(self.repo({**GOOD, "person": "pixel-fox_7", "choices": {**DEFAULTS, "guidance": "brief",
+                                                                              "art": "human artist"}}))
+        self.assertEqual(config["person"], "pixel-fox_7")
+        self.assertEqual(config["choices"], {**DEFAULTS, "guidance": "brief", "art": "human artist"})
+        # Art, animation and lighting apply from stage 5, so each of their 2D options is fine now.
+        for choice, option in [("art", "a mix"), ("animation", "frame-by-frame"), ("lighting", "flat")]:
+            self.assertEqual(load(self.repo({**GOOD, "choices": {**DEFAULTS, choice: option}}))["choices"][choice],
+                             option)
+        run = subprocess.run([sys.executable, str(GAME_PY), "check"], capture_output=True, text=True,
+                             cwd=self.repo({**GOOD, "person": "pixelfox", "choices": {**DEFAULTS, "guidance": "brief"}}))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("  person     pixelfox\n  choices    the defaults, but guidance: brief\n", run.stdout)
+        run = subprocess.run([sys.executable, str(GAME_PY), "check"], capture_output=True, text=True,
+                             cwd=self.repo({**GOOD, "choices": DEFAULTS}))
+        self.assertIn("  person     none named\n  choices    the defaults\n", run.stdout)
 
     def test_pending_tests_are_listed_apart(self):
         # Stage 2 writes a test for each mechanic before it's built, and lists it as pending.
@@ -107,6 +131,18 @@ class GameConfigTest(unittest.TestCase):
             "in 'pending', tests/game_web.js must be a .gd file": {**GOOD, "pending": ["tests/game_web.js"]},
             "tests/game_test.gd is in both 'tests' and 'pending'": {**GOOD, "pending": ["tests/game_test.gd"]},
             "'tests' and 'pending' are both empty": {**GOOD, "tests": [], "web_tests": [], "pending": []},
+            "'person' must be the handle": {**GOOD, "person": "Pixel Fox"},
+            "'person' must be the handle ": {**GOOD, "person": ""},
+            "not a real name": {**GOOD, "person": ["pixelfox"]},
+            "'choices' must be an object": {**GOOD, "choices": ["2D"]},
+            "'choices' has no 'guidance'": {**GOOD, "choices": {k: v for k, v in DEFAULTS.items() if k != "guidance"}},
+            "unknown choice 'colour'": {**GOOD, "choices": {**DEFAULTS, "colour": "blue"}},
+            "choice 'platform' is \"web\" or \"desktop\", not 'phone'": {**GOOD, "choices": {**DEFAULTS, "platform": "phone"}},
+            "choice 'dimension' can't be \"3D\" yet: Ludwright makes it from Part 9 of its plan. Keep \"2D\" for now":
+                {**GOOD, "choices": {**DEFAULTS, "dimension": "3D"}},
+            "choice 'mode' can't be \"teach me\" yet: Ludwright makes it from Part 8": {**GOOD, "choices": {**DEFAULTS, "mode": "teach me"}},
+            "choice 'platform' can't be \"desktop\" yet: no part of Ludwright's plan makes it yet":
+                {**GOOD, "choices": {**DEFAULTS, "platform": "desktop"}},
         }
         for phrase, config in cases.items():
             with self.subTest(phrase.strip()):
@@ -127,6 +163,8 @@ class GameConfigTest(unittest.TestCase):
             "itch": "",
             "page": "",
             "pending": [],
+            "person": None,
+            "choices": None,
         })
 
     def test_cli_for_scripts(self):

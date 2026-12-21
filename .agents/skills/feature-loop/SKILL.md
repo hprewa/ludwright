@@ -29,7 +29,8 @@ are under `.ludwright/.agents/skills/feature-loop/`.
 
 ## Explain as you go
 
-The person may be a teenager making a first game. Unless they ask for short answers:
+The person may be a teenager making a first game. Unless `ludwright.json` has
+`"guidance": "brief"`, or they ask for short answers:
 
 - Before the first pass, say what the loop is: one mechanic at a time, each built, checked and
   played before the next, like adding one piece to a working machine and trying it each time.

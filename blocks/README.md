@@ -14,6 +14,7 @@ see it work, your part, and how to check it. Read them in this order; each build
 | [Conductor](conductor.md) | Runs each step from chat: branch, pull request, handover, prod |
 | [Game repos](game-repos.md) | Each game in its own repo, using Ludwright at a pinned version |
 | [Evaluator](evaluator.md) | Every CI run on a page, with why it passed or failed |
+| [Onboarding](onboarding.md) | Stage 0: your game's own repo, dev builds and itch.io page, set up from chat, with a handoff for each thing only you can do |
 | [Brief](brief.md) | Stage 1 of a game: the one-page design every later stage is built and tested from |
 | [Tests first](tests-first.md) | Stage 2 of a game: a test for each mechanic, written before it's built, that must fail until it is |
 | [Walking skeleton](walking-skeleton.md) | Stage 3 of a game: its first code, booting clean, with the player, one control and every value the tests read |

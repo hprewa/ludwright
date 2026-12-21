@@ -25,7 +25,8 @@ says how to set it up), so this skill's files are under `.ludwright/.agents/skil
 
 ## Explain as you go
 
-The person may be a teenager making a first game. Unless they ask for short answers:
+The person may be a teenager making a first game. Unless `ludwright.json` has
+`"guidance": "brief"`, or they ask for short answers:
 
 - Before the questions, say in two or three sentences what the brief is and why it comes first:
   the game is written down before it's built, so every test and every later step checks against

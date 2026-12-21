@@ -1,0 +1,378 @@
+"""Onboarding (stage 0): a new game repo's first files, its dev builds' gh-pages branch, and the check
+that says what is set up and what is still missing.
+
+tools/onboard.py writes Ludwright's starter (tests/fixtures/starter/) into a clone of the game's
+new repo. Here that clone's origin is a bare repo on disk whose path ends in pixelfox/boat-cat, so
+it stands in for GitHub's pixelfox/boat-cat, and GitHub's answers come from a stand-in `gh` that
+reads them from a file. The hello world's test, and stage 2 on top of the hello world, need
+Godot 4.8 (GODOT).
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+from tools.conductor import next_step, parse_progress, waiting_on
+from tools.game import CHOICES, load
+
+ROOT = Path(__file__).resolve().parent.parent
+STARTER = ROOT / "tests" / "fixtures" / "starter"
+SKILL = ROOT / ".agents" / "skills" / "onboarding"
+REPO = "pixelfox/boat-cat"
+FILES = ["README.md", "AGENTS.md", "CLAUDE.md", "PLAN.md", "PROGRESS.md", "DECISIONS.md", "LICENSE", ".gitignore",
+         ".github/workflows/ludwright.yml", "ludwright.json", "game/project.godot", "game/export_presets.cfg",
+         "game/main.tscn", "game/main.gd", "game/main.gd.uid", "game/wright_state.gd", "game/wright_state.gd.uid",
+         "tests/hello_test.gd", "tests/hello_web.js"]
+FRAME = ["Reads and writes", "Explain as you go", "Steps", "The check", "The gate", "Credit"]
+
+# A stand-in for GitHub's CLI: `gh api PATH [-X METHOD] [-f field=value ...]` answers from the JSON file
+# in FAKE_GH_ANSWERS, keyed "METHOD PATH", and logs each call to FAKE_GH_LOG. An answer is
+# {"status": 200, "body": ...}; a path it has no answer for is a 404, as GitHub says of what isn't there.
+FAKE_GH = r'''#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+if args[:1] != ["api"]:
+    sys.exit("fake gh: only gh api")
+path, rest = args[1], args[2:]
+method = rest[rest.index("-X") + 1] if "-X" in rest else "GET"
+with open(os.environ["FAKE_GH_LOG"], "a") as log:
+    log.write(f"{method} {path} {' '.join(a for a in rest if '=' in a)}".rstrip() + "\n")
+answer = json.load(open(os.environ["FAKE_GH_ANSWERS"])).get(f"{method} {path}", {"status": 404})
+if answer["status"] >= 300:
+    sys.exit(f"gh: {'Not Found' if answer['status'] == 404 else 'Forbidden'} (HTTP {answer['status']})")
+body = answer.get("body")
+print(body if isinstance(body, str) else json.dumps(body))
+'''
+SHA = "abc1234" + "0" * 33  # main's newest commit, in the answers below
+RUN_LOG = "2026-12-21T09:00:00.0000000Z prod: https://pixelfox.itch.io/boat-cat serves abc1234\n"
+RULES = [{"type": "deletion"}, {"type": "non_fast_forward"}, {"type": "pull_request"},
+         {"type": "required_status_checks", "parameters": {"required_status_checks": [
+             {"context": c} for c in ("game / tests", "game / web", "game / dev")]}}]
+# GitHub's answers once onboarding is done.
+DONE = {
+    f"GET repos/{REPO}": {"status": 200, "body": {"private": False, "default_branch": "main"}},
+    f"GET repos/{REPO}/pages": {"status": 200, "body": {"source": {"branch": "gh-pages", "path": "/"},
+                                                       "html_url": "https://pixelfox.github.io/boat-cat/"}},
+    f"GET repos/{REPO}/rules/branches/main": {"status": 200, "body": RULES},
+    f"GET repos/{REPO}/actions/secrets": {"status": 200, "body": {"secrets": [{"name": "BUTLER_API_KEY"}]}},
+    f"GET repos/{REPO}/actions/runs?branch=main&per_page=1": {"status": 200, "body": {"workflow_runs": [
+        {"id": 5, "head_sha": SHA, "status": "completed", "conclusion": "success"}]}},
+    f"GET repos/{REPO}/actions/runs/5/jobs": {"status": 200, "body": {"jobs": [
+        {"id": 8, "name": "game / dev", "conclusion": "success"}, {"id": 9, "name": "game / prod", "conclusion": "success"}]}},
+    f"GET repos/{REPO}/actions/jobs/9/logs": {"status": 200, "body": RUN_LOG},
+}
+
+
+def tree(repo):
+    """The files in `repo`, from its root, but for git's and Ludwright's."""
+    found = []
+    for folder, dirs, files in os.walk(repo):
+        dirs[:] = [d for d in dirs if d not in (".git", ".ludwright")]
+        found += [(Path(folder) / name).relative_to(repo).as_posix() for name in files]
+    return sorted(found)
+
+
+def git(repo, *args):
+    # Trusts the repo whoever owns it: in CI, git runs as root on a checkout another user owns.
+    return subprocess.run(["git", "-c", "safe.directory=*", "-c", "user.name=pixelfox",
+                           "-c", "user.email=1+pixelfox@users.noreply.github.com", *args],
+                          cwd=repo, capture_output=True, text=True, check=True).stdout
+
+
+class Onboarding:
+    """A new game repo, as GitHub makes it with a README, cloned, with Ludwright beside it in .ludwright/,
+    and a stand-in for GitHub's CLI."""
+
+    def __init__(self, case, answers=None):
+        self.root = Path(tempfile.mkdtemp(prefix="ludwright-onboard-"))
+        case.addCleanup(shutil.rmtree, self.root)
+        self.origin = self.root / "github" / "pixelfox" / "boat-cat.git"
+        self.origin.mkdir(parents=True)
+        git(self.origin, "init", "-q", "--bare", "-b", "main")
+        self.repo = self.root / "boat-cat"
+        self.repo.mkdir()
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "config", "user.name", "pixelfox")
+        git(self.repo, "config", "user.email", "1+pixelfox@users.noreply.github.com")
+        (self.repo / "README.md").write_text("# boat-cat\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "Initial commit")
+        git(self.repo, "remote", "add", "origin", str(self.origin))
+        git(self.repo, "push", "-q", "origin", "main")
+        (self.repo / ".ludwright").symlink_to(ROOT)
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "gh").write_text(FAKE_GH)
+        (bin_dir / "gh").chmod(0o755)
+        self.answers, self.log = self.root / "answers.json", self.root / "gh.log"
+        self.answer(answers or {})
+        self.env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+                    "FAKE_GH_ANSWERS": str(self.answers), "FAKE_GH_LOG": str(self.log)}
+
+    def answer(self, answers):
+        self.answers.write_text(json.dumps(answers))
+
+    def run(self, *args):
+        return subprocess.run([sys.executable, ".ludwright/tools/onboard.py", *args], cwd=self.repo, env=self.env,
+                              capture_output=True, text=True)
+
+    def files(self, *args):
+        out = self.run("files", "--name", "Boat Cat", "--person", "pixelfox", *args)
+        if out.returncode:
+            raise AssertionError(out.stdout + out.stderr)
+        return out
+
+    def calls(self):
+        return self.log.read_text().splitlines() if self.log.exists() else []
+
+
+class StarterTest(unittest.TestCase):
+    def test_the_starter_is_a_game_repo(self):
+        # Its copy of the contract's publisher is checked with the other fixtures' (test_state_contract.py).
+        config = load(STARTER)
+        self.assertEqual((config["game"], config["tests"], config["web_tests"], config["person"]),
+                         ("game", ["tests/hello_test.gd"], ["tests/hello_web.js"], None))
+
+    def test_files_are_the_starter_with_the_names_filled_in(self):
+        o = Onboarding(self)
+        out = o.files("--choice", "guidance=brief")
+        self.assertIn(f"Wrote Boat Cat's first {len(FILES)} files, for pixelfox ({REPO})", out.stdout)
+        self.assertEqual(tree(o.repo), sorted(FILES))
+        for name in FILES:
+            self.assertNotRegex((o.repo / name).read_text(), r"\{\{[A-Z0-9]+\}\}", name)
+        config = load(o.repo)
+        defaults = {name: options[0] for name, (options, _) in CHOICES.items()}
+        self.assertEqual((config["person"], config["choices"], config["tests"]),
+                         ("pixelfox", {**defaults, "guidance": "brief"}, ["tests/hello_test.gd"]))
+        pin = git(ROOT, "rev-parse", "HEAD").strip()
+        ci = (o.repo / ".github" / "workflows" / "ludwright.yml").read_text()
+        self.assertIn(f"uses: hprewa/ludwright/.github/workflows/game.yml@{pin}\n", ci)
+        self.assertIn("BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}", ci)
+        self.assertIn('config/name="Boat Cat"', (o.repo / "game" / "project.godot").read_text())
+        readme = (o.repo / "README.md").read_text()
+        self.assertTrue(readme.startswith("# Boat Cat\n\nA game by pixelfox, made with Ludwright"))
+        self.assertIn("https://pixelfox.github.io/boat-cat/evaluator/", readme)
+        year = datetime.now(timezone.utc).year
+        self.assertIn(f"Copyright (c) {year} pixelfox", (o.repo / "LICENSE").read_text())
+        decisions = (o.repo / "DECISIONS.md").read_text()
+        self.assertRegex(decisions, rf"\n- {year}-\d\d-\d\d: Boat Cat is made with Ludwright, at {pin[:7]}:")
+        self.assertIn("guidance: brief", decisions)
+        self.assertEqual((o.repo / "CLAUDE.md").read_text(), "@AGENTS.md\n")
+        # git keeps Ludwright out of the game's history, cloned or linked as it is here.
+        self.assertEqual(git(o.repo, "status", "--porcelain", "--ignored", ".ludwright").strip(), "!! .ludwright")
+        # The conductor runs the steps from here: 1.2 is next, and the gates are pixelfox's.
+        items = parse_progress((o.repo / "PROGRESS.md").read_text(), "pixelfox")
+        self.assertEqual(next_step(items)["id"], "1.2")
+        self.assertEqual([i["id"] for i in waiting_on(items)], ["1.3", "2.5"])
+        self.assertTrue(next(i for i in items if i["id"] == "1.1")["done"])
+        check = subprocess.run([sys.executable, ".ludwright/tools/game.py", "check"], cwd=o.repo, capture_output=True,
+                               text=True)
+        self.assertEqual(check.returncode, 0, check.stderr)
+        self.assertIn("choices    the defaults, but guidance: brief", check.stdout)
+
+    def test_files_refuses_what_it_cant_do(self):
+        cases = {
+            "'person' must be the handle": ["--person", "Pixel Fox"],
+            "can't be \"3D\" yet": ["--choice", "dimension=3D"],
+            "unknown choice 'colour'": ["--choice", "colour=blue"],
+            "--choice takes NAME=OPTION": ["--choice", "guidance"],
+            "the game's name, on one line": ["--name", "Boat\nCat"],
+        }
+        for phrase, args in cases.items():
+            with self.subTest(phrase):
+                o = Onboarding(self)
+                out = o.run("files", "--name", "Boat Cat", "--person", "pixelfox", *args)
+                self.assertEqual(out.returncode, 1, out.stdout)
+                self.assertIn(phrase, out.stderr)
+                self.assertFalse((o.repo / "ludwright.json").exists())
+        o = Onboarding(self)
+        (o.repo / "AGENTS.md").write_text("# Mine\n")
+        out = o.run("files", "--name", "Boat Cat", "--person", "pixelfox")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("already has AGENTS.md: onboard.py files starts a new game repo, and writes over nothing but "
+                      "GitHub's README.md", out.stderr)
+        self.assertFalse((o.repo / "ludwright.json").exists())
+        git(o.repo, "remote", "remove", "origin")
+        out = o.run("files", "--name", "Boat Cat", "--person", "pixelfox")
+        self.assertIn("has no origin: clone the game's repo from GitHub", out.stderr)
+
+    def test_a_game_with_no_licence(self):
+        o = Onboarding(self)
+        o.files("--licence", "none")
+        self.assertFalse((o.repo / "LICENSE").exists())
+        self.assertIn("All rights reserved", (o.repo / "README.md").read_text())
+
+    def test_the_hello_world_passes_its_test(self):
+        # Needs Godot. It boots clean, says hello, and its test passes; the stage checks have nothing yet.
+        o = Onboarding(self)
+        o.files()
+        run = subprocess.run([sys.executable, ".ludwright/tools/game.py", "test"], cwd=o.repo, capture_output=True,
+                             text=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn("PASS tests/hello_test.gd: START", run.stdout)
+        from runner.run import boot, find_godot
+        result = boot(find_godot(), o.repo / "game", o.root / "logs" / "boot.log")
+        self.assertEqual((result["errors"], result["warnings"]), (0, 0), result)
+        ci = subprocess.run([sys.executable, ".ludwright/tools/stages.py", "ci"], cwd=o.repo, capture_output=True,
+                            text=True)
+        self.assertEqual(ci.returncode, 0, ci.stdout)
+        self.assertIn("No design.md: the brief check (stage 1) is skipped.", ci.stdout)
+
+    def test_stage_2_starts_from_the_hello_world(self):
+        # Needs Godot. Stage 2 takes the hello test out, and the brief's tests fail on the hello world as
+        # they should: at a checkpoint, the mechanic not being there.
+        o = Onboarding(self)
+        o.files()
+        shutil.copy(ROOT / ".agents" / "skills" / "brief" / "references" / "example-design.md", o.repo / "design.md")
+        shutil.copytree(ROOT / ".agents" / "skills" / "tests-first" / "references" / "example", o.repo / "tests",
+                        dirs_exist_ok=True)
+        tests = sorted(f"tests/{p.name}" for p in (o.repo / "tests").glob("*_test.gd") if p.name != "hello_test.gd")
+        config = json.loads((o.repo / "ludwright.json").read_text())
+        (o.repo / "ludwright.json").write_text(json.dumps({**config, "pending": tests}))
+        left = subprocess.run([sys.executable, ".ludwright/tools/stages.py", "tests-first"], cwd=o.repo,
+                              capture_output=True, text=True)
+        self.assertEqual(left.returncode, 1, left.stdout)
+        self.assertIn('- tests/hello_test.gd has no "# Checks:" line', left.stdout)
+        self.assertIn("A test that checks none, like the hello world's from onboarding, comes out, with its web twin",
+                      left.stdout)
+        self.assertIn("Tests-first check failed: 1 problem:", left.stdout)
+        (o.repo / "tests" / "hello_test.gd").unlink()
+        (o.repo / "tests" / "hello_web.js").unlink()
+        (o.repo / "ludwright.json").write_text(json.dumps({**config, "tests": [], "web_tests": [], "pending": tests}))
+        out = subprocess.run([sys.executable, ".ludwright/tools/stages.py", "tests-first"], cwd=o.repo,
+                             capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn(f"(0 tests in tests, {len(tests)} pending)", out.stdout)
+
+
+class PagesTest(unittest.TestCase):
+    def test_pages_starts_the_gh_pages_branch_and_turns_pages_on(self):
+        o = Onboarding(self, {f"POST repos/{REPO}/pages": {"status": 201, "body": {
+            "html_url": "https://pixelfox.github.io/boat-cat/"}}})
+        o.files()
+        out = o.run("pages")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Pushed the gh-pages branch, where CI publishes the dev builds.", out.stdout)
+        self.assertIn("GitHub Pages is on, from gh-pages: https://pixelfox.github.io/boat-cat/", out.stdout)
+        self.assertEqual(sorted(git(o.origin, "ls-tree", "--name-only", "gh-pages").split()), [".nojekyll", "index.html"])
+        self.assertEqual(git(o.origin, "symbolic-ref", "HEAD").strip(), "refs/heads/main")
+        self.assertIn(f"POST repos/{REPO}/pages source[branch]=gh-pages source[path]=/", o.calls())
+        # Again, with gh-pages there and Pages on: nothing to do.
+        o.answer({f"GET repos/{REPO}/pages": DONE[f"GET repos/{REPO}/pages"]})
+        again = o.run("pages")
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        self.assertIn("The gh-pages branch is there already.", again.stdout)
+        self.assertIn("GitHub Pages is on, from gh-pages", again.stdout)
+
+    def test_pages_says_how_to_hand_it_off_when_github_refuses(self):
+        o = Onboarding(self, {f"POST repos/{REPO}/pages": {"status": 403}})
+        o.files()
+        out = o.run("pages")
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("GitHub didn't let this agent turn Pages on (HTTP 403): hand it off, as the onboarding skill's "
+                      "handoffs.md says (\"Turn on GitHub Pages\"): https://github.com/pixelfox/boat-cat/settings/pages",
+                      out.stdout + out.stderr)
+
+
+class OnboardingCheckTest(unittest.TestCase):
+    def check(self, answers, change=None):
+        o = Onboarding(self, answers)
+        o.files()
+        config = json.loads((o.repo / "ludwright.json").read_text())
+        (o.repo / "ludwright.json").write_text(json.dumps({**config, "itch": "https://pixelfox.itch.io/boat-cat"}))
+        if change:
+            change(o.repo)
+        return o.run("check")
+
+    def test_a_finished_onboarding_passes(self):
+        out = self.check(DONE)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertTrue(out.stdout.startswith("Onboarding check passed: Boat Cat, by pixelfox, is set up, and itch.io "
+                                              "serves main's commit abc1234.\n"), out.stdout)
+        self.assertEqual(out.stdout.count("\n- done: "), 9, out.stdout)
+
+    def test_each_missing_piece_is_named(self):
+        def without(*keys, **changed):
+            return {**{k: v for k, v in DONE.items() if k not in keys}, **changed}
+        cases = {
+            "missing: the repo, pixelfox/boat-cat, is private: GitHub Pages needs it public on a free plan":
+                (without(**{f"GET repos/{REPO}": {"status": 200, "body": {"private": True, "default_branch": "main"}}}), None),
+            "missing: GitHub Pages is off: python3 .ludwright/tools/onboard.py pages turns it on":
+                (without(f"GET repos/{REPO}/pages"), None),
+            "missing: main's ruleset: main can be force-pushed. Run python3 .ludwright/tools/gates.py ruleset --apply":
+                (without(**{f"GET repos/{REPO}/rules/branches/main": {"status": 200, "body": [
+                    r for r in RULES if r["type"] != "non_fast_forward"]}}), None),
+            "missing: the BUTLER_API_KEY secret isn't stored":
+                (without(**{f"GET repos/{REPO}/actions/secrets": {"status": 200, "body": {"secrets": []}}}), None),
+            "missing: prod: main's newest run (abc1234) has no prod job":
+                (without(**{f"GET repos/{REPO}/actions/runs/5/jobs": {"status": 200, "body": {"jobs": []}}}), None),
+            "missing: itch.io: ludwright.json names no page yet":
+                (DONE, lambda repo: (repo / "ludwright.json").write_text(json.dumps(
+                    {k: v for k, v in json.loads((repo / "ludwright.json").read_text()).items() if k != "itch"}))),
+            "missing: the project files: no PLAN.md": (DONE, lambda repo: (repo / "PLAN.md").unlink()),
+            "missing: CI: .github/workflows/ludwright.yml doesn't call Ludwright's game workflow at a commit":
+                (DONE, lambda repo: (repo / ".github" / "workflows" / "ludwright.yml").write_text("name: ci\n")),
+            "missing: ludwright.json names nobody: onboard.py files writes the person and their choices":
+                (DONE, lambda repo: (repo / "ludwright.json").write_text(json.dumps(
+                    {k: v for k, v in json.loads((repo / "ludwright.json").read_text()).items() if k != "person"}))),
+        }
+        for phrase, (answers, change) in cases.items():
+            with self.subTest(phrase):
+                out = self.check(answers, change)
+                self.assertEqual(out.returncode, 1, out.stdout)
+                self.assertIn(f"Onboarding check: 8 of 9 done, for {REPO}:", out.stdout)
+                self.assertIn(f"- {phrase}", out.stdout)
+
+    def test_what_this_agent_cant_read_counts_once_ci_used_it(self):
+        # An agent's GitHub app may not be let read a repo's secrets or its Pages setting. Prod pushing
+        # with the key shows it's stored, and the dev job, which waits for Pages to serve its build,
+        # shows Pages is on.
+        hidden = {f"GET repos/{REPO}/actions/secrets": {"status": 403}, f"GET repos/{REPO}/pages": {"status": 403}}
+        out = self.check({**DONE, **hidden})
+        self.assertEqual(out.returncode, 0, out.stdout)
+        self.assertIn("- done: the BUTLER_API_KEY secret: main's prod job pushed to itch.io with it", out.stdout)
+        self.assertIn("- done: GitHub Pages: main's dev job (abc1234) played its build there, "
+                      "https://pixelfox.github.io/boat-cat/", out.stdout)
+        out = self.check({**DONE, **hidden, f"GET repos/{REPO}/actions/runs/5/jobs": {"status": 200, "body": {"jobs": []}}})
+        self.assertIn("- not checked: the BUTLER_API_KEY secret: GitHub didn't let this agent list the repo's secrets "
+                      "(HTTP 403); main's prod job shows whether it works", out.stdout)
+        self.assertIn("- not checked: GitHub Pages: GitHub didn't let this agent read the setting (HTTP 403); main's "
+                      "dev job shows whether it works", out.stdout)
+        self.assertIn(f"Onboarding check: 6 of 9 done, for {REPO}:", out.stdout)
+
+
+class OnboardingSkillTest(unittest.TestCase):
+    def test_the_skill_is_in_the_stages_frame(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("\n# Stage 0: Onboarding\n", text)
+        self.assertEqual(re.findall(r"^## (.+)$", text, re.M), FRAME)
+        check = text.split("\n## The check\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("onboard.py check", check)
+
+    def test_every_handoff_the_skill_names_is_written_out(self):
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        handoffs = (SKILL / "references" / "handoffs.md").read_text(encoding="utf-8")
+        titles = re.findall(r"^## (.+)$", handoffs, re.M)
+        named = set(re.findall(r'handoff "([^"]+)"', skill))
+        self.assertTrue(named, "the skill names its handoffs as: handoff \"<title>\"")
+        self.assertEqual(sorted(set(titles) - named), [], "a handoff the skill never names")
+        tool = (ROOT / "tools" / "onboard.py").read_text(encoding="utf-8")
+        named |= {title for _, title in re.findall(r"""handoff\((["'])(.+?)\1\)""", tool)}
+        self.assertIn("Protect main", named)
+        self.assertEqual(sorted(named - set(titles)), [], "a handoff named but not written out")
+        for title in titles:
+            body = handoffs.split(f"\n## {title}\n", 1)[1].split("\n## ", 1)[0]
+            with self.subTest(title):
+                for part in ("**Why:**", "**Steps:**", "**You should see:**", "**Reply:**"):
+                    self.assertIn(part, body)
+
+
+if __name__ == "__main__":
+    unittest.main()

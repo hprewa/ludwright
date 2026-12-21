@@ -1,0 +1,36 @@
+# {{GAME}}
+
+A game by {{PERSON}}, made with Ludwright (https://github.com/{{LUDWRIGHT}}): one step at a time,
+each checked by its tests and played as a dev build before it's merged.
+
+- Dev builds, one per branch: {{PAGES}}
+- Every CI run, its verdict and why, in the evaluator: {{PAGES}}evaluator/
+
+## What's here
+
+| Path | What it is |
+| --- | --- |
+| `game/` | The Godot 4.8 project |
+| `tests/` | The game's tests: each `_test.gd` plays the game headless with real keys, through Ludwright's runner, and its web twin, `_web.js`, plays the same plan in a browser, with the keyboard and on a phone |
+| `ludwright.json` | Where the game, its tests and its itch.io page are; who makes the game; their choices |
+| `.github/workflows/ludwright.yml` | CI: Ludwright's game workflow, at the pinned Ludwright commit |
+| `AGENTS.md`, `PLAN.md`, `PROGRESS.md`, `DECISIONS.md` | The project files; AGENTS.md says what each holds |
+
+## Run the tests
+
+Ludwright's scripts run from a copy of Ludwright in `.ludwright/`, at the commit CI pins, with
+Python 3 and Godot 4.8:
+
+```
+pin=$(grep -o 'game.yml@[0-9a-f]*' .github/workflows/ludwright.yml | cut -d@ -f2)
+[ -d .ludwright ] || git clone -q https://github.com/{{LUDWRIGHT}} .ludwright
+git -C .ludwright fetch -q origin && git -C .ludwright checkout -q "$pin"
+export GODOT=/path/to/godot-4.8       # on Linux, .ludwright/tools/get_godot.sh downloads it and prints the path
+python3 .ludwright/tools/game.py test
+```
+
+CI runs the same, then exports the game for the web and plays it in a browser.
+
+## Licence
+
+{{LICENCE}}

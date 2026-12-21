@@ -5,7 +5,7 @@ ludwright.json (tools/game.py), so it has a dev build and, with an itch.io page,
 Run from the repo's root; the repo is origin's. Each command prints what it found; the
 conductor skill (.agents/skills/conductor/SKILL.md) says when to run which.
 
-    python3 tools/conductor.py next              the next step, and what waits on Harsh
+    python3 tools/conductor.py next              the next step, and what waits on the person
     python3 tools/conductor.py start             a fresh branch for it from origin/main
     python3 tools/conductor.py pr --title T --body-file F
                                                  the branch's open pull request (opens one if none)
@@ -15,6 +15,10 @@ conductor skill (.agents/skills/conductor/SKILL.md) says when to run which.
                                                  repo, first a row for each line of the brief, as
                                                  the stage check in CI's run marked it
     python3 tools/conductor.py prod              after the merge: main's run for it, and the itch.io build
+
+The person is who approves each step by merging it: in a game repo, the handle its ludwright.json
+names ("person", which onboarding writes); in Ludwright's own repo, and game repos made before
+onboarding, Harsh. PROGRESS.md's items that name the person are theirs to do.
 
 GitHub calls go through `gh api`, the only GitHub client this repo uses.
 """
@@ -27,6 +31,7 @@ import sys
 from pathlib import Path
 
 PROGRESS = Path("PROGRESS.md")
+LUDWRIGHTS_PERSON = "Harsh"  # who approves Ludwright's own steps, and those of game repos that name nobody
 ITEM = re.compile(r"^- \[( |x)\] (.*)$")
 STEP_ID = re.compile(r"^(\d+\.\d+[a-z]?) (.*)$")
 MARKS = ("built", "missing", "broken", "not assessed")
@@ -39,8 +44,15 @@ LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ")  # before 
 # ---------- PROGRESS.md
 
 
-def parse_progress(text):
-    """Every checklist item: {part, id, text, done, harsh}. Items naming Harsh are his to do."""
+def person_of(config):
+    """Who approves the steps: the person the game repo's checked ludwright.json names, or Harsh."""
+    return (config or {}).get("person") or LUDWRIGHTS_PERSON
+
+
+def parse_progress(text, person=LUDWRIGHTS_PERSON):
+    """Every checklist item: {part, id, text, done, theirs}. Items naming the person, as a whole word,
+    are theirs to do."""
+    named = re.compile(rf"\b{re.escape(person)}\b")
     items, part = [], None
     for line in text.splitlines():
         if line.startswith("## "):
@@ -56,21 +68,22 @@ def parse_progress(text):
             "id": sid.group(1) if sid else None,
             "text": sid.group(2) if sid else body,
             "done": m.group(1) == "x",
-            "harsh": "Harsh" in body,
+            "theirs": bool(named.search(body)),
         })
     return items
 
 
 def next_step(items):
-    """The first open step that is ours (has an id and is not Harsh's), or None."""
+    """The first open step that is ours (has an id and is not the person's), or None."""
     for item in items:
-        if not item["done"] and item["id"] and not item["harsh"]:
+        if not item["done"] and item["id"] and not item["theirs"]:
             return item
     return None
 
 
-def waiting_on_harsh(items):
-    return [i for i in items if not i["done"] and i["harsh"]]
+def waiting_on(items):
+    """The open items that are the person's to do."""
+    return [i for i in items if not i["done"] and i["theirs"]]
 
 
 def branch_name(item):
@@ -208,11 +221,12 @@ def run_brief_lines(repo, run):
 
 
 def cmd_next(args):
-    items = parse_progress(PROGRESS.read_text())
+    person = person_of(game_config())
+    items = parse_progress(PROGRESS.read_text(), person)
     step = next_step(items)
     print(f"Next step: {step['id']} {step['text']} ({step['part']})" if step else "No open step of ours.")
-    for item in waiting_on_harsh(items):
-        print(f"Waiting on Harsh: {item['text']} ({item['part']})")
+    for item in waiting_on(items):
+        print(f"Waiting on {person}: {item['text']} ({item['part']})")
 
 
 def cmd_start(args):
@@ -220,7 +234,7 @@ def cmd_start(args):
         sys.exit("The working tree has changes: commit or drop them first.")
     sh("git", "fetch", "-q", "origin", "main")
     # The step comes from PROGRESS.md as main has it: a step on an unmerged branch isn't started.
-    step = next_step(parse_progress(sh("git", "show", f"origin/main:{PROGRESS}")))
+    step = next_step(parse_progress(sh("git", "show", f"origin/main:{PROGRESS}"), person_of(game_config())))
     if not step:
         sys.exit("No open step of ours on main: see `next`. Is the pull request that adds it merged?")
     branch = branch_name(step)
@@ -254,10 +268,11 @@ def cmd_status(args):
 
 
 def cmd_handover(args):
-    step = next_step(parse_progress(PROGRESS.read_text()))
-    if args.step:
-        step = next(i for i in parse_progress(PROGRESS.read_text()) if i["id"] == args.step)
     repo, branch, game = this_repo(), current_branch(), game_config()
+    items = parse_progress(PROGRESS.read_text(), person_of(game))
+    step = next((i for i in items if i["id"] == args.step), None) if args.step else next_step(items)
+    if not step:
+        sys.exit(f"No step {args.step} in PROGRESS.md." if args.step else "No open step of ours: see `next`.")
     pr = open_pr(repo, branch)
     run = latest_run(repo, branch)
     lines = (run_brief_lines(repo, run) if game and run else []) + args.line

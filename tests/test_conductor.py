@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from tools.conductor import (brief_lines, branch_name, dev_url, handover, is_prod_job, next_step, parse_progress,
-                             repo_from_url, waiting_on_harsh)
+                             person_of, repo_from_url, waiting_on)
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -34,8 +34,21 @@ class ConductorTest(unittest.TestCase):
         items = parse_progress(SAMPLE)
         step = next_step(items)
         self.assertEqual((step["id"], step["part"]), ("2.9a", "Part 2: Harness"))
-        self.assertEqual([i["text"] for i in waiting_on_harsh(items)],
+        self.assertEqual([i["text"] for i in waiting_on(items)],
                          ["Harsh ticks the Part 1 review checklist", "Gate: Harsh runs it once"])
+
+    def test_in_a_game_repo_the_person_is_the_one_ludwright_json_names(self):
+        # Onboarding writes the person's handle; repos made before it, and Ludwright's own, are Harsh's.
+        self.assertEqual(person_of({"person": "pixelfox"}), "pixelfox")
+        self.assertEqual(person_of({"person": None}), "Harsh")
+        self.assertEqual(person_of(None), "Harsh")
+        items = parse_progress("## Part 1: Start\n\n- [x] 1.1 Set up\n- [ ] 1.2 Gate: pixelfox plays it\n"
+                               "- [ ] 1.3 Start the art\n", "pixelfox")
+        self.assertEqual([i["text"] for i in waiting_on(items)], ["Gate: pixelfox plays it"])
+        self.assertEqual(next_step(items)["id"], "1.3")
+        # A whole word only: a person called art doesn't own a step that says start.
+        items = parse_progress("## P\n\n- [ ] 1.1 Start the first pass\n- [ ] 1.2 Gate: art's play\n", "art")
+        self.assertEqual((next_step(items)["id"], [i["id"] for i in waiting_on(items)]), ("1.1", ["1.2"]))
 
     def test_no_step_when_all_ours_are_done(self):
         self.assertIsNone(next_step(parse_progress("## P\n\n- [x] 1.1 a\n- [ ] 1.2 Harsh checks\n")))

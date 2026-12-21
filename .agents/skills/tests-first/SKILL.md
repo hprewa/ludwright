@@ -29,7 +29,8 @@ are under `.ludwright/.agents/skills/tests-first/`.
 
 ## Explain as you go
 
-The person may be a teenager making a first game. Unless they ask for short answers:
+The person may be a teenager making a first game. Unless `ludwright.json` has
+`"guidance": "brief"`, or they ask for short answers:
 
 - Before writing, say in two or three sentences what this stage is and why it comes before any
   code: each mechanic gets a test first, so "done" means its test passes, not that it looks right.
@@ -81,7 +82,10 @@ Use plain words, and give any game-making word a one-line meaning the first time
    that steers lets go early, by as far as the thing moved since the last read (the example's
    `cat.js`). A helper the twins share is a module beside them.
 4. **List them as pending** in `ludwright.json`: each test in `"pending"`, its twin out of
-   `"web_tests"`. Tests already in `"tests"` stay there. Before anything is built, that is:
+   `"web_tests"`. Onboarding's hello world test, `tests/hello_test.gd`, checks no mechanic of the
+   brief: take it out, with its twin, `tests/hello_web.js`, from the folder, `"tests"` and
+   `"web_tests"`. Any other test already in `"tests"` stays there. Before anything is built, with
+   the other fields as they are, that is:
 
    ```json
    {"game": "game", "tests": [], "web_tests": [],
@@ -91,8 +95,9 @@ Use plain words, and give any game-making word a one-line meaning the first time
    A pending test checks one mechanic. When stage 4 builds it, the test moves to `"tests"` and its
    twin to `"web_tests"`, in the same change.
 5. **Run the check** (below) and fix the tests until it passes. Each pending test must fail at a
-   checkpoint: on a game with nothing built yet, at START. A pending test that passes checks
-   nothing; one that is REPLAN, or stops on a script error, is wrong itself.
+   checkpoint: on a game with nothing built yet, or onboarding's hello world, at START or READY. A
+   pending test that passes checks nothing; one that is REPLAN, or stops on a script error, is
+   wrong itself.
 6. **Show the tests** (the gate, below): a table with each mechanic, its test, its checkpoint and
    what the test does in one line, then ask: "Do these tests check your game the way you'd play
    it? Say what to change, or approve them." A change is their words: make it, run the check, and
