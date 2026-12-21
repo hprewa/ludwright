@@ -27,6 +27,15 @@ screen says you win.
 
 None: it is a test fixture, not a game to beat. *(guessed)*
 
+## The world
+
+- Camera: fixed: the whole track fits on the screen.
+
+| Piece | In grey boxes | Where |
+| --- | --- | --- |
+| Floor | A grey strip the box slides along, 20 pixels high | Along the bottom, the whole width |
+| Goal | A darker grey square the box stops at | 300 pixels to the right of where the box starts |
+
 ## Controls
 
 | Action | Keyboard | Touch and mouse |
@@ -48,12 +57,12 @@ None: it is a test fixture, not a game to beat. *(guessed)*
 
 ## Mechanics and their checks
 
-| Mechanic | Check, in the published state | Checkpoint |
-| --- | --- | --- |
-| The game boots and shows its title | The state is valid, and `screen` is `"title"` | START |
-| The title gives way to play | `session_active` and `input_enabled` are true, and `progress.x` is 0 | READY |
-| Holding `move_right` moves the box | `progress.x` rises once it is held | PROGRESS |
-| Reaching the goal wins | `screen` is `"won"`, `session_active` is false, and `progress.x` equals `progress.goal_x` | COMPLETION |
+| Mechanic | Check, in the published state | Checkpoint | Milestone |
+| --- | --- | --- | --- |
+| The game boots and shows its title | The state is valid, and `screen` is `"title"` | START | skeleton |
+| The title gives way to play | `session_active` and `input_enabled` are true, and `progress.x` is 0 | READY | skeleton |
+| Holding `move_right` moves the box | `progress.x` rises once it is held | PROGRESS | 1 |
+| Reaching the goal wins | `screen` is `"won"`, `session_active` is false, and `progress.x` equals `progress.goal_x` | COMPLETION | 1 |
 
 ## Keep
 

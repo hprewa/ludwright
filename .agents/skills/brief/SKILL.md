@@ -1,6 +1,6 @@
 ---
 name: brief
-description: "Stage 1 of making a game with Ludwright: turn an idea in plain words into design.md, the game's one-page brief, with its core loop, controls, win and lose, the values the game publishes for tests, every mechanic with a check a test can see, and Keep, Avoid and Out-of-scope lines. Asks one round of questions at most, explains each part to a beginner, and runs the brief check until it passes. Use when someone wants to start a new game, describes a game idea, or asks to write or fix a game's design.md."
+description: "Stage 1 of making a game with Ludwright: turn an idea in plain words into design.md, the game's one-page brief, with its core loop, the world in grey boxes and its camera, controls, win and lose, the values the game publishes for tests, every mechanic with a check a test can see and a milestone it's built in, and Keep, Avoid and Out-of-scope lines. Asks one round of questions at most, explains each part to a beginner, and runs the brief check until it passes. Use when someone wants to start a new game, describes a game idea, or asks to write or fix a game's design.md."
 license: "MIT. Parts are adapted from Claude Code Game Studios, also MIT; CREDITS.md has its notice"
 ---
 
@@ -31,6 +31,10 @@ The person may be a teenager making a first game. Unless `ludwright.json` has
 - Before the questions, say in two or three sentences what the brief is and why it comes first:
   the game is written down before it's built, so every test and every later step checks against
   the same page.
+- Explain the world with theirs: games are laid out in plain grey boxes first, so the space can be
+  tried and changed before anyone draws it; the art comes later and covers the same boxes.
+- Explain milestones: rather than checking every small piece, they play the game each time
+  something new is playable, and say what's off.
 - When you show the brief, explain each section in one line: what it's for, and who reads it
   (them, the tests or the later stages).
 - Explain a check with one of theirs: a test can't see the screen, so the game tells it numbers,
@@ -76,6 +80,12 @@ real name, a school, an address or anything else personal: the repo and its buil
      number and a short name. Never rewritten or summed up.
    - **Avoid:** every "no ..." in their words is an Avoid line, and every guess respects it.
      When things disagree, Avoid wins, then their words, then the usual answers.
+   - **The world:** the space the player moves in, in grey boxes, the way games are laid out
+     before any art: the ground, walls, edges, hurdles and hazards, each with its shape, size and
+     place, and a "- Camera:" line, "fixed" when everything fits on the screen, or what the view
+     follows and how far ahead it looks. A mechanic needs its space: a jump needs ground, a
+     dodge needs something coming. Sizes here are the ones the game uses for touching: what
+     looks like a hit is a hit.
    - **Published state:** a `screen` row with every screen, and a `progress.` value for
      everything a test must see change or must know to play: positions, scores, lives, where
      the next thing will land. Give each its unit and where it starts.
@@ -85,6 +95,12 @@ real name, a school, an address or anything else personal: the repo and its buil
      what a test sees in the published state, with the values in backticks:
      "`progress.misses` goes up by 1". Each control is named in some row. Keep a first version
      small, about 7 PROGRESS rows at most; the rest goes on Out of scope.
+   - **Milestones:** each row's last cell. START and READY are "skeleton", the walking
+     skeleton's; then the rows fall into milestones 1, 2, 3, in order: a few mechanics (two to
+     four) that together make something new to play, such as "steering" or "the first hazard".
+     Stage 4 builds a milestone on one branch, a commit and a passing test per mechanic, and the
+     person plays it once, at its gate, rather than after every mechanic. Winning and losing go
+     in the last milestone.
    - **Marks:** a line the person didn't say ends with *(guessed)*.
 4. **Run the check** (below) and fix design.md until it passes.
 5. **Show the brief** (the gate, below): the whole of design.md, then one line naming each
@@ -97,6 +113,7 @@ real name, a school, an address or anything else personal: the repo and its buil
 one line per problem. It fails when:
 
 - a section is missing, or empty (Keep and Avoid may be empty until the game is played)
+- The world has no "- Camera:" line, or no table of pieces, or a piece without its shape or place
 - a control has no ID in backticks, no key, or no touch or mouse way to play
 - Win and lose has no "- Win:" line or no "- Lose:" line
 - Published state has no `screen` row, or no `progress.` value
@@ -105,6 +122,8 @@ one line per problem. It fails when:
 - a checkpoint isn't START, READY, PROGRESS or COMPLETION, one of them has no row, or the rows
   aren't in the order a game reaches them
 - a control is in no row, so no test would press it
+- a row's milestone isn't "skeleton" or a number; START or READY isn't "skeleton", or a COMPLETION
+  row is; or the milestones skip a number or go backwards
 
 A game repo's CI runs the same check on every push once design.md is there (Ludwright's game
 workflow), so a broken brief can't be merged, whichever agent wrote it. In Ludwright's own repo,

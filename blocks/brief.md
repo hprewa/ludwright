@@ -3,9 +3,9 @@
 ## What it is
 
 Stage 1 of a game: `design.md`, its one-page brief. The brief skill (`.agents/skills/brief/`)
-writes it from your idea and one round of questions: the core loop, the controls, how you win
-and lose, the values the game publishes for its tests, each mechanic with the check a test will
-use, and what to keep, what to avoid and what to leave out. `tools/stages.py brief` checks it.
+writes it from your idea and one round of questions: the core loop, the world in grey boxes and
+its camera, the controls, how you win and lose, the values the game publishes for its tests, each mechanic with the check a test will
+use and the milestone it's built in, and what to keep, what to avoid and what to leave out. `tools/stages.py brief` checks it.
 
 ## Why it's there
 

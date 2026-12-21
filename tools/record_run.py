@@ -100,8 +100,10 @@ def web_of(web, dest):
     return out
 
 
-def run_verdict(tests, web, jobs):
-    """One verdict for the run, and why: the first test or web play that didn't pass, else a job."""
+def run_verdict(tests, web, jobs, pending=0):
+    """One verdict for the run, and why: the first test or web play that didn't pass, else a job. With
+    no test run, the run passes only when every test is pending (stage 2) and the tests job, whose
+    stage check runs each pending test, passed."""
     for t in tests:
         if t["verdict"] != "PASS":
             return t["verdict"], f"{t['test']}: {t['reason']}"
@@ -112,12 +114,23 @@ def run_verdict(tests, web, jobs):
         if result not in ("success", "skipped"):
             ran = " before any test ran" if job == "tests" and not tests else ""
             return "FAIL", f"the {job} job {result}{ran}: see the CI log"
+    if not tests and pending and jobs.get("tests") == "success":
+        return "PASS", (f"every test is pending ({pending}): the stage check ran each one, and each failed "
+                        "as it should on the game as it is")
     if not tests:
         return "BLOCKED", "no test ran"
     return "PASS", None
 
 
-def record(site, meta, results="results", web="web"):
+def pending_tests(config):
+    """How many tests the game's ludwright.json lists as pending; 0 without one."""
+    try:
+        return len(json.loads(Path(config).read_text()).get("pending") or [])
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
+def record(site, meta, results="results", web="web", config="ludwright.json"):
     """Add one run to the site; returns its run.json contents."""
     site = Path(site)
     dest = site / "runs" / str(meta["run_id"])
@@ -125,7 +138,7 @@ def record(site, meta, results="results", web="web"):
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
     tests, plays = tests_of(results, dest), web_of(web, dest)
-    verdict, reason = run_verdict(tests, plays, meta["jobs"])
+    verdict, reason = run_verdict(tests, plays, meta["jobs"], pending_tests(config))
     run = {**meta, "verdict": verdict, "reason": reason, "tests": tests, "web": plays}
     (dest / "run.json").write_text(json.dumps(run, indent=1))
 

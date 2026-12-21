@@ -48,11 +48,11 @@ TESTS_SKILL = ROOT / ".agents" / "skills" / "tests-first"
 BOAT_CAT = ROOT / "tests" / "fixtures" / "boat_cat_skeleton"
 FRAME = ["Reads and writes", "Explain as you go", "Steps", "The check", "The gate", "Credit"]
 
-MOVES = "| Holding `move_right` moves the box | `progress.x` rises once it is held | PROGRESS |"
+MOVES = "| Holding `move_right` moves the box | `progress.x` rises once it is held | PROGRESS | 1 |"
 TOUCH = "| A finger or the left mouse button, held anywhere on the game |"
-START_ROW = "| The game boots and shows its title | The state is valid, and `screen` is `\"title\"` | START |"
+START_ROW = "| The game boots and shows its title | The state is valid, and `screen` is `\"title\"` | START | skeleton |"
 READY_ROW = ("| The title gives way to play | `session_active` and `input_enabled` are true, "
-             "and `progress.x` is 0 | READY |")
+             "and `progress.x` is 0 | READY | skeleton |")
 
 
 def planted(old, new):
@@ -67,16 +67,16 @@ def without_section(name):
 
 PLANTS = {
     "a mechanic with no check": (
-        planted(MOVES, "| Holding `move_right` moves the box |  | PROGRESS |"),
+        planted(MOVES, "| Holding `move_right` moves the box |  | PROGRESS | 1 |"),
         'Mechanics and their checks, row 3 ("Holding `move_right` moves the box"): it has no check'),
     "a check that names no state value": (
-        planted(MOVES, "| Holding `move_right` moves the box | The box moves once it is held | PROGRESS |"),
+        planted(MOVES, "| Holding `move_right` moves the box | The box moves once it is held | PROGRESS | 1 |"),
         "row 3 (\"Holding `move_right` moves the box\"): its check names no state value"),
     "a state value out of backticks": (
-        planted(MOVES, "| Holding `move_right` moves the box | progress.x rises once it is held | PROGRESS |"),
+        planted(MOVES, "| Holding `move_right` moves the box | progress.x rises once it is held | PROGRESS | 1 |"),
         "its check names no state value; write one in backticks"),
     "a progress value the brief doesn't publish": (
-        planted(MOVES, "| Holding `move_right` moves the box | `progress.box_x` rises once it is held | PROGRESS |"),
+        planted(MOVES, "| Holding `move_right` moves the box | `progress.box_x` rises once it is held | PROGRESS | 1 |"),
         "its check names `progress.box_x`, which Published state doesn't list"),
     "a checkpoint that isn't one": (
         planted(MOVES, MOVES.replace("| PROGRESS |", "| MOVING |")),
@@ -86,10 +86,10 @@ PLANTS = {
         "Mechanics and their checks, row 3: it names no mechanic"),
     "a row with a cell missing": (
         planted(MOVES, "| Holding `move_right` moves the box | `progress.x` rises once it is held |"),
-        'row 3 ("Holding `move_right` moves the box"): it needs three cells: the mechanic, its check and '
-        "its checkpoint"),
+        'row 3 ("Holding `move_right` moves the box"): it needs four cells: the mechanic, its check, its '
+        "checkpoint and its milestone"),
     "no way to finish": (
-        re.sub(r"\n\| Reaching the goal wins .*\| COMPLETION \|", "", GOOD),
+        re.sub(r"\n\| Reaching the goal wins .*\| COMPLETION \| 1 \|", "", GOOD),
         "Mechanics and their checks has no COMPLETION row"),
     "rows out of order": (
         planted(START_ROW + "\n" + READY_ROW, READY_ROW + "\n" + START_ROW),
@@ -121,6 +121,33 @@ PLANTS = {
     "a published value outside the contract": (
         planted("| `progress.x` | How far", "| `box_x` | How far"),
         "Published state, row 2: `box_x` isn't in the state file; a game's own values go under `progress.`"),
+    "no world": (
+        without_section("The world"),
+        'design.md has no "## The world" section'),
+    "no camera": (
+        planted("- Camera: fixed: the whole track fits on the screen.\n", ""),
+        '"## The world" needs a "- Camera:" line: how the view follows the player, or "fixed"'),
+    "a world with no pieces": (
+        re.sub(r"\| Piece \|.*?(?=\n\n)", "", GOOD, flags=re.S),
+        '"## The world" has no table: one row per piece of the space, in grey boxes'),
+    "a piece with no place": (
+        planted("| Floor | A grey strip the box slides along, 20 pixels high | Along the bottom, the whole width |",
+                "| Floor | A grey strip the box slides along, 20 pixels high |  |"),
+        "The world, row 1 (Floor): say where it is"),
+    "a skeleton row in a milestone": (
+        planted(START_ROW, START_ROW.replace("| skeleton |", "| 1 |")),
+        'row 1 ("The game boots and shows its title"): START and READY rows are the walking skeleton\'s: '
+        'write "skeleton" as their milestone'),
+    "an ending in the skeleton": (
+        planted("| COMPLETION | 1 |", "| COMPLETION | skeleton |"),
+        'a COMPLETION row is built in a milestone, after the skeleton: write its number'),
+    "a milestone that isn't one": (
+        planted(MOVES, MOVES.replace("| 1 |", "| soon |")),
+        '"soon" isn\'t a milestone: write "skeleton", or a milestone\'s number, 1 and up'),
+    "a milestone skipped": (
+        planted(MOVES, MOVES.replace("| 1 |", "| 2 |")),
+        'row 3 ("Holding `move_right` moves the box"): it is in milestone 2, but the row before is in '
+        'the skeleton: number the milestones 1, 2, 3 in the order the rows reach them, skipping none'),
     "an empty pitch": (
         planted("Hold one button and watch a box slide home: the shortest game a test can play from start to win.",
                 "<!-- One sentence: the game, and why it's fun. -->"),
@@ -154,8 +181,8 @@ class BriefCheckTest(unittest.TestCase):
         out = run_check("brief", "tests/fixtures/game_repo/design.md")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn("Brief check passed: tests/fixtures/game_repo/design.md has 1 control, "
-                      "3 published values and 4 mechanics with checks (START 1, READY 1, PROGRESS 1, "
-                      "COMPLETION 1).", out.stdout)
+                      "3 published values, 2 pieces of the world and 4 mechanics with checks (START 1, "
+                      "READY 1, PROGRESS 1, COMPLETION 1), in 1 milestone after the skeleton.", out.stdout)
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "design.md"
             bad.write_text(PLANTS["a mechanic with no check"][0], encoding="utf-8")
@@ -272,14 +299,14 @@ TESTS_PLANTS = {
         [("remove", "design.md")],
         ["no design.md: stage 2 writes its tests from the brief, so stage 1 comes first"]),
     "a brief that fails its check": (
-        [("edit", "design.md", MOVES, "| Holding `move_right` moves the box |  | PROGRESS |")],
+        [("edit", "design.md", MOVES, "| Holding `move_right` moves the box |  | PROGRESS | 1 |")],
         ["design.md doesn't pass the brief check (1 problem): run stages.py brief, and fix the brief first"]),
 }
 
 # The fixture game lacks one mechanic: moving back. Its brief gets it; tests of it must fail.
 BACK = "Holding `move_left` moves the box back"
 BACK_CONTROL = "| `move_left` | The left arrow, held | A finger or the left mouse button, held on the game's left half |"
-BACK_ROW = f"| {BACK} | `progress.x` falls once it is held | PROGRESS |"
+BACK_ROW = f"| {BACK} | `progress.x` falls once it is held | PROGRESS | 1 |"
 BACK_TEST = """extends "../.ludwright/contract/wright_test.gd"
 # Checks: Holding `move_left` moves the box back
 
@@ -456,7 +483,7 @@ class TestsFirstCheckTest(unittest.TestCase):
         self.assertIn('ludwright.json has no "pending" list: the tests-first, walking skeleton and feature loop '
                       "checks (stages 2 to 4) are skipped.", out.stdout)
         apply(repo, [("write", "design.md", GOOD), ("config", {"pending": ["tests/move_test.gd"]})] + ONE_MORE)
-        apply(repo, [("edit", "design.md", MOVES, "| Holding `move_right` moves the box |  | PROGRESS |")])
+        apply(repo, [("edit", "design.md", MOVES, "| Holding `move_right` moves the box |  | PROGRESS | 1 |")])
         out = stages(repo, "ci")
         self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
         self.assertIn("Brief check failed", out.stdout)
@@ -658,6 +685,42 @@ def boat_cat_pass(case, change=True):
     return repo
 
 
+def milestone_facts(pending):
+    """read_tests-like facts for the skill's example brief, with a test per mechanic, `pending` still pending."""
+    from tools.stages import read_brief
+    brief = read_brief((BRIEF_SKILL / "references" / "example-design.md").read_text(encoding="utf-8"))[1]
+    checks = {f"tests/t{i}_test.gd": [row["mechanic"]] for i, row in enumerate(brief["rows"])}
+    tests = [test for test in checks if test not in pending]
+    return {"brief": brief, "checks": checks, "config": {"tests": tests, "pending": list(pending)}}
+
+
+class MilestoneTest(unittest.TestCase):
+    # The example's rows: 0 START and 1 READY (skeleton); 2 and 3 slide (milestone 1); 4 and 5 fish
+    # (milestone 2); 6 win and 7 lose (milestone 3).
+    def test_a_branch_builds_one_milestone(self):
+        from tools.stages import milestone_problems
+        facts = milestone_facts(["tests/t6_test.gd", "tests/t7_test.gd"])
+        self.assertEqual(milestone_problems(facts, ["tests/t4_test.gd", "tests/t5_test.gd"]), [])
+        self.assertEqual(milestone_problems(facts, ["tests/t2_test.gd"]), [])
+
+    def test_a_branch_that_builds_two_milestones_fails(self):
+        from tools.stages import milestone_problems
+        facts = milestone_facts(["tests/t7_test.gd"])
+        problems = milestone_problems(facts, ["tests/t5_test.gd", "tests/t6_test.gd"])
+        self.assertEqual(problems, [
+            "this branch builds mechanics of milestones 2 and 3 (tests/t5_test.gd, tests/t6_test.gd): a branch builds "
+            "one milestone, so the person plays each at its gate. Put the tests of milestone 3 back in \"pending\", "
+            "with their game code, for the next branch"])
+
+    def test_a_branch_that_skips_ahead_fails(self):
+        from tools.stages import milestone_problems
+        facts = milestone_facts(["tests/t5_test.gd", "tests/t7_test.gd"])
+        problems = milestone_problems(facts, ["tests/t6_test.gd"])
+        self.assertEqual(problems, [
+            "this branch builds milestone 3 while milestone 2 is still pending (tests/t5_test.gd): the milestones are "
+            "built in their order, so finish milestone 2 first"])
+
+
 class FeatureLoopCheckTest(unittest.TestCase):
     def test_the_fixture_game_passes(self):
         # Needs Godot, like every test of stage 4. The fixture is no git repo: nothing to compare with.
@@ -668,12 +731,19 @@ class FeatureLoopCheckTest(unittest.TestCase):
                       "1 test in \"tests\" passes, nothing is pending, and no run prints an error or a warning.",
                       out.stdout)
         self.assertIn("The tests weren't compared with main's: this game repo isn't a git repo's root.", out.stdout)
+        self.assertIn("Milestone 1 of 1, the last, is built: the person plays the whole game at its gate, and someone "
+                      "who hasn't played it before plays it too.", out.stdout)
         card = out.stdout.split("The brief, line by line, for the handover card:\n", 1)[1].splitlines()
         self.assertEqual(card, [
             "- built: The game boots and shows its title",
             "- built: The title gives way to play",
             "- built: Holding `move_right` moves the box",
             "- built: Reaching the goal wins",
+            "- not assessed: The world: Camera: fixed: the whole track fits on the screen.",
+            "- not assessed: The world: Floor: A grey strip the box slides along, 20 pixels high; Along the bottom, "
+            "the whole width",
+            "- not assessed: The world: Goal: A darker grey square the box stops at; 300 pixels to the right of where "
+            "the box starts",
             "- not assessed: Keep: The box's speed, 200 pixels a second, and the goal's distance, 300 pixels: the "
             "fixture's tests count on them.",
         ])
@@ -689,6 +759,8 @@ class FeatureLoopCheckTest(unittest.TestCase):
                       "4 tests in \"tests\" pass, the 4 pending tests fail as they should, and no run prints an error "
                       "or a warning.", out.stdout)
         self.assertIn("The tests are as main has them.", out.stdout)
+        self.assertIn("Milestone 1 of 3 is built: the person plays it at its gate. Milestone 2 comes next, on a "
+                      "branch of its own.", out.stdout)
         for name in BOAT_CAT_PASS:
             self.assertIn(f"- tests/{name}_test.gd: PASS", out.stdout)
         card = out.stdout.split("The brief, line by line, for the handover card:\n", 1)[1].splitlines()
@@ -701,6 +773,14 @@ class FeatureLoopCheckTest(unittest.TestCase):
             "- missing: A fish that lands away from the cat is missed",
             "- missing: Catching 20 fish wins",
             "- missing: Missing 3 fish loses",
+            "- not assessed: The world: Camera: fixed: the boat and the sea around it fill the screen, 640 by 360. "
+            "*(guessed)*",
+            "- not assessed: The world: Sea: A blue-grey band, the whole width; The bottom third of the screen",
+            "- not assessed: The world: Boat: A grey deck the cat slides along, 560 pixels long; On the sea, from 40 "
+            "to 600",
+            "- not assessed: The world: Cat: A grey square, 40 pixels; On the deck, at 320 to start",
+            "- not assessed: The world: Fish's shadow: A dark ellipse where the next fish will land; On the sea beside "
+            "the deck, at `progress.fish_x`",
             "- not assessed: Keep: Three missed fish and it's game over *(you said)*: `progress.misses` ends it at 3.",
             "- not assessed: Keep: Twenty fish to win *(answer 1)*: `progress.to_win` is 20.",
             "- not assessed: Avoid: A timer *(answer 6)*.",

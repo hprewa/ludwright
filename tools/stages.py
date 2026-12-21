@@ -95,7 +95,7 @@ from pathlib import Path
 
 LUDWRIGHT = Path(__file__).resolve().parent.parent
 CHECKPOINTS = ["START", "READY", "PROGRESS", "COMPLETION"]
-SECTIONS = ["In your words", "Pitch", "Core loop", "First minute", "Challenge", "Controls", "Win and lose",
+SECTIONS = ["In your words", "Pitch", "Core loop", "First minute", "Challenge", "The world", "Controls", "Win and lose",
             "Published state", "Mechanics and their checks", "Keep", "Avoid", "Out of scope"]
 MAY_BE_EMPTY = {"Keep", "Avoid"}
 STATE_NAMES = ("screen", "session_active", "input_enabled", "controls")
@@ -154,7 +154,26 @@ def read_brief(text):
         elif not bodies[name] and name not in MAY_BE_EMPTY:
             problems.append(f'"## {name}" is empty' + (": name at least one thing this game won't do"
                                                         if name == "Out of scope" else ""))
-    facts = {"controls": [], "values": 0, "declared": set(), "rows": [], "checkpoints": {c: 0 for c in CHECKPOINTS}}
+    facts = {"controls": [], "values": 0, "declared": set(), "rows": [], "checkpoints": {c: 0 for c in CHECKPOINTS},
+             "pieces": 0, "milestones": 0}
+
+    world = bodies.get("The world")
+    if world:
+        if not re.search(r"^- Camera:\s*\S", world, re.M):
+            problems.append('"## The world" needs a "- Camera:" line: how the view follows the player, or "fixed"')
+        rows = table(world)
+        if not rows:
+            problems.append('"## The world" has no table: one row per piece of the space, in grey boxes')
+        for i, row in enumerate(rows or [], 1):
+            piece = row[0] if row else ""
+            where = f"The world, row {i}" + (f" ({piece})" if piece else "")
+            if not piece:
+                problems.append(f"{where}: name the piece, such as Floor or Wall")
+            if len(row) < 2 or not row[1]:
+                problems.append(f"{where}: say what it is in grey boxes: its shape and size")
+            if len(row) < 3 or not row[2]:
+                problems.append(f"{where}: say where it is")
+        facts["pieces"] = len(rows or [])
 
     controls = facts["controls"]
     if bodies.get("Controls"):
@@ -222,13 +241,14 @@ def read_brief(text):
         if rows is None:
             problems.append('"## Mechanics and their checks" has no table: one row per mechanic, with its '
                             'check and its checkpoint')
-        named, furthest = set(), 0
+        named, furthest, milestone = set(), 0, 0
         for i, row in enumerate(rows or [], 1):
             where = f"Mechanics and their checks, row {i}" + (f' ("{row[0]}")' if row[0] else "")
-            if len(row) != 3:
-                problems.append(f"{where}: it needs three cells: the mechanic, its check and its checkpoint")
+            if len(row) != 4:
+                problems.append(f"{where}: it needs four cells: the mechanic, its check, its checkpoint and its "
+                                "milestone")
                 continue
-            mechanic, check, checkpoint = row
+            mechanic, check, checkpoint, built_in = row
             spans = [span.strip() for span in CODE.findall(check)]
             named |= {span.strip() for span in CODE.findall(mechanic)} | set(spans)
             if not mechanic:
@@ -248,15 +268,38 @@ def read_brief(text):
                                 'COMPLETION')
                 continue
             facts["checkpoints"][checkpoint] += 1
+            if built_in == "skeleton":
+                number = 0
+                if checkpoint == "COMPLETION":
+                    problems.append(f"{where}: a COMPLETION row is built in a milestone, after the skeleton: write its "
+                                    "number")
+            elif re.fullmatch(r"[1-9][0-9]*", built_in):
+                number = int(built_in)
+                if checkpoint in SKELETON:
+                    problems.append(f"{where}: START and READY rows are the walking skeleton's: write \"skeleton\" as "
+                                    "their milestone")
+            else:
+                problems.append(f'{where}: "{built_in}" isn\'t a milestone: write "skeleton", or a milestone\'s number, '
+                                "1 and up")
+                number = milestone
+            if number not in (milestone, milestone + 1) and number > milestone:
+                before = "the skeleton" if milestone == 0 else f"milestone {milestone}"
+                problems.append(f"{where}: it is in milestone {number}, but the row before is in {before}: number the "
+                                "milestones 1, 2, 3 in the order the rows reach them, skipping none")
+            elif number < milestone:
+                problems.append(f"{where}: it is in {'the skeleton' if number == 0 else f'milestone {number}'}, after "
+                                f"a row in milestone {milestone}: list the rows in the order they are built")
+            milestone = max(milestone, number)
             # What a test of this mechanic must look at, and press.
             values = {f"progress.{key}" for span in spans for key in PROGRESS_VALUE.findall(span)}
             values |= {field for span in spans for field in STATE_FIELD.findall(PROGRESS_VALUE.sub("", span))}
-            facts["rows"].append({"mechanic": mechanic, "checkpoint": checkpoint, "values": values,
+            facts["rows"].append({"mechanic": mechanic, "checkpoint": checkpoint, "values": values, "milestone": number,
                                   "controls": {span.strip() for span in CODE.findall(mechanic + check)} & set(controls)})
             if CHECKPOINTS.index(checkpoint) < furthest:
                 problems.append(f"{where}: a {checkpoint} row comes after a {CHECKPOINTS[furthest]} row; list "
                                 "the rows in the order a game reaches them")
             furthest = max(furthest, CHECKPOINTS.index(checkpoint))
+        facts["milestones"] = milestone
         if rows is not None:
             problems += [f"Mechanics and their checks has no {c} row"
                          for c in CHECKPOINTS if not facts["checkpoints"][c]]
@@ -283,8 +326,9 @@ def check_brief(path):
         return 1
     counts = ", ".join(f"{c} {n}" for c, n in facts["checkpoints"].items())
     print(f"Brief check passed: {path} has {plural(len(facts['controls']), 'control')}, "
-          f"{plural(facts['values'], 'published value')} and {plural(len(facts['rows']), 'mechanic')} "
-          f"with checks ({counts}).")
+          f"{plural(facts['values'], 'published value')}, {plural(facts['pieces'], 'piece')} of the world and "
+          f"{plural(len(facts['rows']), 'mechanic')} with checks ({counts}), in "
+          f"{plural(facts['milestones'], 'milestone')} after the skeleton.")
     return 0
 
 
@@ -855,6 +899,63 @@ def items(body):
     return [item for item in out if not re.match(r"none\b", item, re.I)]
 
 
+def milestones_of(facts, tests):
+    """The milestones (after the skeleton's, 0) of the mechanics the tests check."""
+    rows = {row["mechanic"]: row["milestone"] for row in facts["brief"]["rows"]}
+    return {rows[m] for test in tests for m in facts["checks"].get(test, []) if rows.get(m)}
+
+
+def milestone_problems(facts, new):
+    """Why the tests a branch moves into "tests", `new`, aren't one milestone, the next: a branch builds a
+    milestone, and the person plays it at its gate."""
+    built = milestones_of(facts, new)
+    if len(built) > 1:
+        *first, last = sorted(built)
+        return [f"this branch builds mechanics of milestones {', '.join(map(str, first))} and {last} ({', '.join(new)}): "
+                f"a branch builds one milestone, so the person plays each at its gate. Put the tests of milestone "
+                f"{', '.join(str(m) for m in sorted(built)[1:])} back in \"pending\", with their game code, for the next "
+                "branch"]
+    if not built:
+        return []
+    (building,) = built
+    pending = facts["config"]["pending"]
+    earlier = [test for test in pending if any(m < building for m in milestones_of(facts, [test]))]
+    if earlier:
+        waiting = min(m for test in earlier for m in milestones_of(facts, [test]))
+        return [f"this branch builds milestone {building} while milestone {waiting} is still pending "
+                f"({', '.join(earlier)}): the milestones are built in their order, so finish milestone {waiting} first"]
+    return []
+
+
+def milestone_note(facts):
+    """Where the milestones stand, for the card: the one being built, and whether its gate has come."""
+    total = facts["brief"]["milestones"]
+    built = milestones_of(facts, facts["config"]["tests"])
+    if not built or not total:
+        return "No milestone is built yet: milestone 1 comes next." if total else None
+    current = max(built)
+    rows = [row for row in facts["brief"]["rows"] if row["milestone"] == current]
+    done = [row for row in rows if any(row["mechanic"] in facts["checks"].get(test, []) for test in facts["config"]["tests"])]
+    if len(done) < len(rows):
+        return (f"Milestone {current} of {total} has {len(done)} of its {len(rows)} mechanics built: its gate waits for "
+                "the rest, on this branch.")
+    if current == total:
+        return (f"Milestone {total} of {total}, the last, is built: the person plays the whole game at its gate, and "
+                "someone who hasn't played it before plays it too.")
+    return (f"Milestone {current} of {total} is built: the person plays it at its gate. Milestone {current + 1} comes "
+            "next, on a branch of its own.")
+
+
+def world_lines(body):
+    """The world's camera and pieces, as the card marks them: not assessed until the person has seen them."""
+    lines = [f"not assessed: The world: Camera: {m.group(1).strip()}"
+             for m in re.finditer(r"^- Camera:\s*(.+)$", COMMENT.sub("", body or ""), re.M)]
+    for row in table(body or "") or []:
+        if len(row) >= 3:
+            lines.append(f"not assessed: The world: {row[0]}: {row[1]}; {row[2]}")
+    return lines
+
+
 def card_lines(repo, facts, runs, compared):
     """Each line of the brief, marked for the handover card: "built: <mechanic>", and so on."""
     config, checks = facts["config"], facts["checks"]
@@ -873,6 +974,7 @@ def card_lines(repo, facts, runs, compared):
         else:
             lines.append(f"not assessed: {mechanic} (no test checks it)")
     bodies = sections((repo / "design.md").read_text(encoding="utf-8"))[0]
+    lines += world_lines(bodies.get("The world"))
     for name in ("Keep", "Avoid"):
         lines += [f"not assessed: {name}: {item}" for item in items(bodies.get(name))]
     return lines
@@ -895,6 +997,8 @@ def check_features(path):
         edited = None if isinstance(compared, str) else main_problem(compared)
         if edited:
             problems.append(edited)
+        if not isinstance(compared, str):
+            problems += milestone_problems(facts, [test for test in config["tests"] if test not in compared["listed"]])
     lines = card_lines(repo, facts, runs, compared) if runs else []
     if problems:
         print(f"Feature loop check failed: {plural(len(problems), 'problem')}:")
@@ -910,6 +1014,9 @@ def check_features(path):
               f"\"tests\" pass{'es' if listed == 1 else ''}, {rest}, and no run prints an error or a warning.")
     if compared is not None and not edited:
         print(main_note(compared))
+    note = milestone_note(facts) if config and not problems else None
+    if note:
+        print(note)
     passing = [test for test in config["tests"] if runs.get(test, {}).get("verdict") == "PASS"] if config else []
     if passing:
         print('Passing, in "tests":')

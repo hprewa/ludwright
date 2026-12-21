@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.conductor import (brief_lines, branch_name, dev_url, handover, is_prod_job, next_step, parse_progress,
+from tools.conductor import (brief_lines, branch_name, milestone_line, dev_url, handover, is_prod_job, next_step, parse_progress,
                              person_of, repo_from_url, waiting_on)
 
 REPO = Path(__file__).resolve().parent.parent
@@ -128,6 +128,7 @@ class ConductorTest(unittest.TestCase):
             "Feature loop check passed: 4 of design.md's 8 mechanics are built.",
             "Passing, in \"tests\":",
             "- tests/title_test.gd: PASS",
+            "Milestone 1 of 3 is built: the person plays it at its gate. Milestone 2 comes next, on a branch of its own.",
             "The brief, line by line, for the handover card:",
             "- built: The game boots and shows its title",
             "- built: Holding `move_right` slides the cat right (new in this step)",
@@ -147,6 +148,13 @@ class ConductorTest(unittest.TestCase):
         self.assertIn("| Holding `move_right` slides the cat right (new in this step) | built |", card)
         self.assertIn("| Avoid: A timer \\| a clock *(answer 6)*. | not assessed |", card)
         self.assertIn("| the right arrow | built |", card)
+        # The milestone's line goes on the card, above "Not yet played by a person".
+        self.assertEqual(milestone_line(log), "Milestone 1 of 3 is built: the person plays it at its gate. "
+                                              "Milestone 2 comes next, on a branch of its own.")
+        self.assertIsNone(milestone_line("Feature loop check passed"))
+        card = handover(step, "https://pr/1", "https://dev/", [], brief_lines(log), milestone=milestone_line(log))
+        self.assertIn("\n\nMilestone 1 of 3 is built: the person plays it at its gate. Milestone 2 comes next, on a "
+                      "branch of its own.\n\nNot yet played by a person.", card)
 
     def test_handover_refuses_an_unknown_mark(self):
         step = next_step(parse_progress(SAMPLE))

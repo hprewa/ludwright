@@ -38,6 +38,7 @@ MARKS = ("built", "missing", "broken", "not assessed")
 # The brief's lines, marked, as the feature loop check (tools/stages.py) prints them under this line.
 CARD = "The brief, line by line, for the handover card:"
 MARKED = re.compile(r"^- (" + "|".join(MARKS) + r"): (.+)$")
+MILESTONE = re.compile(r"^(Milestone \d+ of \d+\b|No milestone is built yet)")
 LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ")  # before each line of a job's log
 
 
@@ -128,7 +129,7 @@ def game_config():
         sys.exit(str(e))
 
 
-def handover(step, pr_url, dev, ci, lines, itch=None, evaluator=None):
+def handover(step, pr_url, dev, ci, lines, itch=None, evaluator=None, milestone=None):
     """The message posted when a step is ready. `lines` are 'mark: text', mark one of MARKS.
     `dev` is the dev link, None in a repo with no game; `itch` the prod page, if any;
     `evaluator` the run's page in the evaluator, in a game repo."""
@@ -148,6 +149,8 @@ def handover(step, pr_url, dev, ci, lines, itch=None, evaluator=None):
         cell = text.strip().replace("|", "\\|")  # a | of its own would end the cell
         out.append(f"| {cell} | {mark} |")
     approval = "Merging the pull request is your approval" + (f": it publishes prod to {itch}." if itch else ".")
+    if milestone:
+        out += ["", milestone]
     if dev:
         out += ["", "Not yet played by a person.", "", f"Play the dev build. {approval}"]
     else:
@@ -168,6 +171,16 @@ def brief_lines(log):
             if m:
                 lines.append(f"{m[1]}: {m[2]}")
     return lines
+
+
+def milestone_line(log):
+    """The line the feature loop check printed in a CI job's log saying where the milestones stand, or None."""
+    found = None
+    for line in log.splitlines():
+        line = LOG_TIME.sub("", line)
+        if MILESTONE.match(line):
+            found = line
+    return found
 
 
 # ---------- git and gh
@@ -210,11 +223,11 @@ def run_jobs(repo, run):
     return [(j["name"], j["conclusion"] or j["status"]) for j in jobs]
 
 
-def run_brief_lines(repo, run):
-    """The brief's lines the stage check marked in the run's tests job (the game workflow's), once it ran."""
+def tests_log(repo, run):
+    """The log of the run's tests job (the game workflow's), where the stage check prints, once it ran."""
     jobs = gh(f"repos/{repo}/actions/runs/{run['id']}/jobs")["jobs"]
     tests = next((j for j in jobs if j["name"].split(" / ")[-1] == "tests" and j["conclusion"]), None)
-    return brief_lines(sh("gh", "api", f"repos/{repo}/actions/jobs/{tests['id']}/logs", check=False)) if tests else []
+    return sh("gh", "api", f"repos/{repo}/actions/jobs/{tests['id']}/logs", check=False) if tests else ""
 
 
 # ---------- commands
@@ -275,10 +288,12 @@ def cmd_handover(args):
         sys.exit(f"No step {args.step} in PROGRESS.md." if args.step else "No open step of ours: see `next`.")
     pr = open_pr(repo, branch)
     run = latest_run(repo, branch)
-    lines = (run_brief_lines(repo, run) if game and run else []) + args.line
+    log = tests_log(repo, run) if game and run else ""
+    lines = brief_lines(log) + args.line
     print(handover(step, pr["html_url"] if pr else "none open", dev_url(repo, branch) if game else None,
                    run_jobs(repo, run) if run else [], lines, itch=game["page"] if game else None,
-                   evaluator=evaluator_url(repo, run["id"]) if game and run else None))
+                   evaluator=evaluator_url(repo, run["id"]) if game and run else None,
+                   milestone=milestone_line(log)))
 
 
 def cmd_prod(args):

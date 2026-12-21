@@ -32,7 +32,7 @@ read its `SKILL.md`, and follow it. Every step goes through the conductor.
 | `brief` | Stage 1: design.md, the game's one-page brief |
 | `tests-first` | Stage 2: a test and its web twin for each mechanic, before it's built |
 | `walking-skeleton` | Stage 3: the game's first code |
-| `feature-loop` | Stage 4: one mechanic a step |
+| `feature-loop` | Stage 4: one milestone a step, a commit per mechanic |
 
 ## Project files
 

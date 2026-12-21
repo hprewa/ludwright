@@ -2,11 +2,12 @@
 
 ## What it is
 
-Stage 4 of a game, one pass for each mechanic. The feature-loop skill
-(`.agents/skills/feature-loop/`) takes the next test still pending, makes the smallest change to the
-game that passes it, and moves it into `tests`. `tools/stages.py feature-loop` checks the pass:
+Stage 4 of a game, one step for each milestone of the brief, one pass for each mechanic in it. The
+feature-loop skill (`.agents/skills/feature-loop/`) takes the milestone's tests still pending, one
+at a time, makes the smallest change to the game that passes each, in a commit of its own, and
+moves it into `tests`; you play the milestone once. `tools/stages.py feature-loop` checks the pass:
 everything the walking skeleton check needs, every test in `tests` passing, no error or warning in
-any run, and the tests as main has them. Then it marks each line of the brief built, missing, broken
+any run, the tests as main has them, and one milestone on the branch, the next. Then it marks each line of the brief built, missing, broken
 or not assessed, and the conductor puts those marks on the handover card.
 
 ## Why it's there

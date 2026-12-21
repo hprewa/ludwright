@@ -21,7 +21,7 @@ there, with the repo's names filled in.
 
 ## Reads and writes
 
-- Reads: this skill and its handoffs; SPEC.md's "Developer choices", for the nine choices and
+- Reads: this skill and its handoffs; SPEC.md's "Developer choices", for the nine choices ludwright.json takes and
   their defaults; and Ludwright's starter, `.ludwright/tests/fixtures/starter/`, the files
   `onboard.py files` writes, filled in with the game's names.
 - Writes: on GitHub, the game's repo (public), its `gh-pages` branch, its Pages setting and
@@ -37,7 +37,7 @@ or they ask for short answers:
 - At the start, say in a few lines what onboarding sets up and why: a repo, where the game's code
   and its history live; dev builds, a playable copy of each change on a web page of its own, to
   try before it joins the game; the itch.io page, where players play it; and the loop that joins
-  them, in which every change waits for their approval. It takes about an hour, much of it
+  them, in which every change waits for their approval. It takes about two hours, much of it
   waiting for builds.
 - Each piece as you set it up: what it is, why it's there, how to see it work, and what their
   part is. GitHub Pages, for one: "a free web host that comes with every public repo; CI puts a
@@ -63,10 +63,13 @@ one-line meaning the first time.
      the licence and the commits. Their GitHub username shows on everything too: if it is their
      real name, say so, and that GitHub lets them change it, as handoff "Make a GitHub account"
      says. It's their choice.
-   - The game's working name, which can change later ("Boat Cat"), and the repo's name, made
-     from it in lowercase with hyphens (boat-cat). For a first game with no idea yet, "Hello
+   - The game's working name, which can change later ("Moon Garden"), and the repo's name, made
+     from it in lowercase with hyphens (moon-garden). Their own idea's name, not one from
+     Ludwright's examples: those are there to show the stages' shape, and a game made from one
+     has half its answers in front of the agent. For a first game with no idea yet, "Hello
      world" will do: stage 1 finds the idea.
-   - The developer choices: show the nine from SPEC.md's "Developer choices", each with its
+   - The developer choices: show the nine that ludwright.json takes, from SPEC.md's "Developer choices" (its table also
+     lists Live ops and Share fingerprints, which come later, as the note under it says), each with its
      default and a line on what it does. Ask only about Guidance: "explain every block" (the
      default) or "brief", for someone who knows the blocks. The others keep their defaults
      unless they ask; `onboard.py files` refuses an option Ludwright can't make yet, and says

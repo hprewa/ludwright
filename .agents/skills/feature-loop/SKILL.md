@@ -1,15 +1,19 @@
 ---
 name: feature-loop
-description: "Stage 4 of making a game with Ludwright, repeated once for every mechanic: take the next pending test, make the smallest change to the game that passes it, keep every earlier test passing with no error or warning in any run, never edit a test, and hand over a card that marks each line of the brief built, missing, broken or not assessed. Use once the walking skeleton is approved, or when someone asks for a game's next mechanic or feature."
+description: "Stage 4 of making a game with Ludwright, repeated once for every milestone of the brief: on one branch, for each of the milestone's pending tests in turn, make the smallest change to the game that passes it, in a commit of its own, keep every earlier test passing with no error or warning in any run, never edit a test, and hand over a card that marks each line of the brief built, missing, broken or not assessed. Use once the walking skeleton is approved, or when someone asks for a game's next mechanic or feature."
 license: "MIT. Parts are adapted from Claude Code Game Studios, also MIT; CREDITS.md has its notice"
 ---
 
 # Stage 4: Feature loop
 
 The fourth stage of every game (SPEC.md, "The process, end to end"), and the one that repeats: once
-for every mechanic, until no test is pending. Each pass is one step: the next failing test, the
-smallest change to the game that passes it, and a dev build the person plays before they merge it.
-Small passes keep every change easy to see, to test and to undo, and the game playable after each.
+for every milestone of the brief, until no test is pending. Each step is one milestone, on one
+branch: for each of its pending tests in turn, the smallest change to the game that passes it, in a
+commit of its own, with every earlier test still passing; then one dev build the person plays
+before they merge it. Small passes keep every change easy to see, to test and to undo; a gate per
+milestone, not per mechanic, keeps the person's turns to the moments there is something new to
+play. Boat Cat's first real run (Ludwright's step 5.6) took ten pull requests for ten mechanics, one
+gate each, which is too many turns for a bigger game.
 
 In a game repo, Ludwright sits in `.ludwright/` at the commit the game pins, so this skill's files
 are under `.ludwright/.agents/skills/feature-loop/`.
@@ -49,9 +53,11 @@ Use plain words, and give any game-making word a one-line meaning the first time
 1. **Start where the last pass left off.** `python3 .ludwright/tools/stages.py feature-loop` must
    pass at the step's start: it lists the pending tests, each with the checkpoint it fails at. If
    nothing is pending, every mechanic is built and stage 4 is done: say so.
-2. **Pick the next failing test**: the first pending test in the order of design.md's mechanics,
-   unless the person names another. One pass builds one mechanic. If two can't be built apart, say
-   so, and build both in the pass, each test moving when it passes.
+2. **Pick the milestone**: the first whose tests are still pending, in design.md's order (its
+   mechanics' last cell), unless the person names another. Its pending tests are this step's, in
+   the brief's order, one pass each: steps 3 to 6 for each, a commit after each pass. The check
+   fails a branch that builds mechanics of two milestones, or a later milestone before an earlier
+   one is done. If the person asks for a mechanic at a time, give them that.
 3. **Read the test and where it fails.** Its plan, the checkpoint it fails at and why (the check
    says, as in "the game publishes no key for control move_right"), and its twin: the same plan in
    a browser, with the key and, on a phone, by touch. Never edit either. If the test can't pass
@@ -61,16 +67,21 @@ Use plain words, and give any game-making word a one-line meaning the first time
    with the brief's values (a value a Keep line names stays as it says), and each control by its
    key and its touch or mouse way from Controls, since the web twin plays it on a phone too. Nothing
    else: no other mechanic, no art, sound or polish (those come in stage 5), and nothing an earlier
-   test counts on.
+   test counts on. A hit is what the person sees: when things touch, the game uses the sizes they
+   are drawn at, from the brief's world, so a rock that grazes the boat on screen costs a life (in
+   Boat Cat's run, a hit area narrower than the boat let grazes through, and the tests, reading the
+   same numbers, couldn't tell).
 5. **Run the test, then move it.** `python3 .ludwright/runner/run.py tests/<name>_test.gd --project
    game` (with the game's folder) until it passes; then move it from `"pending"` to `"tests"`, and
    its twin from nowhere to `"web_tests"`. A pending test that passes now besides moves too: say so.
 6. **Run the check** (below) until it passes, and `python3 .ludwright/tools/game.py test`, which
-   runs every test in `"tests"` the way CI does.
+   runs every test in `"tests"` the way CI does. Commit the pass, then start the milestone's next
+   pending test at step 3, until none of the milestone's is left.
 7. **Ship the step** the conductor's way (`.ludwright/.agents/skills/conductor/SKILL.md`): commit,
    push, the pull request, and green CI, which plays the twins in a browser and publishes the dev
    build.
-8. **Hand it over** (the gate, below), and stop. The next pass starts when the person asks for it.
+8. **Hand it over** (the gate, below), and stop. The next milestone starts when the person asks
+   for it.
 
 **Boat Cat's first pass**, the example. After the skeleton, the first pending test in the brief's
 order is `slide_right_test.gd`, for "Holding `move_right` slides the cat right". It fails at
@@ -117,21 +128,27 @@ skeleton is the loop's first pass. In Ludwright's own repo, the command is
 
 ## The gate
 
-The person plays the new mechanic: stage 4's human check. Post the handover card with
+The person plays the milestone: stage 4's human check, once a milestone. Post the handover card with
 `python3 .ludwright/tools/conductor.py handover`: the dev link, the pull request, CI, and a row for
 each line of the brief, marked built, missing, broken or not assessed, as the check in CI's run
-marked them, ending "Not yet played by a person". Add a `--line` for anything else the person
+marked them, then where the milestones stand ("Milestone 2 of 3 is built: ..."), ending "Not yet
+played by a person". Add a `--line` for anything else the person
 should know, such as a value the brief didn't give and you chose. Ask: "Play the dev build and try
-<the new mechanic, in the brief's words>. Does it work the way you pictured? Say what's off, or
-approve it." A fix they ask for goes on the same branch, checked again. Their merge is the approval.
+<the milestone's mechanics, in the brief's words>. Does it work the way you pictured? Say what's
+off, or approve it."
+
+The last milestone's gate is the fun gate (SPEC.md's chronology, step 8): the whole game, played
+with grey boxes. Besides the person, someone who hasn't seen the game plays it, because whoever
+makes a game can't see it fresh: give the person handoff "Have someone new play it" from
+`references/handoffs.md`, and put what they report in the step's record. A fix they ask for goes on the same branch, checked again. Their merge is the approval.
 With nobody to ask, as in a bench run, the card stays "Not yet played by a person".
 
 ## Credit
 
 Steps 2 to 8 adapt Claude Code Game Studios' prototype skill (at abc0de7): its one feature a
-sitting, and its handover card, which marks every line of the brief built, missing, broken or not
+pass, and its handover card, which marks every line of the brief built, missing, broken or not
 assessed and ends "Not yet played by a person". Both are MIT-licensed; CREDITS.md says what came
 from where, and has the licence notice. Ludwright's changes: the next feature is the next pending
 test, written and approved in stage 2, not one named in the sitting; the check, not a replay and a
-screenshot, says when it's done; the builder never writes or edits a test; and each pass is a step
-with its own branch, dev build and merge.
+screenshot, says when it's done; the builder never writes or edits a test; and each milestone is a
+step with its own branch, dev build and merge.

@@ -5,7 +5,7 @@ Run from the root of a clone of the game's new repo (public, made on GitHub with
 Ludwright cloned into .ludwright/ inside it. The onboarding skill (.agents/skills/onboarding/SKILL.md)
 says when to run which, and hands off to the person what only they can do.
 
-    python3 .ludwright/tools/onboard.py files --name "Boat Cat" --person pixelfox [--choice NAME=OPTION ...]
+    python3 .ludwright/tools/onboard.py files --name "Moon Garden" --person pixelfox [--choice NAME=OPTION ...]
                                        [--licence MIT|none]
         the repo's first files, from Ludwright's starter (tests/fixtures/starter/): the project files,
         ludwright.json with the person and their developer choices (each at its default unless
@@ -165,7 +165,7 @@ def render(source, target, values, name, person, choices):
 def cmd_files(args):
     repo = game_repo()
     if not NAME.match(args.name) or args.name != args.name.strip():
-        fail(f'--name is the game\'s name, on one line, as players will see it, without " or \\: like "Boat Cat", '
+        fail(f'--name is the game\'s name, on one line, as players will see it, without " or \\: like "Moon Garden", '
              f"not {args.name!r}")
     choices = {name: options[0] for name, (options, _) in CHOICES.items()}
     for pair in args.choice:
@@ -418,7 +418,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     files = sub.add_parser("files", help="the repo's first files, from Ludwright's starter")
-    files.add_argument("--name", required=True, help='the game\'s working name, as players will see it: "Boat Cat"')
+    files.add_argument("--name", required=True, help='the game\'s working name, as players will see it: "Moon Garden"')
     files.add_argument("--person", required=True, help="the handle of the person who makes the game: not a real name")
     files.add_argument("--choice", action="append", default=[], metavar="NAME=OPTION",
                        help="a developer choice that isn't its default, like guidance=brief")

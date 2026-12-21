@@ -34,7 +34,7 @@ A weak scaffold is many stages stubbed out with nothing really working end to en
 1. **Tests before agents.** The benchmark harness and hidden tests exist before any agent code. Every later part is measured, not eyeballed.
 2. **The engine decides, the LLM explains.** Pass or fail comes from Godot runs and its error log. An agent saying “done” counts for nothing.
 3. **Walking skeleton first.** The smallest full loop (idea, project, run, test, report) works before any stage gets more detailed.
-4. **One change per step.** Each step adds one mechanic, comes with its own test, and must keep every earlier test passing.
+4. **One change per pass.** Each pass adds one mechanic, comes with its own test, and must keep every earlier test passing. A step, which the person plays and approves, is a milestone: a few passes that together make something new to play.
 5. **State lives in files.** Each stage reads and writes named files (design doc, test scripts, results). Nothing important exists only in a chat.
 6. **A test must fail first.** A new test is shown failing on a broken or missing feature before it’s trusted, so a test that always passes gets caught.
 7. **Pinned versions.** Godot 4.8, plus the model and tool versions, are recorded with every run so results can be repeated.
@@ -42,7 +42,7 @@ A weak scaffold is many stages stubbed out with nothing really working end to en
 
 ## The process, end to end
 
-A game moves through seven stages. Each stage ends with a running build, an automatic check and a human gate. Stage 4 repeats once for every mechanic. Stage 7 starts at a game's first public release (a demo counts) and runs as long as people play it. A person new to Ludwright goes through onboarding (stage 0) once, before their first game.
+A game moves through seven stages. Each stage ends with a running build, an automatic check and a human gate. Stage 4 repeats once for every milestone of the brief. Stage 7 starts at a game's first public release (a demo counts) and runs as long as people play it. A person new to Ludwright goes through onboarding (stage 0) once, before their first game.
 
 ```mermaid
 flowchart LR
@@ -53,14 +53,14 @@ flowchart LR
   L -->|next fix| L
 ```
 
-Stages 1 to 3 run once. Stage 4 runs once for every mechanic until all the tests in the design pass.
+Stages 1 to 3 run once. Stage 4 runs once for every milestone, a commit per mechanic, until all the tests in the design pass.
 
 | Stage | Reads | Writes | Automatic check | Human check |
 | --- | --- | --- | --- | --- |
-| 1 Brief | The idea, in plain words | design.md: core loop, controls, win and lose, list of mechanics | Every mechanic has an observable check written next to it | Approve the design |
+| 1 Brief | The idea, in plain words | design.md: core loop, the world in grey boxes and its camera, controls, win and lose, list of mechanics in milestones | Every mechanic has an observable check written next to it | Approve the design |
 | 2 Tests first | design.md | tests/: one headless test script per mechanic | Tests run, and fail because the feature is missing | Tests match the design |
-| 3 Walking skeleton | design.md, tests/ | Godot project, main scene, player, one input | Boots headless with 0 errors; skeleton tests pass | Play it for 30 seconds |
-| 4 Feature loop | Next failing test | The smallest code change for that mechanic | That test passes; all earlier tests still pass; no new errors or warnings | Play the new mechanic |
+| 3 Walking skeleton | design.md, tests/ | Godot project, main scene, the world in grey boxes and its camera, player, one input | Boots headless with 0 errors; skeleton tests pass | Play it for 30 seconds |
+| 4 Feature loop | The next milestone's failing tests | For each, the smallest code change for its mechanic, a commit each | Each test passes; all earlier tests still pass; no new errors or warnings; one milestone a branch | Play the milestone; at the last, someone new plays it too |
 | 5 Feel and content | Working game | A vertical slice first, then sprites, animation, levels, save, settings, sound and tuning values | All tests still pass | The slice, then notes from people new to the game |
 | 6 Release | Finished game | Web export, credits, age rating and privacy page | Export runs; the test suite passes on the exported build | Someone else plays it |
 | 7 Live | The released build's crash reports, errors, analytics, feedback and reviews, collected only with the player's consent | Issues, tests that reproduce each bug, fixes, patches | Each fix: a test that reproduced the bug failed first; every check green; a staged rollout; automatic rollback if crashes rise | Approve each fix by merging; read the weekly report |
@@ -113,13 +113,13 @@ A game goes through 28 steps in five phases. Each step goes once through the del
 | # | Phase | Step | Area | Automatic checks (CI) | You approve on the dev build |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Concept | Pitch in one paragraph | Design | File exists, fits the template | The idea |
-| 2 | Concept | Core loop, controls, win and lose | Design | Every mechanic has a check written next to it | design.md |
+| 2 | Concept | Core loop, the world in grey boxes and its camera, controls, win and lose, milestones | Design | Every mechanic has a check written next to it | design.md |
 | 3 | Concept | Style guide: look, palette, size, references | Art | Palette file valid; references licensed | Mood board page |
 | 4 | Concept | Scope cut: must-have list | Production | Feature count under the cap | The list |
 | 5 | Prototype | Tests for every mechanic | QA | Tests run and fail for the right reason | Tests match the design |
-| 6 | Prototype | Walking skeleton | Code | Boots headless, 0 errors | Runs in the browser |
-| 7 | Prototype | Mechanics, one per pass | Code | That test passes; all earlier tests pass | Play the new mechanic |
-| 8 | Prototype | Fun gate | Design | All mechanic tests green | Is it fun with boxes? If not, back to step 2 |
+| 6 | Prototype | Walking skeleton, in the grey-box world | Code | Boots headless, 0 errors | Runs in the browser |
+| 7 | Prototype | Mechanics, a milestone a step, one per pass | Code | Each test passes; all earlier tests pass | Play the milestone |
+| 8 | Prototype | Fun gate | Design | All mechanic tests green | Is it fun with boxes, for you and for someone new? If not, back to step 2 |
 | 9 | Production | Character design sheet | Art | Sizes and palette match the style guide | The look |
 | 10 | Production | Character rig and animation states | Animation | The right state plays for each input | Movement feels right |
 | 11 | Production | Environment kits and scene assembly | Art | Palette and size lint; tile edges line up | The world look |
