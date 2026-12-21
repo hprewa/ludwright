@@ -23,11 +23,14 @@ name: game
 #           plants.json, that they catch every planted bug (tools/plant.py check); then
 #           the stage checks that apply (tools/stages.py ci), which report even when the
 #           tests failed: the brief check once the game has a design.md, then the check
-#           of the furthest stage the game has reached, which holds the earlier one's:
+#           of the furthest stage the game has reached, which holds the earlier ones':
 #           once ludwright.json has a "pending" list, the tests-first check, which runs
 #           each pending test and needs it to fail at a checkpoint; once a test of a START
-#           or READY mechanic is in "tests", the walking skeleton check, which also needs
-#           a clean boot, every value of the brief published, and those tests passing
+#           or READY mechanic is in "tests", the feature loop check, which also needs a
+#           clean boot, every value of the brief published, every test in "tests" passing,
+#           no error or warning in any run, and on a branch that changes the game, the
+#           tests as the default branch has them; it marks each line of the brief for the
+#           handover card (tools/conductor.py handover reads them from this job's log)
 #   web     a single-threaded web export
 #   dev     plays the export in headless Chromium with each web test, with the keyboard
 #           and on an emulated phone by touch, publishes it to GitHub Pages under
@@ -114,6 +117,8 @@ jobs:
           if [ -f plants.json ]; then python3 .ludwright/tools/plant.py check; else echo "No plants.json: nothing to check."; fi
       - name: The stage checks
         if: ${{ !cancelled() }}
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: python3 .ludwright/tools/stages.py ci
       - name: Keep results and logs
         if: always()

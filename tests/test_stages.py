@@ -18,6 +18,13 @@ brief and a control, and passing the tests of its START and READY mechanics whil
 tests still fail. With Godot: the fixture game, finished, passes; planted mistakes in it each fail
 for their reason; and Boat Cat's skeleton, the skill's example, passes with the tests-first
 skill's example tests.
+
+Stage 4, the feature loop: one pending test at a time, the smallest change to the game that
+passes it. With Godot: the fixture game passes; Boat Cat after the skill's example change, on a
+branch of a git repo whose main has the skeleton, passes, and marks each line of the brief for the
+handover card; planted mistakes in that branch each fail for their reason, among them a test
+edited with the game; a branch that changes only the tests passes; and CI's stage checks run the
+feature loop check from the skeleton on.
 """
 
 import json
@@ -446,8 +453,8 @@ class TestsFirstCheckTest(unittest.TestCase):
         out = stages(repo, "ci")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn("No design.md: the brief check (stage 1) is skipped.", out.stdout)
-        self.assertIn('ludwright.json has no "pending" list: the tests-first check (stage 2) and the walking '
-                      "skeleton check (stage 3) are skipped.", out.stdout)
+        self.assertIn('ludwright.json has no "pending" list: the tests-first, walking skeleton and feature loop '
+                      "checks (stages 2 to 4) are skipped.", out.stdout)
         apply(repo, [("write", "design.md", GOOD), ("config", {"pending": ["tests/move_test.gd"]})] + ONE_MORE)
         apply(repo, [("edit", "design.md", MOVES, "| Holding `move_right` moves the box |  | PROGRESS |")])
         out = stages(repo, "ci")
@@ -586,27 +593,165 @@ class WalkingSkeletonCheckTest(unittest.TestCase):
                              text=True)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
+# Stage 4. Boat Cat after its first pass: the skill's example change, applied to the skeleton, passes
+# slide_right, which moves to "tests". In git, as a game repo is: main has the skeleton, and the
+# change is on a branch.
+FEATURE_SKILL = ROOT / ".agents" / "skills" / "feature-loop"
+EXAMPLE_DIFF = FEATURE_SKILL / "references" / "example.diff"
+BOAT_CAT_PASS = BOAT_CAT_BUILT + ["slide_right"]
+HELD_RIGHT = '\tif Input.is_action_pressed("move_right"):\n\t\treturn true\n'
+FRAMES = "\tframes += 1\n"
+SLIDE_RIGHT = "tests/slide_right_test.gd"
+FEATURE_PLANTS = {
+    "the test it passes left pending": (
+        [("config", {"tests": [f"tests/{name}_test.gd" for name in BOAT_CAT_BUILT],
+                     "web_tests": [f"tests/{name}_web.js" for name in BOAT_CAT_BUILT],
+                     "pending": ["tests/catch_test.gd", "tests/lose_test.gd", "tests/miss_test.gd", SLIDE_RIGHT,
+                                 "tests/win_test.gd"]})],
+        ["tests/slide_right_test.gd passes, though it is pending"]),
+    "its twin left out of web_tests": (
+        [("config", {"web_tests": [f"tests/{name}_web.js" for name in BOAT_CAT_BUILT]})],
+        ['tests/slide_right_web.js isn\'t in ludwright.json\'s "web_tests", though tests/slide_right_test.gd is in '
+         '"tests"']),
+    "an earlier test broken": (
+        [("edit", MAIN, "cat_x = clampf(cat_x - SPEED", "cat_x = clampf(cat_x + SPEED")],
+        ['tests/slide_left_test.gd fails at PROGRESS: not reached within 60 frames. A step leaves every test in '
+         '"tests" passing: the one it builds, and every earlier one']),
+    "a warning as it plays": (
+        [("edit", MAIN, HELD_RIGHT, HELD_RIGHT.replace("\t\treturn", '\t\tpush_warning("a planted warning")\n\t\treturn'))],
+        ["warnings in tests/slide_right_test.gd's run: WARNING: a planted warning. No run of the game prints an "
+         "error or a warning (log: results/logs/features/"]),
+    "an error only a pending test reaches": (
+        [("edit", MAIN, FRAMES, FRAMES + '\tif frames == 400:\n\t\tpush_error("a planted error")\n')],
+        ["the game prints 1 error in tests/catch_test.gd's run: ERROR: a planted error. No run of the game prints "
+         "an error or a warning (log: results/logs/pending/"]),
+    "a test edited with the game": (
+        [("edit", SLIDE_RIGHT, "state.progress.cat_x == 600", "state.progress.cat_x >= 590")],
+        ["this branch changes the tests (tests/slide_right_test.gd) and the game: a step that builds the game reads "
+         "the tests and never edits them. Put the test back as main has it: git checkout ",
+         " -- tests/slide_right_test.gd. A test that is wrong is changed in a step of its own, back at stage 2"]),
+}
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-c", "user.name=Ludwright test", "-c", "user.email=test@example.com", *args],
+                          cwd=repo, capture_output=True, text=True, check=True).stdout
+
+
+def boat_cat_pass(case, change=True):
+    """Boat Cat's repo in git: main has the skeleton (stage 3's end), and the branch claude/slide-right
+    has the feature loop skill's example change, with slide_right moved to "tests" (or, with change
+    False, nothing yet)."""
+    repo = boat_cat(case)
+    (repo / ".gitignore").write_text(".ludwright\nresults/\n.godot/\n")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "Boat Cat's walking skeleton")
+    git(repo, "checkout", "-qb", "claude/slide-right")
+    if change:
+        git(repo, "apply", "--directory=game", str(EXAMPLE_DIFF))
+        apply(repo, [("config", {"tests": [f"tests/{name}_test.gd" for name in BOAT_CAT_PASS],
+                                 "web_tests": [f"tests/{name}_web.js" for name in BOAT_CAT_PASS],
+                                 "pending": ["tests/catch_test.gd", "tests/lose_test.gd", "tests/miss_test.gd",
+                                             "tests/win_test.gd"]})])
+        git(repo, "commit", "-qam", "Holding move_right slides the cat right")
+    return repo
+
+
+class FeatureLoopCheckTest(unittest.TestCase):
+    def test_the_fixture_game_passes(self):
+        # Needs Godot, like every test of stage 4. The fixture is no git repo: nothing to compare with.
+        repo = game_repo(self)
+        out = stages(repo, "feature-loop")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Feature loop check passed: 4 of design.md's 4 mechanics are built. The game boots clean, its "
+                      "1 test in \"tests\" passes, nothing is pending, and no run prints an error or a warning.",
+                      out.stdout)
+        self.assertIn("The tests weren't compared with main's: this game repo isn't a git repo's root.", out.stdout)
+        card = out.stdout.split("The brief, line by line, for the handover card:\n", 1)[1].splitlines()
+        self.assertEqual(card, [
+            "- built: The game boots and shows its title",
+            "- built: The title gives way to play",
+            "- built: Holding `move_right` moves the box",
+            "- built: Reaching the goal wins",
+            "- not assessed: Keep: The box's speed, 200 pixels a second, and the goal's distance, 300 pixels: the "
+            "fixture's tests count on them.",
+        ])
+        self.assertTrue((repo / "results" / "logs" / "features" / "boot.log").is_file())
+        self.assertFalse((repo / "results" / "results.jsonl").exists())
+
+    def test_the_skills_example_passes_on_its_branch(self):
+        # Boat Cat after the right arrow: four mechanics built, the fish still to come.
+        repo = boat_cat_pass(self)
+        out = stages(repo, "feature-loop")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Feature loop check passed: 4 of design.md's 8 mechanics are built. The game boots clean, its "
+                      "4 tests in \"tests\" pass, the 4 pending tests fail as they should, and no run prints an error "
+                      "or a warning.", out.stdout)
+        self.assertIn("The tests are as main has them.", out.stdout)
+        for name in BOAT_CAT_PASS:
+            self.assertIn(f"- tests/{name}_test.gd: PASS", out.stdout)
+        card = out.stdout.split("The brief, line by line, for the handover card:\n", 1)[1].splitlines()
+        self.assertEqual(card, [
+            "- built: The game boots and shows its title",
+            "- built: Play starts",
+            "- built: Holding `move_left` slides the cat left",
+            "- built: Holding `move_right` slides the cat right (new in this step)",
+            "- missing: A fish that lands on the cat is caught",
+            "- missing: A fish that lands away from the cat is missed",
+            "- missing: Catching 20 fish wins",
+            "- missing: Missing 3 fish loses",
+            "- not assessed: Keep: Three missed fish and it's game over *(you said)*: `progress.misses` ends it at 3.",
+            "- not assessed: Keep: Twenty fish to win *(answer 1)*: `progress.to_win` is 20.",
+            "- not assessed: Avoid: A timer *(answer 6)*.",
+        ])
+        # The tests in "tests" pass the way CI runs them, too.
+        out = subprocess.run([sys.executable, ".ludwright/tools/game.py", "test"], cwd=repo, capture_output=True,
+                             text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_each_planted_mistake_fails_for_its_reason(self):
+        for label, (steps, expected) in FEATURE_PLANTS.items():
+            with self.subTest(label):
+                repo = boat_cat_pass(self)
+                apply(repo, steps)
+                out = stages(repo, "feature-loop")
+                self.assertEqual(out.returncode, 1, f"{label}: {out.stdout}{out.stderr}")
+                self.assertIn("Feature loop check failed", out.stdout)
+                for phrase in expected:
+                    self.assertIn(phrase, out.stdout, label)
+
+    def test_a_branch_may_change_the_tests_alone(self):
+        # A test that was wrong is changed in a step of its own: the person approves it by merging.
+        repo = boat_cat_pass(self, change=False)
+        apply(repo, [("edit", "tests/catch_test.gd", "# Checks:", "# A comment, to change the test.\n# Checks:")])
+        out = stages(repo, "feature-loop")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("This branch changes the tests (tests/catch_test.gd) and not the game: merging it approves the "
+                      "change.", out.stdout)
+
     def test_ci_runs_the_furthest_stage_the_game_has_reached(self):
         repo = game_repo(self)
         out = stages(repo, "ci")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn("Brief check passed", out.stdout)
-        self.assertIn("Walking skeleton check passed", out.stdout)
+        self.assertIn("Feature loop check passed", out.stdout)
         self.assertNotIn("Tests-first check", out.stdout)
-        # Before the skeleton, every test is pending: the tests-first check runs, and stage 3's waits.
+        self.assertNotIn("Walking skeleton check", out.stdout)
+        # Before the skeleton, every test is pending: the tests-first check runs, and the later ones wait.
         apply(repo, [("write", "tests/title_test.gd", TITLE_TEST), ("write", "tests/title_web.js", TITLE_WEB),
                      ("config", {"tests": [], "web_tests": [], "pending": ["tests/title_test.gd"]}),
                      ("remove", "tests/game_test.gd"), ("remove", "tests/game_web.js")])
         out = stages(repo, "ci")
         self.assertIn("Tests-first check", out.stdout)
-        self.assertIn('No test of a START or READY mechanic is in "tests" yet: the walking skeleton check (stage 3) '
-                      "is skipped.", out.stdout)
-        self.assertNotIn("Walking skeleton check", out.stdout)
+        self.assertIn('No test of a START or READY mechanic is in "tests" yet: the walking skeleton and feature loop '
+                      "checks (stages 3 and 4) are skipped.", out.stdout)
+        self.assertNotIn("Feature loop check", out.stdout)
 
 
 class StageFrameTest(unittest.TestCase):
     def test_every_stage_is_a_skill_in_the_frame_with_its_check(self):
-        self.assertEqual(list(STAGES), ["brief", "tests-first", "walking-skeleton"])
+        self.assertEqual(list(STAGES), ["brief", "tests-first", "walking-skeleton", "feature-loop"])
         for name, stage in STAGES.items():
             with self.subTest(name):
                 text = (ROOT / ".agents" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
