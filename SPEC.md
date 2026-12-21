@@ -61,8 +61,8 @@ Stages 1 to 3 run once. Stage 4 runs once for every mechanic until all the tests
 | 2 Tests first | design.md | tests/: one headless test script per mechanic | Tests run, and fail because the feature is missing | Tests match the design |
 | 3 Walking skeleton | design.md, tests/ | Godot project, main scene, player, one input | Boots headless with 0 errors; skeleton tests pass | Play it for 30 seconds |
 | 4 Feature loop | Next failing test | The smallest code change for that mechanic | That test passes; all earlier tests still pass; no new errors or warnings | Play the new mechanic |
-| 5 Feel and content | Working game | Sprites, animation, sound, tuning values | All tests still pass | Playtest notes |
-| 6 Release | Finished game | Web export | Export runs; the test suite passes on the exported build | Someone else plays it |
+| 5 Feel and content | Working game | A vertical slice first, then sprites, animation, levels, save, settings, sound and tuning values | All tests still pass | The slice, then notes from people new to the game |
+| 6 Release | Finished game | Web export, credits, age rating and privacy page | Export runs; the test suite passes on the exported build | Someone else plays it |
 | 7 Live | The released build's crash reports, errors, analytics, feedback and reviews, collected only with the player's consent | Issues, tests that reproduce each bug, fixes, patches | Each fix: a test that reproduced the bug failed first; every check green; a staged rollout; automatic rollback if crashes rise | Approve each fix by merging; read the weekly report |
 
 **Teaching mode** reuses the same stages. In stage 4 the learner writes the change, and the agent’s job is to set the task, run the tests, and give hints, without writing the answer. Stages 1 to 3 stay agent-led so a beginner gets something playable on day one.
@@ -108,7 +108,7 @@ A new chat session, in any agent, picks up from PROGRESS.md.
 
 ## Full chronology, concept to launch
 
-A game goes through 23 steps in five phases. Each step goes once through the delivery loop above. Art only starts after step 8 confirms the game is fun with grey boxes.
+A game goes through 28 steps in five phases. Each step goes once through the delivery loop above. Art only starts after step 8 confirms the game is fun with grey boxes, and the rest of the art waits for the vertical slice (step 12), one short stretch of the game at the quality it will ship, which proves the whole pipeline once before it runs many times. Two freezes hold the scope: after alpha (step 19) no new feature comes in without a cut, and after beta (step 22) no new content does. At alpha and at beta someone who hasn't played the game before plays it, because the person making a game can't see it fresh.
 
 | # | Phase | Step | Area | Automatic checks (CI) | You approve on the dev build |
 | --- | --- | --- | --- | --- | --- |
@@ -123,20 +123,25 @@ A game goes through 23 steps in five phases. Each step goes once through the del
 | 9 | Production | Character design sheet | Art | Sizes and palette match the style guide | The look |
 | 10 | Production | Character rig and animation states | Animation | The right state plays for each input | Movement feels right |
 | 11 | Production | Environment kits and scene assembly | Art | Palette and size lint; tile edges line up | The world look |
-| 12 | Production | Levels | Level design | Every level can be finished by a scripted run | Difficulty curve |
-| 13 | Production | UI, HUD, menus | UI | Every screen reachable; no dead buttons | Readability |
-| 14 | Production | Sound effects, then music | Audio | Every event has a sound; volume limits; licences | Mix |
-| 15 | Production | Text and story, if any | Writing | No missing text keys | Tone |
-| 16 | Polish | Effects and feel | Art and code | Frame rate stays above target | Feel |
-| 17 | Polish | Balancing and tuning | Design | Scripted runs finish within target times | Difficulty |
-| 18 | Polish | Full test pass and bug fixing | QA | Whole suite green; 0 errors in the log; soak bots and the device matrix pass (Testing at scale) | Bug list closed |
-| 19 | Polish | Performance | Code | Load time and memory under budget | Runs on a low-end laptop |
-| 20 | Launch | Export builds | Release | Web and desktop builds pass the suite | Install and play |
-| 21 | Launch | Store page, screenshots, trailer | Marketing (growth track G3) | Image sizes meet store rules | The page |
-| 22 | Launch | Release and collect feedback | Release | Prod build matches the last approved merge; crash reports and analytics arrive from the build | Go live; stage 7 starts |
-| 23 | Launch | Patches | All | Stage 7's loop: a test that reproduces the bug fails first; staged rollout; rollback if crashes rise | Each fix |
+| 12 | Production | Vertical slice | All | Its scripted run finishes; every asset in it is visible at its checkpoint; the frame rate stays above target | Is this the game, at the quality it will ship? |
+| 13 | Production | Levels, from the grey boxes | Level design | Every level can be finished by a scripted run; the first level asks for each control before any challenge needs it | Difficulty curve; someone new gets through the first level without help |
+| 14 | Production | Save and progression | Code | Progress survives a restart; old saves still load and a corrupt one is refused cleanly (Testing at scale) | Progress carries between sessions |
+| 15 | Production | UI, HUD, menus | UI | Every screen reachable; no dead buttons; pause, restart and quit work from play | Readability |
+| 16 | Production | Settings and accessibility | UI | Volume, remapped controls and the other settings persist; the palette passes a colour-blind check; text is at least the minimum size | Readable, and playable your way |
+| 17 | Production | Sound effects, then music | Audio | Every event has a sound; volume limits; licences | Mix |
+| 18 | Production | Text and story, if any | Writing | No missing text keys | Tone |
+| 19 | Production | Alpha: feature freeze | Production | Every must-have of step 4 has its tests green; the cut list proposes cuts, a polish list and a release date | The cut list; someone new plays the whole game |
+| 20 | Polish | Effects and feel | Art and code | Frame rate stays above target | Feel |
+| 21 | Polish | Balancing and tuning | Design | Scripted runs finish within target times | Difficulty |
+| 22 | Polish | Beta: content freeze, full test pass and bug fixing | QA | Whole suite green; 0 errors in the log; soak bots and the device matrix pass (Testing at scale) | Bug list closed; someone new plays it again |
+| 23 | Polish | Performance | Code | Load time and memory under budget | Runs on a low-end laptop |
+| 24 | Launch | Export builds | Release | Web and desktop builds pass the suite | Install and play |
+| 25 | Launch | Credits, age rating and privacy | Release | The credits screen lists every asset and module whose licence asks for credit; the privacy page matches what the build sends | The store's age rating and the privacy page, as handoffs |
+| 26 | Launch | Store page, screenshots, trailer | Marketing (growth track G3) | Image sizes meet store rules | The page |
+| 27 | Launch | Release and collect feedback | Release | Prod build matches the last approved merge; crash reports and analytics arrive from the build | Go live; stage 7 starts |
+| 28 | Launch | Patches | All | Stage 7's loop: a test that reproduces the bug fails first; staged rollout; rollback if crashes rise | Each fix |
 
-The growth track (Launch and marketing) runs alongside from step 9, testing at scale from step 17, and stage 7 from the first public release.
+The growth track (Launch and marketing) runs alongside from step 9, testing at scale from step 21, and stage 7 from the first public release.
 
 ## Live ops (stage 7)
 
@@ -184,11 +189,11 @@ Ludwright automates the work around marketing so a solo developer can keep it up
 | G2 | Step 9 | Devlog | Drafts from PROGRESS.md and the step's clips | Edits and posts |
 | G3 | Step 11 | Steam page as "coming soon" | Capsules at Steam's current sizes, looked up when made; screenshots; a short trailer from real footage only; description; tags; the AI disclosure from assets.csv | Approves the page; Steamworks setup, fee and tax forms are handoffs |
 | G4 | Step 11 | Calendar | Steam festivals, game jams and showcases, dates looked up when made | Chooses which to enter |
-| G5 | Step 12 | Creator and press list | YouTube and Twitch creators who covered similar games, through their official APIs, each with its source and public contact route, kept in a git-ignored private folder | Approves the list |
-| G6 | Step 17 | Demo | A demo build, through testing at scale first | Approves and releases it |
-| G7 | Step 17 | Outreach | One personal draft per approved creator, press contact or publisher, never sent by the skill; one follow-up at most, after 10 days | Reads, edits and sends each one |
-| G8 | Step 17 on | Tracking | Wishlists from Steamworks' wishlist reporting API, views and clicks per post | Reads it; decides what to do more of |
-| G9 | Step 22 | Launch | Launch-day posts, the press kit, patch notes from each merged fix | Presses release |
+| G5 | Step 13 | Creator and press list | YouTube and Twitch creators who covered similar games, through their official APIs, each with its source and public contact route, kept in a git-ignored private folder | Approves the list |
+| G6 | Step 21 | Demo | A demo build, through testing at scale first | Approves and releases it |
+| G7 | Step 21 | Outreach | One personal draft per approved creator, press contact or publisher, never sent by the skill; one follow-up at most, after 10 days | Reads, edits and sends each one |
+| G8 | Step 21 on | Tracking | Wishlists from Steamworks' wishlist reporting API, views and clicks per post | Reads it; decides what to do more of |
+| G9 | Step 27 | Launch | Launch-day posts, the press kit, patch notes from each merged fix | Presses release |
 
 **Never.** Send a message to a person or post without the developer's approval of that exact text; collect contact details in bulk; buy followers, reviews or wishlists; write fake reviews or post as anyone else; break a platform's terms. Where a platform has no posting API its terms allow, the skill hands over drafts to copy.
 
@@ -302,8 +307,8 @@ Both projects have already solved parts of our process, so we reuse their ideas 
 | Keep, Avoid and Out-of-scope lines in the brief. Every change request is checked against them, and values a Keep line names are pinned | CCGS | Step 2, plus a CI check on every branch |
 | Handover card: every brief line marked built, missing, broken or not assessed, ending with “Not yet played by a person” | CCGS | The message posted with each dev link |
 | Same seeded replay after every feature, with differences shown | CCGS | CI on every branch, steps 7 onwards |
-| Tweak panel: a slider for every gameplay value, kept in data files | CCGS | Step 17 balancing, and teaching mode |
-| Cut list: proposes cuts, a polish list and a release date | CCGS | Between steps 15 and 16 |
+| Tweak panel: a slider for every gameplay value, kept in data files | CCGS | Step 21 balancing, and teaching mode |
+| Cut list: proposes cuts, a polish list and a release date | CCGS | Step 19, alpha |
 | Art bible in 9 sections: identity, mood, shapes, colour, characters, environment, UI, asset standards, references | CCGS | Replaces the short style guide in step 3 |
 | Per-asset spec with its AI generation prompt, plus an asset audit for naming, size budgets and orphaned files | CCGS | Steps 9 to 11 and CI |
 | Four independent design reviews before any code: fun, playability, difficulty, coherence. Each returns PASS or REVISE | DeviLudo | Step 2 gate, before you approve the design |
@@ -313,14 +318,14 @@ Both projects have already solved parts of our process, so we reuse their ideas 
 | No cheats or skip-to-end shortcuts allowed in an acceptance test | DeviLudo | Test runner rule |
 | A scripted run plus a few AI playthroughs that play from screenshots | DeviLudo | Part 7 (the full benchmark) onwards, after the scripted runs are solid |
 | Four verdicts: PASS, FAIL (back to development), REPLAN (the test was wrong), BLOCKED (infrastructure) | DeviLudo | Test runner output and the benchmark |
-| An asset only counts when it’s visible on screen at its checkpoint, not just referenced in code | DeviLudo | CI for steps 9 to 13 |
+| An asset only counts when it’s visible on screen at its checkpoint, not just referenced in code | DeviLudo | CI for steps 9 to 16 |
 | Visual review rejects stock engine buttons, blank panels and internal IDs leaking onto the screen | DeviLudo | Human checklist on the dev build |
 | Role permissions: the test agent can read code but never edit it | DeviLudo | Agent setup in Part 5 |
-| Store page built only from real gameplay screenshots and claims backed by passing tests | DeviLudo | Step 21 |
+| Store page built only from real gameplay screenshots and claims backed by passing tests | DeviLudo | Step 26 |
 
 **What neither of them solves:** branches with separate dev and prod builds, web and itch.io releases, teaching mode, and a cross-tool benchmark. DeviLudo also needs an Apple Silicon Mac with about 140 GB free and ships only to Steam. Claude Code Game Studios hasn’t yet tested its Godot route. Those gaps remain ours.
 
-**Reuse policy.** Proven MIT-licensed skills are adopted as modules, never a whole framework. Each one is copied in with credit and its licence notice, placed at the step where it fits, and wrapped in Ludwright’s gates. It is kept only if it passes our hidden tests. From Claude Code Game Studios that means the brief and prototype skills (steps 1 to 8), the art bible, asset spec and asset audit (steps 9 to 15), the tweak panel (step 17) and seeded replays (CI). Its agent hierarchy is not adopted. Elastic-licensed projects such as DeviLudo contribute ideas only. Timing: its skills are brought in during Part 5, and Part 7 runs Claude Code Game Studios unchanged as a baseline (moved from Part 4, whose tasks plain Claude Code already passes in full). That way WrightBench shows what Ludwright’s process adds on top of the same skills.
+**Reuse policy.** Proven MIT-licensed skills are adopted as modules, never a whole framework. Each one is copied in with credit and its licence notice, placed at the step where it fits, and wrapped in Ludwright’s gates. It is kept only if it passes our hidden tests. From Claude Code Game Studios that means the brief and prototype skills (steps 1 to 8), the art bible, asset spec and asset audit (steps 9 to 18), the tweak panel (step 21) and seeded replays (CI). Its agent hierarchy is not adopted. Elastic-licensed projects such as DeviLudo contribute ideas only. Timing: its skills are brought in during Part 5, and Part 7 runs Claude Code Game Studios unchanged as a baseline (moved from Part 4, whose tasks plain Claude Code already passes in full). That way WrightBench shows what Ludwright’s process adds on top of the same skills.
 
 ## Plug and play: slots and modules
 
