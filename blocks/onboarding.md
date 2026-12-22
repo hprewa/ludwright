@@ -6,10 +6,12 @@ Stage 0, once per person and then once per game. The onboarding skill (`.agents/
 sets up everything the delivery loop needs, on the person's own accounts, from chat: a repo of the
 game's own on their GitHub, with the agent connected to it; dev builds on GitHub Pages; prod on
 itch.io, with its upload key stored as a GitHub secret; and their developer choices, in
-ludwright.json. `tools/onboard.py` does the mechanical parts: `files` writes the repo's first
-files from Ludwright's starter, a hello world with its test among them; `pages` starts the dev
-builds' branch and turns Pages on; and `check` says which of the nine things onboarding sets up
-are done.
+ludwright.json. `tools/onboard.py` does the mechanical parts. Before the repo exists, from
+Ludwright's own copy in `~/.ludwright-local/ludwright`: `choices` writes the choices from
+onboarding's card, `github` says which account `gh` is signed in as, and `repo` makes the game's
+repo. Then, in the repo: `files` writes its first files from Ludwright's starter, a hello world
+with its test among them; `pages` starts the dev builds' branch and turns Pages on; and `check`
+says which of the nine things onboarding sets up are done.
 
 ## Why it's there
 
@@ -33,7 +35,7 @@ each of the nine missing, with GitHub's answers from a stand-in.
 ## Your part
 
 Pick a handle and your game's working name, and say whether you want every block explained or
-brief. Do the handoffs: make the accounts, sign the agent in, and store the itch.io key, each the
+brief, and whether Ludwright may share anonymous failure fingerprints ("Failure fingerprints"). Do the handoffs: make the accounts, sign the agent in, and store the itch.io key, each the
 way its handoff says, and reply when it's done, never with a secret. Play the hello world's dev
 build, on your phone too, and merge it. Then give it a greeting of your own, and play it on your
 itch.io page: that's onboarding's gate.
@@ -44,4 +46,7 @@ itch.io page: that's onboarding's gate.
 starter into a new repo with every name filled in, and refuses a real name, an option Ludwright
 can't make yet, or a file it would write over; the hello world boots clean and passes its test,
 and stage 2 starts from it; `pages` pushes `gh-pages` and turns Pages on, or says where to hand it
-off; and `check` passes a finished onboarding, and names each of the nine when it's missing.
+off; `check` passes a finished onboarding, names each of the nine when it's missing, and checks
+only the ones named, when asked; and `choices`, `github` and `repo` write the card's choices on
+this machine, name the account, and make or find the repo, each saying what's wrong when they
+can't.

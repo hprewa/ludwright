@@ -100,6 +100,21 @@ def web_of(web, dest):
     return out
 
 
+def fingerprints_of(results):
+    """The failure fingerprints this run's scripts recorded (tools/fingerprints.py keeps them beside
+    the results in CI, only when the game shares them): the rows exactly as they were sent."""
+    path = Path(results) / "fingerprints.jsonl"
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def rejections():
+    """The reasons a person can turn a dev build down for, with what to say: from Ludwright's codes."""
+    codes = json.loads((Path(__file__).resolve().parent.parent / "fingerprints" / "codes.json").read_text())["codes"]
+    return [{"say": c["key"], "label": c["label"]} for c in codes if c["check"] == "gate.review"]
+
+
 def run_verdict(tests, web, jobs, pending=0):
     """One verdict for the run, and why: the first test or web play that didn't pass, else a job. With
     no test run, the run passes only when every test is pending (stage 2) and the tests job, whose
@@ -139,7 +154,8 @@ def record(site, meta, results="results", web="web", config="ludwright.json"):
     dest.mkdir(parents=True)
     tests, plays = tests_of(results, dest), web_of(web, dest)
     verdict, reason = run_verdict(tests, plays, meta["jobs"], pending_tests(config))
-    run = {**meta, "verdict": verdict, "reason": reason, "tests": tests, "web": plays}
+    run = {**meta, "verdict": verdict, "reason": reason, "tests": tests, "web": plays,
+           "fingerprints": fingerprints_of(results)}
     (dest / "run.json").write_text(json.dumps(run, indent=1))
 
     index_path = site / "runs" / "index.json"
@@ -153,6 +169,7 @@ def record(site, meta, results="results", web="web", config="ludwright.json"):
 
     (site / "evaluator").mkdir(exist_ok=True)
     shutil.copyfile(EVALUATOR, site / "evaluator" / "index.html")
+    (site / "evaluator" / "rejections.json").write_text(json.dumps(rejections(), indent=1))
     return run
 
 

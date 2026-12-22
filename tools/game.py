@@ -19,9 +19,10 @@ that root, says where things are; paths are relative to the root:
                                               its twin to web_tests
       "person": "pixelfox",                   optional: the handle of the person who makes the
                                               game and approves its steps; onboarding writes it
-      "choices": {"dimension": "2D", ...}     optional: the developer choices, all nine (CHOICES
+      "choices": {"dimension": "2D", ...}     optional: the developer choices, all ten (CHOICES
                                               below, SPEC.md's "Developer choices"); onboarding
-                                              writes them
+                                              writes them. A game onboarded before "share
+                                              fingerprints" was one has nine, and shares none
       "modules": {"brief": "brief-standin"}   optional: a module for a slot, for each slot whose
                                               module isn't the default (tools/modules.py); each
                                               must be in the Ludwright the game pins, .ludwright/
@@ -48,7 +49,8 @@ HANDLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$")
 # The developer choices (SPEC.md, "Developer choices"): each one's options, its default first, and the
 # options Ludwright can't make yet, with the part of its plan (PLAN.md) that brings each, or None while
 # no part does. Art, animation and lighting apply from stage 5 (Part 6), so their 2D options are
-# all accepted now.
+# all accepted now. "share fingerprints" (tools/fingerprints.py) may be missing, in a game onboarded
+# before it was a choice: such a game shares none.
 CHOICES = {
     "dimension": (("2D", "2.5D", "3D"), {"2.5D": "Part 9", "3D": "Part 9"}),
     "art": (("AI plus packs", "AI generation", "asset packs", "human artist", "a mix"), {}),
@@ -59,7 +61,9 @@ CHOICES = {
     "mode": (("build it for me", "teach me"), {"teach me": "Part 8"}),
     "team": (("solo", "team with roles"), {"team with roles": None}),
     "guidance": (("explain every block", "brief"), {}),
+    "share fingerprints": (("on", "off"), {}),
 }
+SHARE = "share fingerprints"
 
 
 class ConfigError(Exception):
@@ -146,7 +150,7 @@ def _person(value):
 
 
 def _choices(value):
-    """The developer choices, all nine, or None when ludwright.json has none, or ConfigError."""
+    """The developer choices, all ten, or None when ludwright.json has none, or ConfigError."""
     if value is None:
         return None
     if not isinstance(value, dict):
@@ -156,8 +160,10 @@ def _choices(value):
         if name not in CHOICES:
             raise ConfigError(f"{CONFIG}: unknown choice {name!r} (the choices are {', '.join(CHOICES)})")
     for name, (options, later) in CHOICES.items():
+        if name not in value and name == SHARE:
+            continue
         if name not in value:
-            raise ConfigError(f"{CONFIG}: 'choices' has no {name!r}: list all nine, each at its default, "
+            raise ConfigError(f"{CONFIG}: 'choices' has no {name!r}: list all ten, each at its default, "
                               f'"{options[0]}", unless the person chose otherwise')
         option = value[name]
         if option not in options:
@@ -208,6 +214,7 @@ def run_tests(repo, config):
     """Each test through the runner, one line each; the exit code of the first that didn't pass."""
     sys.path.insert(0, str(LUDWRIGHT))
     from runner.run import EXIT_CODES, append_result, run_test
+    from tools import fingerprints
 
     if not config["tests"]:
         n = len(config["pending"] or [])
@@ -218,6 +225,7 @@ def run_tests(repo, config):
     for test in config["tests"]:
         record = run_test(repo / test, repo / config["game"], logs_dir=repo / "results" / "logs")
         append_result(record, repo / "results" / "results.jsonl")
+        fingerprints.test_run(record)
         detail = " ".join(record.get("checkpoints") or []) if record["passed"] else record["reason"]
         print(f"{record['verdict']} {test}: {detail}")
         code = code or EXIT_CODES[record["verdict"]]
@@ -233,10 +241,16 @@ def main(argv=None):
     get.add_argument("field", choices=("game", "tests", "web_tests", "itch", "page", "pending"))
     sub.add_parser("test")
     args = p.parse_args(argv)
+    if str(LUDWRIGHT) not in sys.path:
+        sys.path.insert(0, str(LUDWRIGHT))
+    from tools import fingerprints
+
+    fingerprints.place(args.repo)
     try:
         config = load(args.repo)
     except ConfigError as e:
         print(e, file=sys.stderr)
+        fingerprints.found([str(e)], "config")
         return 1
     if args.cmd == "get":
         value = config[args.field]
@@ -262,9 +276,15 @@ def chosen(choices):
     """The developer choices in a few words: the defaults, and any that differ."""
     if choices is None:
         return "none yet: onboarding writes them"
-    changed = [f"{name}: {choices[name]}" for name, (options, _) in CHOICES.items() if choices[name] != options[0]]
+    changed = [f"{name}: {choices[name]}" for name, (options, _) in CHOICES.items()
+               if name in choices and choices[name] != options[0]]
+    if SHARE not in choices:
+        changed.append(f"{SHARE}: not chosen, so none are shared")
     return "the defaults" + (f", but {', '.join(changed)}" if changed else "")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.path.insert(0, str(LUDWRIGHT))
+    from tools import fingerprints
+
+    sys.exit(fingerprints.run(main, "game", "config"))

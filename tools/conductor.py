@@ -15,6 +15,9 @@ conductor skill (.agents/skills/conductor/SKILL.md) says when to run which.
                                                  repo, first a row for each line of the brief, as
                                                  the stage check in CI's run marked it
     python3 tools/conductor.py prod              after the merge: main's run for it, and the itch.io build
+    python3 tools/conductor.py reject REASON     the person turned the dev build down, for one of the
+                                                 evaluator's reasons (controls, looks, ...): recorded
+                                                 as a failure fingerprint (tools/fingerprints.py)
 
 The person is who approves each step by merging it: in a game repo, the handle its ludwright.json
 names ("person", which onboarding writes); in Ludwright's own repo, and game repos made before
@@ -29,6 +32,10 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+if str(Path(__file__).resolve().parent.parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tools import fingerprints  # noqa: E402
 
 PROGRESS = Path("PROGRESS.md")
 LUDWRIGHTS_PERSON = "Harsh"  # who approves Ludwright's own steps, and those of game repos that name nobody
@@ -324,6 +331,14 @@ def cmd_prod(args):
     print(f"Dev build of main: {dev_url(repo, 'main')}\nItch.io: {game['page'] or 'none'}")
 
 
+def cmd_reject(args):
+    """A dev build the person turned down, for one of the evaluator's reasons."""
+    code, label = fingerprints.rejections()[args.reason]
+    fingerprints.rejected(args.reason)
+    print(f"Turned down: {label} ({args.reason}). It is recorded as a failure fingerprint, if this game shares them. "
+          "Back to the step, with what the person said.")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -338,10 +353,12 @@ def main(argv=None):
     ho.add_argument("--line", action="append", default=[], help="'built: text', 'missing: ...', 'broken: ...', 'not assessed: ...'")
     ho.add_argument("--step", help="step id, if not the next open one")
     sub.add_parser("prod")
+    rj = sub.add_parser("reject", help="the person turned the dev build down")
+    rj.add_argument("reason", choices=list(fingerprints.rejections()), help="the evaluator's reason they gave")
     args = p.parse_args(argv)
     {"next": cmd_next, "start": cmd_start, "pr": cmd_pr, "status": cmd_status,
-     "handover": cmd_handover, "prod": cmd_prod}[args.cmd](args)
+     "handover": cmd_handover, "prod": cmd_prod, "reject": cmd_reject}[args.cmd](args)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(fingerprints.run(main, "conductor", "conductor"))

@@ -1,22 +1,33 @@
-"""Onboarding (stage 0): a new game repo's first files, the branch its dev builds go to, and the check
-that says what is set up and what is still missing.
+"""Onboarding (stage 0): the person's choices and GitHub account, the game's repo, its first files,
+the branch its dev builds go to, and the check that says what is set up and what is still missing.
 
-Run from the root of a clone of the game's new repo (public, made on GitHub with a README), with
-Ludwright cloned into .ludwright/ inside it. The onboarding skill (.agents/skills/onboarding/SKILL.md)
-says when to run which, and hands off to the person what only they can do.
+The first three run before the game's repo exists, from Ludwright's own clone in
+~/.ludwright-local/ludwright; the rest from the root of a clone of the game's repo, with Ludwright
+cloned into .ludwright/ inside it. The onboarding skill (.agents/skills/onboarding/SKILL.md) says
+when to run which, and hands off to the person what only they can do. A failure each finds is a
+failure fingerprint (tools/fingerprints.py), shared only once the choices are on disk and say so.
 
+    python3 ~/.ludwright-local/ludwright/tools/onboard.py choices [--choice NAME=OPTION ...]
+        the developer choices from onboarding's card, each at its default unless --choice says
+        otherwise, written to ~/.ludwright-local/choices.json, where `files` reads them
+    python3 ~/.ludwright-local/ludwright/tools/onboard.py github
+        gh, GitHub's CLI, installed and signed in: the account the agent works as
+    python3 ~/.ludwright-local/ludwright/tools/onboard.py repo NAME
+        the game's repo on GitHub, made public with a README if it isn't there yet
     python3 .ludwright/tools/onboard.py files --name "Moon Garden" --person pixelfox [--choice NAME=OPTION ...]
                                        [--licence MIT|none]
         the repo's first files, from Ludwright's starter (tests/fixtures/starter/): the project files,
-        ludwright.json with the person and their developer choices (each at its default unless
-        --choice says otherwise), CI calling Ludwright's game workflow at this Ludwright's commit, and a
+        ludwright.json with the person and their developer choices (those `choices` wrote, or each at
+        its default, unless --choice says otherwise), CI calling Ludwright's game workflow at this
+        Ludwright's commit, and a
         hello world with its test. Writes over nothing but the README.md GitHub made.
     python3 .ludwright/tools/onboard.py pages
         the gh-pages branch, where CI publishes the dev builds, and GitHub Pages on from it; when
         GitHub won't let this agent turn Pages on, it says where the person does
-    python3 .ludwright/tools/onboard.py check
+    python3 .ludwright/tools/onboard.py check [ITEM ...]
         the nine things onboarding sets up, each done, missing or not checked; exit 0 when all
-        are done, with itch.io serving main's newest commit
+        are done, with itch.io serving main's newest commit. With ITEMs (config, files, ci, public,
+        pages, ruleset, itch, secret, prod), only those: a check of what a handoff just did
 
 GitHub calls go through `gh api`, as the conductor's do.
 """
@@ -24,6 +35,7 @@ GitHub calls go through `gh api`, as the conductor's do.
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -33,8 +45,9 @@ LUDWRIGHT = Path(__file__).resolve().parent.parent
 if str(LUDWRIGHT) not in sys.path:
     sys.path.insert(0, str(LUDWRIGHT))
 
+from tools import fingerprints  # noqa: E402
 from tools.conductor import repo_from_url  # noqa: E402
-from tools.game import CHOICES, CONFIG, ConfigError, _choices, _person, chosen, load  # noqa: E402
+from tools.game import CHOICES, CONFIG, SHARE, ConfigError, _choices, _person, chosen, load  # noqa: E402
 from tools.gates import required_checks, ruleset_problems  # noqa: E402
 
 STARTER = LUDWRIGHT / "tests" / "fixtures" / "starter"
@@ -48,6 +61,10 @@ CI_FILE = ".github/workflows/ludwright.yml"
 USES = re.compile(r"^[ \t]*uses:[ \t]*([\w.-]+/[\w.-]+)/\.github/workflows/game\.yml@([0-9a-f]{40})[ \t]*$", re.M)
 SECRET = "BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}"
 GH_STATUS = re.compile(r"\(HTTP (\d{3})\)")
+REPO_NAME = re.compile(r"^(?:[A-Za-z0-9][A-Za-z0-9-]{0,38}/)?[A-Za-z0-9._-]{1,100}$")
+ITEMS = ("config", "files", "ci", "public", "pages", "ruleset", "itch", "secret", "prod")
+SHARING = ("Ludwright shares anonymous failure fingerprints, which hold no personal data, to improve itself; "
+           'say "turn off sharing" to stop it.')
 
 
 def fail(message):
@@ -120,6 +137,98 @@ def pages_url(repo):
     return f"https://{owner.lower()}.github.io/{name}/"
 
 
+# ---------- before the repo: the card's choices, GitHub, and the repo
+
+
+def parse_choices(pairs, start):
+    """`start`, with each NAME=OPTION in `pairs`: all ten checked, or the run stops saying what's wrong."""
+    choices = dict(start)
+    for pair in pairs:
+        name, equals, option = pair.partition("=")
+        if not equals:
+            fail(f"--choice takes NAME=OPTION, like guidance=brief, not {pair!r}")
+        choices[name.strip()] = option.strip()
+    try:
+        return _choices(choices)
+    except ConfigError as e:
+        fail(str(e))
+
+
+def defaults():
+    return {name: options[0] for name, (options, _) in CHOICES.items()}
+
+
+def card_file():
+    return fingerprints.local() / "choices.json"
+
+
+def card():
+    """The choices onboarding's card wrote on this machine, each one it didn't name at its default."""
+    try:
+        saved = json.loads(card_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return defaults()
+    return {**defaults(), **{k: v for k, v in saved.items() if k in CHOICES}} if isinstance(saved, dict) else defaults()
+
+
+def cmd_choices(args):
+    choices = parse_choices(args.choice, defaults())
+    card_file().parent.mkdir(parents=True, exist_ok=True)
+    card_file().write_text(json.dumps(choices, indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote the developer choices to ~/.ludwright-local/choices.json: {chosen(choices)}. `onboard.py files` "
+          "writes them into the game's ludwright.json.")
+    print("Sharing fingerprints is on: " + SHARING if choices[SHARE] == "on" else
+          "Sharing fingerprints is off: nothing is recorded or sent.")
+    return 0
+
+
+def cmd_github(args):
+    if shutil.which("gh") is None:
+        fail("gh, GitHub's CLI, isn't installed: install it (Windows: winget install --id GitHub.cli; macOS: brew "
+             "install gh; Linux: https://github.com/cli/cli#installation), then run this again")
+    status, body = gh("user")
+    if status is None or status == 401:
+        fail(f"gh isn't signed in to GitHub: {handoff('Sign the agent in to GitHub')}")
+    if status != 200 or not isinstance(body, dict) or not body.get("login"):
+        fail(f"gh is signed in, but GitHub didn't say which account ({why(status, body)}): an agent in the cloud "
+             f"works through its own GitHub app instead: {handoff('Sign the agent in to GitHub')}")
+    login, number = body["login"], body.get("id")
+    print(f"gh is signed in to GitHub as {login}." + (
+        f" In the game's repo, commits go as the person's handle, with GitHub's private address for this account: "
+        f"git config user.email {number}+{login}@users.noreply.github.com" if number else ""))
+    return 0
+
+
+def cmd_repo(args):
+    if not REPO_NAME.match(args.name):
+        fail(f"The repo's name is {args.name!r}, but GitHub takes letters, digits, ., - and _, like moon-garden")
+    owner, _, name = args.name.rpartition("/")
+    status, body = gh("user")
+    login = body.get("login") if status == 200 and isinstance(body, dict) else None
+    if not owner and not login:
+        fail(f"GitHub didn't show the repo {name}: gh can't say which account it is "
+             "(python3 ~/.ludwright-local/ludwright/tools/onboard.py github says why)")
+    repo = f"{owner or login}/{name}"
+    status, body = gh(f"repos/{repo}")
+    made = False
+    if status == 404:
+        # In the person's own account, or in an organization they named.
+        where = "user/repos" if (owner or login) == login else f"orgs/{owner}/repos"
+        status, body = gh(where, "-X", "POST", "-f", f"name={name}", "-F", "private=false", "-F", "auto_init=true")
+        if status not in (200, 201):
+            hand = handoff("Make the game's repo")
+            fail(f"GitHub didn't make the repo {repo} ({why(status, body)}): {hand}")
+        made = True
+    elif status != 200:
+        fail(f"GitHub didn't show the repo {repo} ({why(status, body)})")
+    if body.get("private"):
+        fail(f"the repo {repo} is private: GitHub Pages needs it public on a free plan: "
+             f"{handoff('Make the repo public')}")
+    print(f"{'Made' if made else 'Found'} the repo {repo}, public: https://github.com/{repo}. Next: gh repo clone "
+          f"{repo}, and work in the clone from here on.")
+    return 0
+
+
 # ---------- files: the repo's first files, from the starter
 
 
@@ -167,14 +276,9 @@ def cmd_files(args):
     if not NAME.match(args.name) or args.name != args.name.strip():
         fail(f'--name is the game\'s name, on one line, as players will see it, without " or \\: like "Moon Garden", '
              f"not {args.name!r}")
-    choices = {name: options[0] for name, (options, _) in CHOICES.items()}
-    for pair in args.choice:
-        name, equals, option = pair.partition("=")
-        if not equals:
-            fail(f"--choice takes NAME=OPTION, like guidance=brief, not {pair!r}")
-        choices[name.strip()] = option.strip()
+    choices = parse_choices(args.choice, card())
     try:
-        person, choices = _person(args.person), _choices(choices)
+        person = _person(args.person)
     except ConfigError as e:
         fail(str(e))
     files = starter(args.licence)
@@ -236,6 +340,7 @@ def cmd_pages(args):
                 return 0
         problem = f"GitHub didn't let this agent turn Pages on ({why(status, body)})"
     print(f"{problem}: {handoff('Turn on GitHub Pages')}: https://github.com/{repo}/settings/pages")
+    fingerprints.found([problem])
     return 1
 
 
@@ -250,7 +355,7 @@ def config_item():
     if config["person"] is None:
         return config, ("missing", f"{CONFIG} names nobody: onboard.py files writes the person and their choices")
     if config["choices"] is None:
-        return config, ("missing", f"{CONFIG} has no developer choices: onboard.py files writes them, all nine")
+        return config, ("missing", f"{CONFIG} has no developer choices: onboard.py files writes them, all ten")
     return config, ("done", f"{CONFIG} names {config['person']}, and their choices: {chosen(config['choices'])}")
 
 
@@ -400,15 +505,19 @@ def cmd_check(args):
     main = (body.get("default_branch") if status == 200 else None) or "main"
     run, jobs, problem = main_run(repo, main)
     prod_state, prod_text, served = prod_item(repo, main, config, run, jobs, problem)
-    items = [first, files_item(), ci_item(), public_item(repo, status, body), pages_item(repo, main, run, jobs),
-             ruleset_item(repo, main), itch_item(config), secret_item(repo, prod_state == "done"),
-             (prod_state, prod_text)]
+    every = dict(zip(ITEMS, [first, files_item(), ci_item(), public_item(repo, status, body),
+                             pages_item(repo, main, run, jobs), ruleset_item(repo, main), itch_item(config),
+                             secret_item(repo, prod_state == "done"), (prod_state, prod_text)]))
+    named = [item for item in ITEMS if item in args.items] if args.items else ITEMS
+    items = [every[item] for item in named]
+    fingerprints.found([f"missing: {item}: {every[item][1]}" for item in named if every[item][0] == "missing"])
     done = sum(state == "done" for state, _ in items)
-    if done == len(items):
+    if done == len(items) and not args.items:
         print(f"Onboarding check passed: {game_name(config) or repo}, by {config['person']}, is set up, and itch.io "
               f"serves {main}'s commit {served[1]}.")
     else:
-        print(f"Onboarding check: {done} of {len(items)} done, for {repo}:")
+        print(f"Onboarding check: {done} of {len(items)} done, for {repo}:" if done < len(items) else
+              f"Onboarding check of {', '.join(named)}: done, for {repo}:")
     for state, text in items:
         print(f"- {state}: {text}")
     return 0 if done == len(items) else 1
@@ -417,17 +526,27 @@ def cmd_check(args):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
+    card = sub.add_parser("choices", help="the developer choices from onboarding's card, on this machine")
+    card.add_argument("--choice", action="append", default=[], metavar="NAME=OPTION",
+                      help='a developer choice that isn\'t its default, like guidance=brief or "share fingerprints=off"')
+    sub.add_parser("github", help="gh, installed and signed in: the account the agent works as")
+    repo = sub.add_parser("repo", help="the game's repo on GitHub, made public with a README if it isn't there")
+    repo.add_argument("name", help="the repo's name, like moon-garden, or owner/name")
     files = sub.add_parser("files", help="the repo's first files, from Ludwright's starter")
     files.add_argument("--name", required=True, help='the game\'s working name, as players will see it: "Moon Garden"')
     files.add_argument("--person", required=True, help="the handle of the person who makes the game: not a real name")
     files.add_argument("--choice", action="append", default=[], metavar="NAME=OPTION",
-                       help="a developer choice that isn't its default, like guidance=brief")
+                       help="a developer choice that isn't as the card wrote it, like guidance=brief")
     files.add_argument("--licence", choices=sorted(LICENCES), default="MIT")
     sub.add_parser("pages", help="the gh-pages branch, and GitHub Pages on from it")
-    sub.add_parser("check", help="what onboarding set up, and what is missing")
+    check = sub.add_parser("check", help="what onboarding set up, and what is missing")
+    check.add_argument("items", nargs="*", metavar="ITEM", help=f"only these: {', '.join(ITEMS)}")
     args = p.parse_args(argv)
-    return {"files": cmd_files, "pages": cmd_pages, "check": cmd_check}[args.cmd](args)
+    if args.cmd == "check" and set(args.items) - set(ITEMS):
+        p.error(f"the items are {', '.join(ITEMS)}, not {', '.join(sorted(set(args.items) - set(ITEMS)))}")
+    return {"choices": cmd_choices, "github": cmd_github, "repo": cmd_repo, "files": cmd_files, "pages": cmd_pages,
+            "check": cmd_check}[args.cmd](args)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(fingerprints.run(main, "onboard", "onboarding", onboarding=True))

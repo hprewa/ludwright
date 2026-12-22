@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Evaluator</title>
 <!-- Ludwright's evaluator: every CI run of this repo, and why it passed or failed.
-     Reads runs/index.json and runs/<id>/run.json, written by tools/record_run.py. -->
+     Reads runs/index.json, runs/<id>/run.json and evaluator/rejections.json, written by
+     tools/record_run.py. -->
 <style>
   :root { color-scheme: light dark; --bg: #fafaf8; --fg: #1d1d1b; --muted: #6b6b66; --line: #e2e1dc; --card: #fff;
     --pass: #1a7f45; --fail: #c4321f; --replan: #a35c00; --blocked: #5a5a9e; --hl: #fde8e4; --ok: #e5f4ea; }
@@ -42,6 +43,8 @@
   .plays img { width: 100%; border: 1px solid var(--line); border-radius: 4px; background: #000; }
   textarea { width: 100%; min-height: 5rem; }
   .empty { padding: 2rem; text-align: center; color: var(--muted); }
+  table.prints { font-size: .9rem; } table.prints tbody tr { cursor: default; }
+  ul.reasons { margin: .4rem 0; padding-left: 1.2rem; }
 </style>
 </head>
 <body>
@@ -134,6 +137,27 @@ function logBlock(base, name, open, reason) {
   return d;
 }
 
+// The failure fingerprints the run recorded: codes and buckets only, exactly the rows that were sent.
+function fingerprintsBlock(rows) {
+  if (!rows || !rows.length) return el("p", { class: "muted" }, "None: nothing this run checked failed, or the game doesn't share them (its \"share fingerprints\" choice).");
+  const cols = ["slot", "check", "verdict", "code", "engine_error", "attempts", "minutes"];
+  return el("div", {},
+    el("p", { class: "muted" }, `${rows.length} recorded, each as it was sent: a code for what failed, never its text. `,
+      "On a machine, python3 .ludwright/tools/fingerprints.py preview shows the rows waiting to go."),
+    el("table", { class: "prints" }, el("thead", {}, el("tr", {}, ...cols.map((c) => el("th", {}, c.replace("_", " "))))),
+      el("tbody", {}, ...rows.map((r) => el("tr", {}, ...cols.map((c) => el("td", {}, c === "code" || c === "check" ? el("code", {}, r[c]) : String(r[c]))))))));
+}
+
+// What to say to turn a dev build down, from Ludwright's reasons; the agent records it with conductor.py reject.
+function rejectionsBlock() {
+  const list = el("ul", { class: "reasons" });
+  const d = el("details", {}, el("summary", {}, "Turning this build down? Say why in chat, with one of these words"), list,
+    el("p", { class: "muted" }, "The agent records the reason as a failure fingerprint, if the game shares them, then asks what to change."));
+  getJSON("rejections.json").then((rs) => list.replaceChildren(...rs.map((r) => el("li", {}, el("code", {}, r.say), `: ${r.label}`))))
+    .catch(() => list.replaceChildren(el("li", { class: "muted" }, "The reasons weren't recorded with this site.")));
+  return d;
+}
+
 function stateBlock(base, name) {
   if (!name) return el("p", { class: "muted" }, "No state was published.");
   const pre = el("pre", { class: "log" });
@@ -182,8 +206,11 @@ async function showRun(id) {
         : el("p", { class: "muted" }, "No screenshot."),
       w.reason ? el("p", {}, w.reason) : null, timeline(w.timeline), logBlock(base, w.log, w.verdict !== "PASS", w.verdict !== "PASS" && w.reason))))
       : el("p", { class: "muted" }, "No web play ran: they run after the tests and the export pass."),
+    el("h2", {}, "Failure fingerprints"),
+    el("div", { class: "card" }, fingerprintsBlock(run.fingerprints)),
     el("h2", {}, "Your note"),
-    el("div", { class: "card" }, note, el("p", {}, el("button", { onclick: openIssue }, "Open a GitHub issue with this note"))));
+    el("div", { class: "card" }, note, el("p", {}, el("button", { onclick: openIssue }, "Open a GitHub issue with this note")),
+      rejectionsBlock()));
   window.scrollTo(0, 0);
 }
 

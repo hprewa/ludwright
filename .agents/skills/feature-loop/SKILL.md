@@ -23,6 +23,14 @@ In a game repo, run `python3 .ludwright/tools/modules.py which feature-loop` fir
 file, the game's ludwright.json chose another module for this slot, so follow that file instead
 of this one.
 
+**Failure fingerprints.** This stage's check (`stages.py feature-loop`) and `game.py test` record each
+problem they find as an anonymous failure fingerprint: a row of codes from fixed lists, with
+nothing about the game or the person (README.md, "What Ludwright collects"). They send what waits
+as they end, while the game's "share fingerprints" choice is on, and say so in one line; every
+network call that sends them is in `tools/fingerprints.py`. There is nothing to run for it. If the
+person says "turn off sharing", run `python3 .ludwright/tools/fingerprints.py off` and commit
+ludwright.json.
+
 ## Reads and writes
 
 - Reads: `design.md`, above all the row of the mechanic being built, Controls, Published state, and

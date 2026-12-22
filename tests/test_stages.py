@@ -25,6 +25,9 @@ branch of a git repo whose main has the skeleton, passes, and marks each line of
 handover card; planted mistakes in that branch each fail for their reason, among them a test
 edited with the game; a branch that changes only the tests passes; and CI's stage checks run the
 feature loop check from the skeleton on.
+
+Every problem a check prints, in every case here, has a reason code of its own in
+fingerprints/codes.json, never its stage's OTHER: a new problem needs its code (tools/fingerprints.py).
 """
 
 import json
@@ -37,6 +40,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tools import fingerprints
 from tools.stages import STAGES, brief_problems, read_tests
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -155,8 +159,39 @@ PLANTS = {
 }
 
 
+AREA_OF = {"Brief": "brief", "Tests-first": "tests-first", "Walking skeleton": "walking-skeleton",
+           "Feature loop": "feature-loop"}
+FAILED = re.compile(r"^(Brief|Tests-first|Walking skeleton|Feature loop) check failed: "
+                    r"(?:(no such file: .*)\. Stage 1 writes|.*:$)")
+
+
+def coded(message, area):
+    """`message`'s reason code; an AssertionError when it has none of its own, only `area`'s OTHER."""
+    code = fingerprints.classify(message, area)
+    if code == fingerprints.other(area):
+        raise AssertionError(f"no reason code in fingerprints/codes.json fits this {area} problem: {message}")
+    return code
+
+
+def every_problem_coded(out):
+    """Each problem a check printed has its own reason code; `out`, the finished run, unchanged."""
+    area = None
+    for line in out.stdout.splitlines():
+        failed = FAILED.match(line)
+        if failed:
+            area = AREA_OF[failed[1]]
+            if failed[2]:
+                coded(failed[2], area)
+        elif area and line.startswith("- "):
+            coded(line[2:], area)
+        else:
+            area = None
+    return out
+
+
 def run_check(*args):
-    return subprocess.run([sys.executable, str(STAGES_PY), *args], capture_output=True, text=True, cwd=ROOT)
+    return every_problem_coded(subprocess.run([sys.executable, str(STAGES_PY), *args], capture_output=True,
+                                              text=True, cwd=ROOT))
 
 
 class BriefCheckTest(unittest.TestCase):
@@ -168,6 +203,8 @@ class BriefCheckTest(unittest.TestCase):
             with self.subTest(label):
                 problems = brief_problems(text)
                 self.assertTrue(any(expected in p for p in problems), f"{label}: {problems}")
+                for problem in problems:
+                    coded(problem, "brief")
 
     def test_the_skills_example_passes_and_its_template_fails_unfilled(self):
         example = (BRIEF_SKILL / "references" / "example-design.md").read_text(encoding="utf-8")
@@ -383,8 +420,8 @@ def apply(repo, steps):
 
 
 def stages(repo, *args, **env):
-    return subprocess.run([sys.executable, ".ludwright/tools/stages.py", *args], cwd=repo, capture_output=True,
-                          text=True, env={**os.environ, **env})
+    return every_problem_coded(subprocess.run([sys.executable, ".ludwright/tools/stages.py", *args], cwd=repo,
+                                              capture_output=True, text=True, env={**os.environ, **env}))
 
 
 class TestsFirstCheckTest(unittest.TestCase):
