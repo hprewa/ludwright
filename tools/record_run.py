@@ -7,9 +7,10 @@ the game repo's root, into a copy of its gh-pages branch:
         --branch main --commit <sha> --ludwright hprewa/ludwright@<sha> \
         --jobs tests=success,web=success,dev=failure --dev-url https://...
 
-It reads results/results.jsonl (the runner's records, with their logs and states) and web/
-(each web play's output, <test>-<local|live>[-phone].log, and its screenshot .png), copies
-them into <site>/runs/<run id>/ with run.json, puts the run at the top of <site>/runs/index.json,
+It reads results/results.jsonl (the runner's records, with their logs and states), web/
+(each web play's output, <test>-<local|live>[-phone].log, and its screenshot .png) and clips/
+(tools/clip.py's 60 fps clip of each test, with clips.json), copies them into
+<site>/runs/<run id>/ with run.json, puts the run at the top of <site>/runs/index.json,
 and copies the evaluator page into <site>/evaluator/. A re-run of the same run replaces it.
 The evaluator (tools/evaluator/index.html) reads those files; nothing else does.
 """
@@ -27,6 +28,8 @@ EVALUATOR = LUDWRIGHT / "tools" / "evaluator" / "index.html"
 CHECKPOINT = re.compile(r"^CHECKPOINT (\w+) frame=(\d+)")
 FAILED = re.compile(r"^CHECKPOINT_FAILED (\w+) (.*?)(?: state=.*)?$")
 WEB_LOG = re.compile(r"^(.+)-(local|live)(-phone)?$")
+# Jobs that make evidence, not a verdict: a clip shows how the game moves, and judges nothing.
+EVIDENCE_JOBS = ("clip",)
 
 
 def timeline(log_text, failed=None):
@@ -100,6 +103,19 @@ def web_of(web, dest):
     return out
 
 
+def clips_of(clips, dest):
+    """Each test's clip (tools/clip.py), copied next to run.json, with what clips.json says of it."""
+    path = Path(clips) / "clips.json"
+    if not path.is_file():
+        return []
+    out = []
+    for row in json.loads(path.read_text()):
+        stem = Path(row["test"]).stem
+        out.append({**row, "clip": _copy(Path(clips) / row["clip"], dest, f"clip-{stem}.mp4"),
+                    "log": _copy(Path(clips) / row["log"], dest, f"clip-{stem}.log")})
+    return out
+
+
 def fingerprints_of(results):
     """The failure fingerprints this run's scripts recorded (tools/fingerprints.py keeps them beside
     the results in CI, only when the game shares them): the rows exactly as they were sent."""
@@ -126,7 +142,7 @@ def run_verdict(tests, web, jobs, pending=0):
         if w["verdict"] != "PASS":
             return ("REPLAN" if w["verdict"] == "REPLAN" else "FAIL"), f"web, {w['where']}, {w['device']}: {w['reason']}"
     for job, result in jobs.items():
-        if result not in ("success", "skipped"):
+        if job not in EVIDENCE_JOBS and result not in ("success", "skipped"):
             ran = " before any test ran" if job == "tests" and not tests else ""
             return "FAIL", f"the {job} job {result}{ran}: see the CI log"
     if not tests and pending and jobs.get("tests") == "success":
@@ -145,7 +161,7 @@ def pending_tests(config):
         return 0
 
 
-def record(site, meta, results="results", web="web", config="ludwright.json"):
+def record(site, meta, results="results", web="web", config="ludwright.json", clips="clips"):
     """Add one run to the site; returns its run.json contents."""
     site = Path(site)
     dest = site / "runs" / str(meta["run_id"])
@@ -155,7 +171,7 @@ def record(site, meta, results="results", web="web", config="ludwright.json"):
     tests, plays = tests_of(results, dest), web_of(web, dest)
     verdict, reason = run_verdict(tests, plays, meta["jobs"], pending_tests(config))
     run = {**meta, "verdict": verdict, "reason": reason, "tests": tests, "web": plays,
-           "fingerprints": fingerprints_of(results)}
+           "clips": clips_of(clips, dest), "fingerprints": fingerprints_of(results)}
     (dest / "run.json").write_text(json.dumps(run, indent=1))
 
     index_path = site / "runs" / "index.json"
@@ -194,14 +210,15 @@ def main(argv=None):
     p.add_argument("--dev-url", default="")
     p.add_argument("--results", default="results")
     p.add_argument("--web", default="web")
+    p.add_argument("--clips", default="clips")
     a = p.parse_args(argv)
     meta = {"run_id": a.run_id, "attempt": a.attempt, "repo": a.repo, "branch": a.branch, "commit": a.commit,
             "ludwright": a.ludwright, "jobs": parse_jobs(a.jobs), "dev_url": a.dev_url,
             "url": f"https://github.com/{a.repo}/actions/runs/{a.run_id}",
             "recorded": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
-    run = record(a.site, meta, a.results, a.web)
+    run = record(a.site, meta, a.results, a.web, clips=a.clips)
     print(f"run {a.run_id}: {run['verdict']}" + (f", {run['reason']}" if run["reason"] else "")
-          + f"; {len(run['tests'])} tests, {len(run['web'])} web plays")
+          + f"; {len(run['tests'])} tests, {len(run['web'])} web plays, {len(run['clips'])} clips")
 
 
 if __name__ == "__main__":

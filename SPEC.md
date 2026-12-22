@@ -264,8 +264,8 @@ The Kris exploration (December 2026) is the reference: cut-out, rig, run cycle a
 - Loose parts (hair, cloth, tails) use spring bones for follow-through.
 - Key poses are eased, never linear. Jumps and attacks get anticipation frames.
 - While a foot touches the ground, it moves backwards at the ground’s speed within a small tolerance, so feet don’t slide.
-- The game holds 60 fps on its target device.
-- The handover card includes a 60 fps clip of each new animation, so you can judge the feel on your phone.
+- The game holds 60 fps on its target device. A person measures it there, as a handoff: they open the dev build on the device and report its fps counter. CI can't: it has no phone, and its clips are drawn in software at a fixed 60 fps.
+- The handover card includes a 60 fps clip of each new animation, so you can judge the feel on your phone. CI records each test's clip as it plays (`tools/clip.py`): Godot's Movie Maker, on a virtual screen with OpenGL drawn in software, writes every frame at a fixed 60 fps.
 
 **Visuals are swappable (every game).** Gameplay (movement, state machine, collision shapes) is kept separate from the visual that shows it. Visuals use standard animation names such as idle, run, jump and attack. So a cut-out rig can later be replaced by frame-by-frame art or a 3D model shown through a viewport, without changing how the game plays. Gameplay tests read only the state file, so every one of them must still pass after a visual swap.
 

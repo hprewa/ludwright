@@ -42,7 +42,20 @@ class RecordRunTest(unittest.TestCase):
             f.write(json.dumps(line) + "\n")
 
     def record(self, run_id, **kw):
-        return record(self.site, meta(run_id, **kw), self.root / "results", self.root / "web")
+        return record(self.site, meta(run_id, **kw), self.root / "results", self.root / "web", clips=self.root / "clips")
+
+    def clip(self, test, problems=()):
+        """A clip as tools/clip.py leaves it in clips/: the MP4, Godot's output and its line in clips.json."""
+        clips, stem = self.root / "clips", Path(test).stem
+        clips.mkdir(exist_ok=True)
+        (clips / f"{stem}.mp4").write_bytes(b"mp4")
+        (clips / f"{stem}.log").write_text("Movie Maker mode enabled, recording movie in 1152x648 @ 60 FPS...\n")
+        path = clips / "clips.json"
+        rows = json.loads(path.read_text()) if path.is_file() else []
+        rows.append({"test": test, "clip": f"{stem}.mp4", "log": f"{stem}.log", "frames": 122, "fps": 60,
+                     "seconds": 2.033, "size": "1152x648", "renderer": "Mesa - llvmpipe (LLVM 20.1.2, 256 bits)",
+                     "different_frames": 92, "test_exit": 0, "problems": list(problems)})
+        path.write_text(json.dumps(rows))
 
     def test_timeline_reads_checkpoints_and_the_failed_one(self):
         tl = timeline(FAIL_LOG)
@@ -71,6 +84,32 @@ class RecordRunTest(unittest.TestCase):
         self.assertEqual(plays[("local", "keyboard")]["screenshot"], "web-game_web-local.png")
         self.assertIsNone(plays[("live", "phone")]["screenshot"])
         self.assertEqual(len(run["tests"][0]["timeline"]), 3)
+
+    def test_each_clip_is_copied_next_to_the_run_and_listed(self):
+        self.result("tests/game_test.gd", "PASS", PASS_LOG)
+        self.clip("tests/game_test.gd")
+        run = self.record(7, jobs={**JOBS_OK, "clip": "success"})
+        dest = self.site / "runs" / "7"
+        for name in ("clip-game_test.mp4", "clip-game_test.log"):
+            self.assertTrue((dest / name).is_file(), name)
+        (clip,) = run["clips"]
+        self.assertEqual({k: clip[k] for k in ("test", "clip", "log", "frames", "fps", "seconds", "size", "problems")},
+                         {"test": "tests/game_test.gd", "clip": "clip-game_test.mp4", "log": "clip-game_test.log",
+                          "frames": 122, "fps": 60, "seconds": 2.033, "size": "1152x648", "problems": []})
+        self.assertIn("llvmpipe", clip["renderer"])
+        self.assertEqual(json.loads((dest / "run.json").read_text())["clips"], run["clips"])
+
+    def test_a_run_with_no_clip_lists_none(self):
+        self.result("tests/game_test.gd", "PASS", PASS_LOG)
+        self.assertEqual(self.record(8)["clips"], [])
+
+    def test_a_clip_job_that_failed_shows_but_doesnt_fail_the_run(self):
+        # A clip shows how the game moves; it judges nothing, so the tests and web plays give the verdict.
+        self.result("tests/game_test.gd", "PASS", PASS_LOG)
+        self.clip("tests/game_test.gd", problems=["tests/game_test.gd: Godot wrote no frame"])
+        run = self.record(9, jobs={**JOBS_OK, "clip": "failure"})
+        self.assertEqual((run["verdict"], run["jobs"]["clip"]), ("PASS", "failure"))
+        self.assertEqual(run["clips"][0]["problems"], ["tests/game_test.gd: Godot wrote no frame"])
 
     def test_the_first_failing_test_gives_the_runs_verdict(self):
         self.result("tests/a_test.gd", "PASS", PASS_LOG)

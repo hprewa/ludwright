@@ -3,10 +3,11 @@
 ## What it is
 
 GitHub Actions runs the same checks on every push to every branch, through Ludwright's game
-workflow (`.github/workflows/game.yml`): `game / tests`, `game / web`, `game / dev` and
-`game / record`, and on main `game / prod`. It also enforces the process gates: DECISIONS.md may
-only grow at the bottom (`tools/gates.py decisions`), and main takes merges only through a pull
-request whose checks are green (a GitHub ruleset, checked by `tools/gates.py ruleset`).
+workflow (`.github/workflows/game.yml`): `game / tests`, `game / web`, `game / clip`,
+`game / dev` and `game / record`, and on main `game / prod`. It also enforces the process
+gates: DECISIONS.md may only grow at the bottom (`tools/gates.py decisions`), and main takes
+merges only through a pull request whose checks are green (a GitHub ruleset, checked by
+`tools/gates.py ruleset`).
 
 ## Why it's there
 

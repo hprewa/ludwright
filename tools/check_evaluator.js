@@ -1,7 +1,7 @@
 // Play the evaluator page (tools/evaluator/index.html) as a person would, on a site that
 // tools/record_run.py wrote: find a run in the table, filter to it, open it, and check its
-// verdict, checkpoint timeline, highlighted errors, screenshots, failure fingerprints, the reasons to
-// turn a build down, and the note's issue link.
+// verdict, checkpoint timeline, highlighted errors, screenshots, clips, failure fingerprints, the
+// reasons to turn a build down, and the note's issue link.
 //   node tools/check_evaluator.js <evaluator url> <run id> <verdict> [screenshot.png]
 // Exit 0 when the page shows the run as recorded, 1 when it doesn't. Needs Playwright.
 const { chromium } = require("playwright");
@@ -47,6 +47,18 @@ async function main(url, id, verdict, screenshot) {
     }
     if (shots !== run.web.filter((w) => w.screenshot).length) fail(`${shots} screenshots shown, not ${run.web.filter((w) => w.screenshot).length}`);
     console.log(`run: ${verdict}, ${chips} checkpoints, ${shots} screenshots${hasErrors ? ", errors highlighted" : ""}`);
+    // Each clip must load in the browser, as each screenshot must: its video's size read from the file.
+    const clips = (run.clips || []).filter((c) => c.clip);
+    const videos = page.locator(".clips video");
+    if ((await videos.count()) !== clips.length) fail(`${await videos.count()} clips shown, not ${clips.length}`);
+    for (const video of await videos.all()) {
+      await video.scrollIntoViewIfNeeded();
+      const loaded = await video.evaluate((v) => v.readyState >= 1 ? v.videoWidth > 0 : new Promise((ok) => {
+        v.addEventListener("loadedmetadata", () => ok(v.videoWidth > 0)); v.addEventListener("error", () => ok(false));
+        setTimeout(() => ok(false), 15000); v.load(); }));
+      if (!loaded) fail(`a clip doesn't load: ${await video.getAttribute("src")}`);
+    }
+    console.log(`clips: ${clips.length} shown, each loads`);
     const rows = await page.locator("table.prints tbody tr").count();
     const prints = (run.fingerprints || []).length;
     if (rows !== prints) fail(`${rows} failure fingerprints shown, not ${prints}`);

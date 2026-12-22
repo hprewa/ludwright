@@ -8,6 +8,7 @@ build/
 *.log
 .godot-bin/
 results/
+clips/
 .ludwright/
 __pycache__/
 node_modules/
