@@ -2,16 +2,22 @@
 
 Each test builds a small game repo's results/ and web/ in a temp folder, as the runner and
 check_web.js leave them, records it into an empty site, and reads back what the evaluator reads.
+The mood board's data is the game's style guide, read as stages.py's check reads it.
 """
 
+import hashlib
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
+from tests.test_stages import tiny_png
 from tools.record_run import parse_jobs, record, run_verdict, timeline
 
 PASS_LOG = "START\nCHECKPOINT START frame=2\nCHECKPOINT READY frame=31\nCHECKPOINT COMPLETION frame=90\nRESULT checkpoints=3\n"
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "game_repo"
+PNG = tiny_png()
 FAIL_LOG = ("CHECKPOINT START frame=2\nCHECKPOINT READY frame=31\n"
             "CHECKPOINT_FAILED COMPLETION not reached within 300 frames state={\"screen\":\"play\"}\n")
 JOBS_OK = {"tests": "success", "web": "success", "dev": "success"}
@@ -42,7 +48,21 @@ class RecordRunTest(unittest.TestCase):
             f.write(json.dumps(line) + "\n")
 
     def record(self, run_id, **kw):
-        return record(self.site, meta(run_id, **kw), self.root / "results", self.root / "web", clips=self.root / "clips")
+        return record(self.site, meta(run_id, **kw), self.root / "results", self.root / "web", clips=self.root / "clips",
+                      game=self.root)
+
+    def style_guide(self, *rows):
+        """The fixture game repo's style guide and palette, with `rows` (reference, file, licence) added as
+        references whose file is in style/references/."""
+        shutil.copy(FIXTURE / "style-guide.md", self.root / "style-guide.md")
+        (self.root / "style").mkdir()
+        shutil.copy(FIXTURE / "style" / "palette.gpl", self.root / "style" / "palette.gpl")
+        (self.root / "style" / "references").mkdir()
+        guide = (self.root / "style-guide.md").read_text()
+        for name, file, licence in rows:
+            (self.root / "style" / "references" / file).write_bytes(PNG)
+            guide += f"| {name} | `style/references/{file}` | Its colours | {licence} |\n"
+        (self.root / "style-guide.md").write_text(guide)
 
     def clip(self, test, problems=()):
         """A clip as tools/clip.py leaves it in clips/: the MP4, Godot's output and its line in clips.json."""
@@ -156,6 +176,56 @@ class RecordRunTest(unittest.TestCase):
         self.assertEqual([r["run_id"] for r in index], ["10", "11"])
         self.assertEqual(index[0]["verdict"], "FAIL")
         self.assertEqual(index[1]["tests"], "1/1")
+
+    def test_a_game_with_no_style_guide_has_no_mood_board(self):
+        self.result("tests/game_test.gd", "PASS", PASS_LOG)
+        self.assertIsNone(self.record(12)["style"])
+
+    def test_the_style_guide_is_kept_for_the_mood_board(self):
+        self.style_guide(("A sketch of the box", "sketch.png", "own work"))
+        run = self.record(13)
+        style = run["style"]
+        self.assertEqual(style["problems"], [])
+        self.assertEqual(style["height"], 64)
+        self.assertEqual(style["palette"][0], {"hex": "#3A3F4B", "name": "ground"})
+        self.assertTrue(style["sections"]["Look"].startswith("Flat boxes on a plain ground"))
+        self.assertIn("64 px", style["sections"]["Character height"])
+        self.assertEqual(set(style["sections"]), {"Look", "Palette", "Character height", "Outline"})
+        links = [r for r in style["references"] if "link" in r]
+        self.assertEqual(len(links), 5)
+        self.assertFalse(any("image" in r for r in links))
+        # The picture is copied into the site once, named by its contents, and run.json points at it.
+        (sketch,) = [r for r in style["references"] if "file" in r]
+        name = hashlib.sha256(PNG).hexdigest()[:16] + ".png"
+        self.assertEqual(sketch, {"name": "A sketch of the box", "file": "style/references/sketch.png",
+                                  "take": "Its colours", "licence": "own work", "image": f"references/{name}"})
+        self.assertEqual((self.site / "references" / name).read_bytes(), PNG)
+        self.assertEqual(json.loads((self.site / "runs" / "13" / "run.json").read_text())["style"], style)
+
+    def test_a_picture_shown_by_many_runs_is_stored_once(self):
+        self.style_guide(("A sketch of the box", "sketch.png", "own work"), ("The same, again", "again.png", "CC0 1.0"))
+        self.record(14)
+        self.record(15)
+        self.assertEqual(len(list((self.site / "references").iterdir())), 1)
+
+    def test_a_picture_the_site_may_not_publish_is_not_copied(self):
+        # The tests job fails such a style guide; the run is still recorded, and its mood board says why.
+        self.style_guide(("A game's screenshot", "screenshot.png", "screenshot"))
+        style = self.record(16)["style"]
+        (screenshot,) = [r for r in style["references"] if "file" in r]
+        self.assertNotIn("image", screenshot)
+        self.assertFalse((self.site / "references").exists())
+        self.assertTrue(any("doesn't let a public repo publish its file" in p for p in style["problems"]))
+
+    def test_a_reference_outside_its_folder_is_never_copied(self):
+        self.style_guide()
+        outside = self.root / "results" / "secret.png"
+        outside.write_bytes(PNG)
+        guide = self.root / "style-guide.md"
+        guide.write_text(guide.read_text() + "| Out | `style/references/../../results/secret.png` | Its colours | own work |\n")
+        (link,) = [r for r in self.record(17)["style"]["references"] if "file" in r]
+        self.assertNotIn("image", link)
+        self.assertFalse((self.site / "references").exists())
 
     def test_parse_jobs(self):
         self.assertEqual(parse_jobs("tests=success, web=failure,dev="),

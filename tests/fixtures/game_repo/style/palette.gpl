@@ -1,0 +1,8 @@
+GIMP Palette
+Name: Box to the goal
+Columns: 4
+#
+ 58  63  75	ground
+242 140  40	box
+ 76 175  80	goal
+ 27  29  35	outline

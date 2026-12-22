@@ -9,7 +9,7 @@ abc0de79d6ceb0b5d7aa693945849b3937afbe6a (release 1.3.0), under its MIT licence,
 | `SKILL.md`, steps 2 and 3 | `.claude/skills/prototype/references/one-shot-1-card.md` | One round of at most about eight numbered questions, each with its usual answer, and never a second round; pitches for a vague idea, or for none; the person's words kept word for word; removals as Avoid lines, and which source wins when they disagree; the question before copying a named game; marks for what was guessed |
 | `references/design-template.md` | `.claude/docs/templates/game-brief.md` | The one-page brief's Pitch, Core loop, First minute, Challenge, Keep, Avoid and Out of scope, and the cap of about seven features |
 
-Left out: the genre sheets, the look and references (a game's style guide, a later step), the
+Left out: the genre sheets, the look and references (a game's style guide, the style guide skill's), the
 effort and model lines, and the browser build (Ludwright builds in Godot, in stages 2 to 4).
 
 ## Claude Code Game Studios' licence

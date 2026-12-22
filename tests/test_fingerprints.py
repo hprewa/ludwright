@@ -203,6 +203,17 @@ class ListsTest(unittest.TestCase):
         self.assertNotIn("NONE", types)
         self.assertNotIn("OTHER", types)
 
+    def test_a_repos_stage_is_what_its_files_show(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            self.assertEqual(fingerprints.slot_of(repo), "onboarding")
+            (repo / "design.md").write_text("# Design\n")
+            self.assertEqual(fingerprints.slot_of(repo), "brief")
+            (repo / "style-guide.md").write_text("# Style guide\n")
+            self.assertEqual(fingerprints.slot_of(repo), "style-guide")
+            (repo / "ludwright.json").write_text(json.dumps({"pending": []}))
+            self.assertEqual(fingerprints.slot_of(repo), "tests-first")
+
     def test_every_slot_has_its_stage(self):
         from tools.modules import SLOTS
         from tools.stages import STAGES
@@ -699,7 +710,8 @@ class DeclaredTest(unittest.TestCase):
         onboarding = (skills / "onboarding" / "SKILL.md").read_text()
         self.assertIn('anonymous failure fingerprints', onboarding)
         self.assertIn('"turn off sharing"', onboarding)
-        for skill in ("onboarding", "brief", "tests-first", "walking-skeleton", "feature-loop", "conductor"):
+        for skill in ("onboarding", "brief", "style-guide", "tests-first", "walking-skeleton", "feature-loop",
+                      "conductor"):
             with self.subTest(skill):
                 self.assertIn("tools/fingerprints.py", (skills / skill / "SKILL.md").read_text())
 

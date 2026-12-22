@@ -169,17 +169,19 @@ class World:
 
 
 class Watched(unittest.TestCase):
-    """An upstream repo, example/game-skills, and a copy of Ludwright whose brief and feature-loop modules
-    draw on one file of it each, pinned at its first commit."""
+    """An upstream repo, example/game-skills, and a copy of Ludwright whose adapted modules, brief, style-guide
+    and feature-loop, draw on one file of it each, pinned at its first commit. No test changes style-guide's."""
 
     def setUp(self):
         self.world = World(self)
         self.up = self.world.repo("example/game-skills")
         self.pin = commit(self.up, {"LICENSE": MIT, "skills/brief.md": "# Brief\n\nAsk one round of questions.\n",
                                     "skills/grow.md": "# Grow\n\nOne feature a sitting.\n",
+                                    "skills/look.md": "# Look\n\nOne line settles the look.\n",
                                     "README.md": "# Game skills\n"}, "First skills")
         self.lw = ludwright_copy(self.world.dir / "ludwright")
         self.source("brief", ["skills/brief.md"])
+        self.source("style-guide", ["skills/look.md"])
         self.source("feature-loop", ["skills/grow.md"])
 
     def source(self, module, files, commit=None, repo=UPSTREAM):

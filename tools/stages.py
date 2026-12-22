@@ -5,6 +5,7 @@ A game goes through stages (SPEC.md, "The process, end to end"). Each is a skill
 in the same frame (README.md, "Stages"), and each has a check here, run from the game repo's root:
 
     python3 .ludwright/tools/stages.py brief [design.md]          stage 1: the brief
+    python3 .ludwright/tools/stages.py style-guide [repo]         stage 1: the style guide, after the brief
     python3 .ludwright/tools/stages.py tests-first [repo]         stage 2: a test for each mechanic
     python3 .ludwright/tools/stages.py walking-skeleton [repo]    stage 3: the game's first code
     python3 .ludwright/tools/stages.py feature-loop [repo]        stage 4: one mechanic at a time
@@ -28,6 +29,18 @@ mechanic has a check a test can see:
     `input_enabled`, `controls` or a `progress.` value that Published state lists). Every
     checkpoint is START, READY, PROGRESS or COMPLETION, each has a row, and the rows follow the
     order a game reaches them. Every control is named in some row, so some test presses it.
+
+The style guide (stage 1, after the brief; the chronology's step 3) is style-guide.md, with its files in
+style/, outside the Godot project. Every later image is checked against it. It passes when:
+  - it has the sections Look, Palette, Character height, Outline and References, each with something in it
+  - style/palette.gpl is a GIMP palette of 2 to 256 colours, each three numbers from 0 to 255 and its name,
+    with no colour twice and never #FF00FF, the key colour the asset factory generates on and takes out
+  - Character height gives the hero's height in pixels ("170 px"), at least 8
+  - every hex colour the guide names, outside References, is in the palette
+  - References is a table of 5 to 10 rows: the reference, where it is (a file in style/references/, in
+    backticks, or a link), what to take from it, and its licence. A file must be there and be a PNG, JPEG,
+    WebP or GIF image, under a licence that lets a public repo publish it: own work, CC0, CC BY, CC BY-SA or
+    public domain. Anything else stays a link. Every file in style/references/ is one of the references.
 
 Tests first (stage 2) is a headless test for each mechanic of design.md, and its web twin, written
 before the mechanic is built. It passes when design.md passes the brief check, and:
@@ -80,8 +93,8 @@ broken when one fails, and missing while its test is pending; Keep and Avoid lin
 assessed, as a person's play checks them. The conductor (tools/conductor.py handover) reads these
 lines from CI's run. Logs go to results/logs/features/ and results/logs/pending/. It needs Godot.
 
-`ci` runs the brief check, then the check of the furthest stage the game has reached, which holds
-the earlier stages': the feature loop check once a test of a START or READY mechanic is in "tests"
+`ci` runs the brief check, and the style guide's once there is a style-guide.md, then the check of the
+furthest stage the game has reached, which holds the earlier stages': the feature loop check once a test of a START or READY mechanic is in "tests"
 (a walking skeleton is the loop's first pass), and before that the tests-first check, once
 ludwright.json has a "pending" list.
 """
@@ -329,6 +342,172 @@ def check_brief(path):
           f"{plural(facts['values'], 'published value')}, {plural(facts['pieces'], 'piece')} of the world and "
           f"{plural(len(facts['rows']), 'mechanic')} with checks ({counts}), in "
           f"{plural(facts['milestones'], 'milestone')} after the skeleton.")
+    return 0
+
+
+# Stage 1's style guide: style-guide.md, with its palette file and its references' files in style/, outside
+# the Godot project, so the game never imports them.
+STYLE_SECTIONS = ["Look", "Palette", "Character height", "Outline", "References"]
+PALETTE_FILE = "style/palette.gpl"
+REFERENCES = "style/references"
+REFERENCE_COUNT = (5, 10)
+PALETTE_SIZE = (2, 256)
+MIN_HEIGHT = 8  # px: a smaller character can't be drawn
+KEY_COLOUR = "#FF00FF"  # magenta: the asset factory generates on it and takes it out (SPEC.md, "Art pipeline")
+HEX = re.compile(r"#([0-9A-Fa-f]{6})(?![0-9A-Fa-f])")
+PIXELS = re.compile(r"\b(\d+) ?px\b")
+LINK = re.compile(r"https?://[^\s)<>\]|]+")
+# A reference's file is published with the repo, which is public: the developer's own work, or a licence that
+# lets anyone share it for any use. Anything else (all rights reserved, non-commercial, no derivatives) stays a
+# link, which copies nothing.
+PUBLISHABLE = re.compile(r"^(own work|cc0|public domain|cc by(-sa)?)(?![\w-])", re.I)
+IMAGES = {".png": (b"\x89PNG\r\n\x1a\n",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",),
+          ".gif": (b"GIF87a", b"GIF89a"), ".webp": (b"RIFF",)}
+
+
+def is_image(path):
+    """Whether the file's first bytes are those of an image of the type its name says."""
+    head = path.read_bytes()[:12]
+    starts = IMAGES.get(path.suffix.lower(), ())
+    return any(head.startswith(s) for s in starts) and (path.suffix.lower() != ".webp" or head[8:12] == b"WEBP")
+
+
+def read_palette(path):
+    """A GIMP palette file's colours, each {"hex", "name"}, and what's wrong with it."""
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines or lines[0].strip() != "GIMP Palette":
+        return [], [f'{PALETTE_FILE} doesn\'t start with "GIMP Palette": the palette file is a GIMP palette, '
+                    "which Aseprite, Krita, GIMP and Lospec all read and write"]
+    colours, problems, seen = [], [], set()
+    for number, line in enumerate(lines[1:], start=2):
+        text = line.strip()
+        if not text or text.startswith("#") or re.match(r"^(Name|Columns):", text):
+            continue
+        parts = text.split(None, 3)
+        values = [int(p) for p in parts[:3] if p.isdigit()]
+        if len(values) < 3 or any(v > 255 for v in values):
+            problems.append(f'{PALETTE_FILE}, line {number}: "{text}" isn\'t a colour: three numbers from 0 to 255, '
+                            "then its name")
+            continue
+        colour = "#{:02X}{:02X}{:02X}".format(*values)
+        if colour in seen:
+            problems.append(f"{PALETTE_FILE} has {colour} twice")
+        seen.add(colour)
+        colours.append({"hex": colour, "name": parts[3].strip() if len(parts) > 3 else ""})
+    if not problems and not PALETTE_SIZE[0] <= len(colours) <= PALETTE_SIZE[1]:
+        problems.append(f"{PALETTE_FILE} has {plural(len(colours), 'colour')}: a palette has "
+                        f"{PALETTE_SIZE[0]} to {PALETTE_SIZE[1]}")
+    if KEY_COLOUR in seen:
+        problems.append(f"{PALETTE_FILE} has {KEY_COLOUR}, the key colour the asset factory generates on and takes out "
+                        "of every image: pick another")
+    return colours, problems
+
+
+def read_references(repo, body):
+    """The style guide's references, each {"name", "file" or "link", "take", "licence"}, and what's wrong with
+    them."""
+    rows = table(body)
+    if rows is None:
+        return [], ['style-guide.md\'s "## References" has no table: one row a reference, with where it is, what to '
+                    "take from it and its licence"]
+    references, problems = [], []
+    for number, cells in enumerate(rows, start=1):
+        me = f"References, row {number}" + (f" ({cells[0]})" if cells and cells[0] else "")
+        if len(cells) < 4:
+            problems.append(f"{me}: it needs four cells: the reference, where it is, what to take from it, and its "
+                            "licence")
+            continue
+        name, where, take, licence = cells[:4]
+        reference = {"name": name}
+        file, link = CODE.search(where), LINK.search(where)
+        if not name:
+            problems.append(f"{me}: name the reference")
+        if file:
+            reference["file"] = path = file[1].strip()
+            if Path(path).parent.as_posix() != REFERENCES or ".." in Path(path).parts:
+                problems.append(f"{me}: {path} isn't in {REFERENCES}/, where a reference's file goes")
+            elif not (repo / path).is_file():
+                problems.append(f"{me}: {path} isn't there")
+            elif not is_image(repo / path):
+                problems.append(f"{me}: {path} isn't an image: a PNG, JPEG, WebP or GIF file")
+        elif link:
+            reference["link"] = link[0]
+        else:
+            problems.append(f"{me}: say where it is: a file in {REFERENCES}/, in backticks, or a link")
+        if not take:
+            problems.append(f"{me}: say what to take from it")
+        if not licence:
+            problems.append(f"{me}: give its licence")
+        elif file and not PUBLISHABLE.match(licence):
+            problems.append(f'{me}: its licence, "{licence}", doesn\'t let a public repo publish its file: keep it as '
+                            "a link, or use one that is own work, CC0, CC BY, CC BY-SA or public domain")
+        references.append({**reference, "take": take, "licence": licence})
+    if not REFERENCE_COUNT[0] <= len(rows) <= REFERENCE_COUNT[1]:
+        problems.append(f"style-guide.md lists {plural(len(rows), 'reference')}: a style guide has "
+                        f"{REFERENCE_COUNT[0]} to {REFERENCE_COUNT[1]}")
+    listed = {r.get("file") for r in references}
+    folder = repo / REFERENCES
+    for item in sorted(folder.iterdir()) if folder.is_dir() else []:
+        if not item.name.startswith(".") and f"{REFERENCES}/{item.name}" not in listed:
+            problems.append(f"{REFERENCES}/{item.name} isn't one of style-guide.md's references: list it, with its "
+                            "licence, or take it out")
+    return references, problems
+
+
+def read_style(repo):
+    """What's wrong with the style guide of the game repo at `repo`, and what it says: the text of each section
+    but References, the palette's colours, the character's height in pixels, and the references."""
+    repo = Path(repo)
+    guide = repo / "style-guide.md"
+    if not guide.is_file():
+        return ["there's no style-guide.md at the game repo's root: the style guide skill writes it there"], {}
+    bodies, twice = sections(guide.read_text(encoding="utf-8"))
+    problems = [f'style-guide.md has "## {name}" twice' for name in twice]
+    for name in STYLE_SECTIONS:
+        if name not in bodies:
+            problems.append(f'style-guide.md has no "## {name}" section')
+        elif not bodies[name]:
+            problems.append(f'style-guide.md\'s "## {name}" is empty')
+    palette = []
+    if not (repo / PALETTE_FILE).is_file():
+        problems.append(f"there's no palette file, {PALETTE_FILE}: the style guide's colours are kept in it")
+    else:
+        palette, wrong = read_palette(repo / PALETTE_FILE)
+        problems += wrong
+    height = None
+    if bodies.get("Character height"):
+        found = PIXELS.search(bodies["Character height"])
+        if not found:
+            problems.append('style-guide.md\'s "## Character height" gives no height in pixels, like "170 px"')
+        elif int(found[1]) < MIN_HEIGHT:
+            problems.append(f'style-guide.md\'s "## Character height" gives {found[1]} px: a character is at least '
+                            f"{MIN_HEIGHT} px tall")
+        else:
+            height = int(found[1])
+    colours = {c["hex"] for c in palette}
+    for name in STYLE_SECTIONS[:-1]:
+        for value in dict.fromkeys(v.upper() for v in HEX.findall(bodies.get(name, ""))):
+            if colours and f"#{value}" not in colours:
+                problems.append(f'style-guide.md names #{value} in "## {name}", but {PALETTE_FILE} doesn\'t have it')
+    references = []
+    if "References" in bodies:
+        references, wrong = read_references(repo, bodies["References"])
+        problems += wrong
+    text = {name: bodies.get(name, "") for name in STYLE_SECTIONS[:-1]}
+    return problems, {"sections": text, "palette": palette, "height": height, "references": references}
+
+
+def check_style(path):
+    """Stage 1's style guide check on the game repo at `path`: prints the verdict, returns the exit code."""
+    problems, facts = read_style(path)
+    if problems:
+        print(f"Style guide check failed: {plural(len(problems), 'problem')}:")
+        report(problems, "style-guide")
+        return 1
+    files = sum("file" in r for r in facts["references"])
+    print(f"Style guide check passed: style-guide.md has a palette of {plural(len(facts['palette']), 'colour')}, "
+          f"a character {facts['height']} px tall, and {plural(len(facts['references']), 'reference')} "
+          f"({plural(files, 'file')}, {plural(len(facts['references']) - files, 'link')}).")
     return 0
 
 
@@ -1044,8 +1223,8 @@ def check_features(path):
 
 
 def check_ci(path):
-    """The brief check, then the check of the furthest stage the game repo at `path` has reached, which
-    holds the earlier stage's: the way its CI runs them."""
+    """The brief check and the style guide's, then the check of the furthest stage the game repo at `path` has
+    reached, which holds the earlier stage's: the way its CI runs them."""
     repo = Path(path)
     code = 0
     on_path()
@@ -1056,6 +1235,10 @@ def check_ci(path):
         code |= check_brief(repo / "design.md")
     else:
         print("No design.md: the brief check (stage 1) is skipped.")
+    if (repo / "style-guide.md").is_file():
+        code |= check_style(repo)
+    else:
+        print("No style-guide.md: the style guide check (stage 1) is skipped.")
     try:
         staged = "pending" in json.loads((repo / "ludwright.json").read_text(encoding="utf-8"))
     except (OSError, ValueError, TypeError):
@@ -1079,6 +1262,8 @@ def check_ci(path):
 STAGES = {
     "brief": {"number": 1, "title": "Brief", "check": check_brief, "path": "design.md",
               "help": "the brief (default: design.md)"},
+    "style-guide": {"number": 1, "title": "Style guide", "check": check_style, "path": ".",
+                    "help": "the game repo's root (default: here)"},
     "tests-first": {"number": 2, "title": "Tests first", "check": check_tests, "path": ".",
                     "help": "the game repo's root (default: here)"},
     "walking-skeleton": {"number": 3, "title": "Walking skeleton", "check": check_skeleton, "path": ".",

@@ -53,9 +53,11 @@ VERDICTS = ("FAIL", "REPLAN", "BLOCKED", "REJECTED")
 ATTEMPTS = ("1", "2-3", "4-10", "more")
 MINUTES = ("under 10", "10-30", "30-120", "more")
 STAGES = tuple(range(8))  # stage 0, onboarding, to stage 7, live (SPEC.md, "The stages")
-STAGE_OF = {"onboarding": 0, "brief": 1, "tests-first": 2, "walking-skeleton": 3, "feature-loop": 4}  # each slot's
+STAGE_OF = {"onboarding": 0, "brief": 1, "style-guide": 1, "tests-first": 2, "walking-skeleton": 3,
+            "feature-loop": 4}  # each slot's
 # Where a failure can be found: what no code of its own matches there is <AREA>_OTHER.
-AREAS = ("brief", "tests-first", "walking-skeleton", "feature-loop", "config", "runner", "onboarding", "conductor")
+AREAS = ("brief", "style-guide", "tests-first", "walking-skeleton", "feature-loop", "config", "runner", "onboarding",
+         "conductor")
 PATTERNS = {"week": r"^\d{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$", "ludwright": r"^([0-9a-f]{40}|unknown)$",
             "godot": r"^([0-9]+\.[0-9]+|unknown)$"}
 BATCH = {"pattern": "^[0-9a-f]{32}$", "rows": 50}
@@ -374,15 +376,15 @@ def agent():
 
 def slot_of(repo):
     """The stage a game repo is in, as its files show it, the way `stages.py ci` reads them: onboarding
-    until it has a brief, then the brief until ludwright.json has a "pending" list, then tests first
-    until a test of a START or READY mechanic is in "tests", then the feature loop. The walking skeleton
-    is named only when its check is run by name."""
+    until it has a brief, then the brief until it has a style guide, then the style guide until
+    ludwright.json has a "pending" list, then tests first until a test of a START or READY mechanic is in
+    "tests", then the feature loop. The walking skeleton is named only when its check is run by name."""
     repo = Path(repo)
     if not (repo / "design.md").is_file():
         return "onboarding"
     config = _read_json(repo / "ludwright.json")
     if not isinstance(config, dict) or not isinstance(config.get("pending"), list):
-        return "brief"
+        return "style-guide" if (repo / "style-guide.md").is_file() else "brief"
     try:
         if str(LUDWRIGHT) not in sys.path:
             sys.path.insert(0, str(LUDWRIGHT))

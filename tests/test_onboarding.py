@@ -187,7 +187,7 @@ class StarterTest(unittest.TestCase):
         # The conductor runs the steps from here: 1.2 is next, and the gates are pixelfox's.
         items = parse_progress((o.repo / "PROGRESS.md").read_text(), "pixelfox")
         self.assertEqual(next_step(items)["id"], "1.2")
-        self.assertEqual([i["id"] for i in waiting_on(items)], ["1.3", "2.5"])
+        self.assertEqual([i["id"] for i in waiting_on(items)], ["1.3", "2.6"])
         self.assertTrue(next(i for i in items if i["id"] == "1.1")["done"])
         check = subprocess.run([sys.executable, ".ludwright/tools/game.py", "check"], cwd=o.repo, capture_output=True,
                                text=True)

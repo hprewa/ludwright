@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Evaluator</title>
-<!-- Ludwright's evaluator: every CI run of this repo, and why it passed or failed.
-     Reads runs/index.json, runs/<id>/run.json and evaluator/rejections.json, written by
-     tools/record_run.py. -->
+<!-- Ludwright's evaluator: every CI run of this repo, and why it passed or failed, with the
+     game's style guide as a mood board. Reads runs/index.json, runs/<id>/run.json,
+     references/ and evaluator/rejections.json, written by tools/record_run.py. -->
 <style>
   :root { color-scheme: light dark; --bg: #fafaf8; --fg: #1d1d1b; --muted: #6b6b66; --line: #e2e1dc; --card: #fff;
     --pass: #1a7f45; --fail: #c4321f; --replan: #a35c00; --blocked: #5a5a9e; --hl: #fde8e4; --ok: #e5f4ea; }
@@ -46,6 +46,13 @@
   .empty { padding: 2rem; text-align: center; color: var(--muted); }
   table.prints { font-size: .9rem; } table.prints tbody tr { cursor: default; }
   ul.reasons { margin: .4rem 0; padding-left: 1.2rem; }
+  .mood h3 { margin-top: .8rem; } .mood h3:first-child { margin-top: 0; } .mood p { margin: .3rem 0; }
+  .swatches { display: flex; flex-wrap: wrap; gap: .6rem; margin: .5rem 0; }
+  .swatch { margin: 0; width: 5.5rem; font-size: .8rem; text-align: center; }
+  .swatch span { display: block; height: 3.5rem; border: 1px solid var(--line); border-radius: 6px; }
+  .refs { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .75rem; }
+  .refs .card { margin: 0; } .refs p { margin: .3rem 0; }
+  .refs img { width: 100%; border: 1px solid var(--line); border-radius: 4px; margin-bottom: .4rem; }
 </style>
 </head>
 <body>
@@ -186,6 +193,37 @@ function clipsBlock(base, run) {
     logBlock(base, c.log, false))));
 }
 
+// A section of the style guide, as text: *emphasis* and `code` kept, every other mark shown as written.
+function prose(text) {
+  return text.split(/\n\s*\n/).map((para) => el("p", {}, para.split(/(\*[^*\n]+\*|`[^`\n]+`)/).map((bit) =>
+    /^\*[^*]+\*$/.test(bit) ? el("em", {}, bit.slice(1, -1)) : /^`[^`]+`$/.test(bit) ? el("code", {}, bit.slice(1, -1)) : bit)));
+}
+
+// The game's style guide as a mood board: the look, the palette as swatches, the character's height, the
+// outline, and each reference with what to take from it, its picture shown when the site may publish it.
+function styleBlock(style) {
+  if (!style) return el("p", { class: "muted" }, "No style guide yet: stage 1 writes style-guide.md after the brief.");
+  const text = (name) => (style.sections[name] ? prose(style.sections[name]) : el("p", { class: "muted" }, "Not written."));
+  const host = (url) => (url.match(/^https?:\/\/([^/?#]+)/) || [])[1] || url;
+  return el("div", {},
+    style.problems.length ? el("div", { class: "card" }, el("p", { class: "why" }, "The style guide check finds:"),
+      el("ul", {}, style.problems.map((p) => el("li", {}, p)))) : null,
+    el("div", { class: "card mood" },
+      el("h3", {}, "Look"), text("Look"),
+      el("h3", {}, "Palette"),
+      el("div", { class: "swatches" }, style.palette.map((c) => el("figure", { class: "swatch" },
+        el("span", { style: `background: ${c.hex}`, title: c.hex }), el("figcaption", {}, el("code", {}, c.hex), el("br"), c.name)))),
+      text("Palette"),
+      el("h3", {}, "Character height", style.height ? `: ${style.height} px` : ""), text("Character height"),
+      el("h3", {}, "Outline"), text("Outline")),
+    el("div", { class: "refs" }, style.references.map((r) => el("div", { class: "card" },
+      r.image ? el("a", { href: `../${r.image}`, target: "_blank" }, el("img", { src: `../${r.image}`, alt: `Reference: ${r.name}`, loading: "lazy" })) : null,
+      el("h3", {}, r.link ? link(r.link, r.name) : r.name),
+      el("p", {}, r.take),
+      el("p", { class: "muted" }, r.link ? `${host(r.link)}, ${r.licence}` : r.image ? r.licence
+        : `${r.file || "No file"}, ${r.licence}: not shown, as the style guide check finds a problem with it`)))));
+}
+
 async function showRun(id) {
   let run;
   try { run = await getJSON(`../runs/${id}/run.json`); }
@@ -228,6 +266,8 @@ async function showRun(id) {
       : el("p", { class: "muted" }, "No web play ran: they run after the tests and the export pass."),
     el("h2", {}, "Clips"),
     clipsBlock(base, run),
+    el("h2", {}, "Style guide"),
+    styleBlock(run.style),
     el("h2", {}, "Failure fingerprints"),
     el("div", { class: "card" }, fingerprintsBlock(run.fingerprints)),
     el("h2", {}, "Your note"),

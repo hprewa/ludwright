@@ -6,6 +6,11 @@ test can see: a value of the published state (contract/CONTRACT.md), named in ba
 the four checkpoints. Planted briefs show each rule failing; the fixture game repo's design.md, and
 the skill's own example, pass; its template, unfilled, fails.
 
+Stage 1's style guide: style-guide.md's five sections, a valid palette file without the key colour,
+the character's height in pixels, only the palette's colours named, and 5 to 10 references, each a
+link or an image in style/references/ under a licence a public repo may publish. Planted style
+guides show each rule failing; the fixture's, and the skill's example, pass; its template fails.
+
 Stage 2, tests first: a headless test for each mechanic, saying which with a "# Checks:" line, and
 its web twin; ludwright.json lists a test as pending until its mechanic is built. Planted repos
 show each rule failing, on the fixture game repo copied out of Ludwright. Then, with Godot 4.8
@@ -34,14 +39,16 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from tools import fingerprints
-from tools.stages import STAGES, brief_problems, read_tests
+from tools.stages import STAGES, brief_problems, read_style, read_tests
 
 ROOT = Path(__file__).resolve().parent.parent
 STAGES_PY = ROOT / "tools" / "stages.py"
@@ -159,9 +166,9 @@ PLANTS = {
 }
 
 
-AREA_OF = {"Brief": "brief", "Tests-first": "tests-first", "Walking skeleton": "walking-skeleton",
-           "Feature loop": "feature-loop"}
-FAILED = re.compile(r"^(Brief|Tests-first|Walking skeleton|Feature loop) check failed: "
+AREA_OF = {"Brief": "brief", "Style guide": "style-guide", "Tests-first": "tests-first",
+           "Walking skeleton": "walking-skeleton", "Feature loop": "feature-loop"}
+FAILED = re.compile(r"^(Brief|Style guide|Tests-first|Walking skeleton|Feature loop) check failed: "
                     r"(?:(no such file: .*)\. Stage 1 writes|.*:$)")
 
 
@@ -230,6 +237,181 @@ class BriefCheckTest(unittest.TestCase):
             out = run_check("brief", str(Path(tmp) / "missing.md"))
             self.assertEqual(out.returncode, 1)
             self.assertIn("no such file", out.stdout)
+
+
+# Stage 1's style guide. The fixture's references are links, as Ludwright holds no images; the
+# tests write a reference's file, a real 1-pixel PNG, into a copy.
+STYLE = (FIXTURE / "style-guide.md").read_text(encoding="utf-8")
+PALETTE = (FIXTURE / "style" / "palette.gpl").read_text(encoding="utf-8")
+STYLE_SKILL = ROOT / ".agents" / "skills" / "style-guide"
+SOKOBAN = "| Sokoban | https://en.wikipedia.org/wiki/Sokoban | A box the player pushes, read at a glance | link only |"
+PICTOGRAM = "| Pictogram | https://en.wikipedia.org/wiki/Pictogram | A shape anyone reads without words | link only |"
+
+
+def tiny_png():
+    """A real PNG of one magenta pixel."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\xff")) + chunk(b"IEND", b""))
+
+
+def sokoban_as(where, licence):
+    """The Sokoban reference, with its Where and Licence cells changed."""
+    return STYLE.replace(SOKOBAN, f"| Sokoban | {where} | A box the player pushes, read at a glance | {licence} |")
+
+
+def style_repo(case, guide=STYLE, palette=PALETTE, files=None):
+    """A game repo with just a style guide, its palette file and its references' files, in a temporary folder."""
+    repo = Path(tempfile.mkdtemp(prefix="ludwright-style-"))
+    case.addCleanup(shutil.rmtree, repo)
+    if guide is not None:
+        (repo / "style-guide.md").write_text(guide, encoding="utf-8")
+    (repo / "style" / "references").mkdir(parents=True)
+    if palette is not None:
+        (repo / "style" / "palette.gpl").write_text(palette, encoding="utf-8")
+    for name, data in (files or {}).items():
+        (repo / "style" / "references" / name).write_bytes(data)
+    return repo
+
+
+def style_section(name, body):
+    """STYLE with the body of its "## name" section replaced."""
+    return re.sub(rf"(## {name}\n\n).*?(?=\n## |\Z)", lambda m: m[1] + body, STYLE, count=1, flags=re.S)
+
+
+STYLE_PLANTS = {
+    "no style guide": ({"guide": None}, "there's no style-guide.md at the game repo's root"),
+    "a section missing": ({"guide": re.sub(r"## Outline\n.*?(?=\n## )", "", STYLE, flags=re.S)},
+                          'style-guide.md has no "## Outline" section'),
+    "a section empty": ({"guide": style_section("Look", "<!-- one look -->\n")}, 'style-guide.md\'s "## Look" is empty'),
+    "a section twice": ({"guide": STYLE + "\n## Look\n\nAgain.\n"}, 'style-guide.md has "## Look" twice'),
+    "no palette file": ({"palette": None}, "there's no palette file, style/palette.gpl"),
+    "a palette that isn't a GIMP palette": ({"palette": "#3A3F4B\n#F28C28\n"},
+                                             'style/palette.gpl doesn\'t start with "GIMP Palette"'),
+    "a line that isn't a colour": ({"palette": PALETTE + "300 0 0\tred\n"},
+                                   'style/palette.gpl, line 9: "300 0 0\tred" isn\'t a colour: three numbers from 0 '
+                                   "to 255, then its name"),
+    "one colour": ({"palette": "GIMP Palette\n 27  29  35\toutline\n"},
+                   "style/palette.gpl has 1 colour: a palette has 2 to 256"),
+    "a colour twice": ({"palette": PALETTE + "242 140 40\tbox again\n"}, "style/palette.gpl has #F28C28 twice"),
+    "the key colour": ({"palette": PALETTE + "255 0 255\tmagenta\n"},
+                       "style/palette.gpl has #FF00FF, the key colour"),
+    "no height in pixels": ({"guide": STYLE.replace("The box is 64 px tall", "The box is tall")},
+                            'style-guide.md\'s "## Character height" gives no height in pixels, like "170 px"'),
+    "a character too small to draw": ({"guide": STYLE.replace("64 px tall", "4 px tall")},
+                                      'style-guide.md\'s "## Character height" gives 4 px: a character is at least '
+                                      "8 px tall"),
+    "a colour the palette doesn't have": ({"guide": STYLE.replace("2 px of #1B1D23", "2 px of #123456")},
+                                          'style-guide.md names #123456 in "## Outline", but style/palette.gpl '
+                                          "doesn't have it"),
+    "no references table": ({"guide": style_section("References", "Some games I like.\n")},
+                            'style-guide.md\'s "## References" has no table'),
+    "four references": ({"guide": STYLE.replace(PICTOGRAM + "\n", "")},
+                        "style-guide.md lists 4 references: a style guide has 5 to 10"),
+    "eleven references": ({"guide": STYLE + (PICTOGRAM + "\n") * 6},
+                          "style-guide.md lists 11 references: a style guide has 5 to 10"),
+    "a row with three cells": ({"guide": STYLE.replace(PICTOGRAM, "| Pictogram | https://en.wikipedia.org/wiki/Pictogram | link only |")},
+                               "References, row 5 (Pictogram): it needs four cells: the reference, where it is, "
+                               "what to take from it, and its licence"),
+    "a reference with no name": ({"guide": STYLE.replace("| Pictogram |", "|  |", 1)},
+                                 "References, row 5: name the reference"),
+    "a reference that is nowhere": ({"guide": sokoban_as("on my computer", "link only")},
+                                    "References, row 1 (Sokoban): say where it is: a file in style/references/, in "
+                                    "backticks, or a link"),
+    "nothing to take": ({"guide": STYLE.replace("A box the player pushes, read at a glance", "")},
+                        "References, row 1 (Sokoban): say what to take from it"),
+    "no licence": ({"guide": sokoban_as("https://en.wikipedia.org/wiki/Sokoban", "")},
+                   "References, row 1 (Sokoban): give its licence"),
+    "a file that isn't there": ({"guide": sokoban_as("`style/references/gone.png`", "own work")},
+                                "References, row 1 (Sokoban): style/references/gone.png isn't there"),
+    "a file outside the references": ({"guide": sokoban_as("`style/palette.gpl`", "own work")},
+                                      "References, row 1 (Sokoban): style/palette.gpl isn't in style/references/, "
+                                      "where a reference's file goes"),
+    "a file that isn't an image": ({"guide": sokoban_as("`style/references/sokoban.png`", "own work"),
+                                    "files": {"sokoban.png": b"not a picture"}},
+                                   "References, row 1 (Sokoban): style/references/sokoban.png isn't an image: a PNG, "
+                                   "JPEG, WebP or GIF file"),
+    "a file all rights reserved": ({"guide": sokoban_as("`style/references/sokoban.png`", "all rights reserved"),
+                                    "files": {"sokoban.png": tiny_png()}},
+                                   'References, row 1 (Sokoban): its licence, "all rights reserved", doesn\'t let a '
+                                   "public repo publish its file"),
+    "a file for non-commercial use only": ({"guide": sokoban_as("`style/references/sokoban.png`", "CC BY-NC 4.0"),
+                                            "files": {"sokoban.png": tiny_png()}},
+                                           'References, row 1 (Sokoban): its licence, "CC BY-NC 4.0", doesn\'t let a '
+                                           "public repo publish its file"),
+    "a file no reference lists": ({"files": {"extra.png": tiny_png()}},
+                                  "style/references/extra.png isn't one of style-guide.md's references: list it, "
+                                  "with its licence, or take it out"),
+}
+
+
+class StyleGuideCheckTest(unittest.TestCase):
+    def test_the_fixture_style_guide_passes(self):
+        problems, facts = read_style(FIXTURE)
+        self.assertEqual(problems, [])
+        self.assertEqual((len(facts["palette"]), facts["height"], len(facts["references"])), (4, 64, 5))
+        self.assertEqual(facts["palette"][1], {"hex": "#F28C28", "name": "box"})
+        self.assertEqual(facts["references"][0], {"name": "Sokoban", "link": "https://en.wikipedia.org/wiki/Sokoban",
+                                                  "take": "A box the player pushes, read at a glance",
+                                                  "licence": "link only"})
+
+    def test_each_planted_style_guide_fails_for_its_reason(self):
+        for label, (changes, expected) in STYLE_PLANTS.items():
+            with self.subTest(label):
+                problems = read_style(style_repo(self, **changes))[0]
+                self.assertTrue(any(expected in p for p in problems), f"{label}: {problems}")
+                for problem in problems:
+                    self.assertTrue(coded(problem, "style-guide").startswith("STYLE_"), problem)
+
+    def test_a_reference_in_the_repo_needs_a_licence_a_public_repo_may_publish(self):
+        for licence in ("own work", "own work, made with an image model", "CC0 1.0", "CC BY 4.0", "CC BY-SA 4.0",
+                        "public domain"):
+            with self.subTest(licence):
+                repo = style_repo(self, sokoban_as("`style/references/sokoban.png`", licence),
+                                  files={"sokoban.png": tiny_png()})
+                problems, facts = read_style(repo)
+                self.assertEqual(problems, [])
+                self.assertEqual(facts["references"][0]["file"], "style/references/sokoban.png")
+        for licence in ("all rights reserved", "CC BY-NC 4.0", "CC BY-ND 4.0", "CC BY-NC-SA 4.0", "screenshot"):
+            with self.subTest(licence):
+                repo = style_repo(self, sokoban_as("`style/references/sokoban.png`", licence),
+                                  files={"sokoban.png": tiny_png()})
+                self.assertIn(f'References, row 1 (Sokoban): its licence, "{licence}", doesn\'t let a public repo '
+                              "publish its file: keep it as a link, or use one that is own work, CC0, CC BY, CC BY-SA "
+                              "or public domain", read_style(repo)[0])
+
+    def test_the_skills_example_passes_and_its_template_fails_unfilled(self):
+        self.assertEqual(read_style(STYLE_SKILL / "references" / "example")[0], [])
+        problems = read_style(style_repo(self, guide=(STYLE_SKILL / "references" / "style-guide-template.md")
+                                         .read_text(encoding="utf-8")))[0]
+        self.assertIn('style-guide.md\'s "## Look" is empty', problems)
+        self.assertIn("style-guide.md lists 0 references: a style guide has 5 to 10", problems)
+
+    def test_the_command_passes_a_good_style_guide_and_fails_a_bad_one(self):
+        out = run_check("style-guide", "tests/fixtures/game_repo")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Style guide check passed: style-guide.md has a palette of 4 colours, a character 64 px tall, "
+                      "and 5 references (0 files, 5 links).", out.stdout)
+        out = run_check("style-guide", str(style_repo(self, palette=PALETTE + "255 0 255\tmagenta\n")))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("Style guide check failed: 1 problem:", out.stdout)
+        self.assertIn("- style/palette.gpl has #FF00FF, the key colour", out.stdout)
+
+    def test_ci_runs_the_style_guide_check_when_there_is_one(self):
+        repo = game_repo(self)
+        apply(repo, [("config", {"pending": None})])  # stages 2 to 4 skipped: no Godot needed
+        out = stages(repo, "ci")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Style guide check passed", out.stdout)
+        apply(repo, [("edit", "style/palette.gpl", "242 140  40\tbox", "255   0 255\tbox")])
+        out = stages(repo, "ci")
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("- style/palette.gpl has #FF00FF, the key colour", out.stdout)
+        apply(repo, [("remove", "style-guide.md")])
+        out = stages(repo, "ci")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("No style-guide.md: the style guide check (stage 1) is skipped.", out.stdout)
 
 
 # Stage 2. A one-mechanic test of the fixture game, and its twin: the shape stage 2 writes.
@@ -868,7 +1050,7 @@ class FeatureLoopCheckTest(unittest.TestCase):
 
 class StageFrameTest(unittest.TestCase):
     def test_every_stage_is_a_skill_in_the_frame_with_its_check(self):
-        self.assertEqual(list(STAGES), ["brief", "tests-first", "walking-skeleton", "feature-loop"])
+        self.assertEqual(list(STAGES), ["brief", "style-guide", "tests-first", "walking-skeleton", "feature-loop"])
         for name, stage in STAGES.items():
             with self.subTest(name):
                 text = (ROOT / ".agents" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")

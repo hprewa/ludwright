@@ -2,8 +2,8 @@
 
 ## What it is
 
-Ludwright's process is made of slots, one for each stage so far (onboarding, brief, tests first,
-walking skeleton, feature loop), and each slot is filled by one module. A module is a folder with
+Ludwright's process is made of slots, one for each stage so far (onboarding, brief, style guide,
+tests first, walking skeleton, feature loop), and each slot is filled by one module. A module is a folder with
 its instructions, its evals and a manifest, `module.json`: which slot it fills, its version, what
 kind it is (Ludwright's own, adapted from another project, copied in, a package or a paid
 service), each outside source with its pinned commit and licence, what it needs, and what it costs.
