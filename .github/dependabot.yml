@@ -1,0 +1,14 @@
+# Dependabot bumps what Ludwright pins (SPEC.md, "Plug and play: slots and modules", Updates): the
+# GitHub Actions its workflows use, and Playwright (package.json), which the game workflow installs to
+# play each web export in Chromium. Its pull requests run CI like any other, and Harsh merges them.
+# Godot and its CI image stay pinned by hand (tools/check_godot.sh): a new Godot is a step of its own.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly

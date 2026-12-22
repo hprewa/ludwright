@@ -1,0 +1,42 @@
+name: update
+
+# Whether a game's pinned Ludwright is behind Ludwright's main, called each week from the game repo's
+# .github/workflows/ludwright-update.yml (Ludwright's starter) at the commit the game pins:
+#
+#   on:
+#     schedule:
+#       - cron: "41 6 * * 1"
+#     workflow_dispatch:
+#   jobs:
+#     update:
+#       uses: hprewa/ludwright/.github/workflows/update.yml@<Ludwright commit>
+#       permissions:
+#         contents: read
+#         issues: write
+#
+# tools/upstream.py behind opens or updates one issue in the game repo while Ludwright's main is
+# ahead of the pin, saying what changed, and closes it once the game pins main's newest commit. The
+# person takes the update from chat ("update Ludwright": tools/conductor.py update). No agent runs
+# here, and the job only reads the game and writes that issue.
+on:
+  workflow_call:
+
+jobs:
+  behind:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ludwright, at the pinned commit, with main's history
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .ludwright
+          fetch-depth: 0
+      - name: Is Ludwright's main ahead of the pin?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .ludwright/tools/upstream.py behind --issue

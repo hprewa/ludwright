@@ -28,7 +28,7 @@ STARTER = ROOT / "tests" / "fixtures" / "starter"
 SKILL = ROOT / ".agents" / "skills" / "onboarding"
 REPO = "pixelfox/boat-cat"
 FILES = ["README.md", "AGENTS.md", "CLAUDE.md", "PLAN.md", "PROGRESS.md", "DECISIONS.md", "LICENSE", ".gitignore",
-         ".github/workflows/ludwright.yml", "ludwright.json", "game/project.godot", "game/export_presets.cfg",
+         ".github/workflows/ludwright.yml", ".github/workflows/ludwright-update.yml", "ludwright.json", "game/project.godot", "game/export_presets.cfg",
          "game/main.tscn", "game/main.gd", "game/main.gd.uid", "game/wright_state.gd", "game/wright_state.gd.uid",
          "tests/hello_test.gd", "tests/hello_web.js"]
 FRAME = ["Reads and writes", "Explain as you go", "Steps", "The check", "The gate", "Credit"]
@@ -169,6 +169,9 @@ class StarterTest(unittest.TestCase):
         ci = (o.repo / ".github" / "workflows" / "ludwright.yml").read_text()
         self.assertIn(f"uses: hprewa/ludwright/.github/workflows/game.yml@{pin}\n", ci)
         self.assertIn("BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}", ci)
+        # The weekly check that Ludwright has updates calls Ludwright at the same commit.
+        weekly = (o.repo / ".github" / "workflows" / "ludwright-update.yml").read_text()
+        self.assertIn(f"uses: hprewa/ludwright/.github/workflows/update.yml@{pin}\n", weekly)
         self.assertIn('config/name="Boat Cat"', (o.repo / "game" / "project.godot").read_text())
         readme = (o.repo / "README.md").read_text()
         self.assertTrue(readme.startswith("# Boat Cat\n\nA game by pixelfox, made with Ludwright"))

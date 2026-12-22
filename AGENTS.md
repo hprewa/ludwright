@@ -78,10 +78,18 @@ read the skill's SKILL.md when its task comes up, and follow it.
 | `walking-skeleton` (`.agents/skills/walking-skeleton/SKILL.md`) | Stage 3 of a game: its first code, the Godot project with the player, one control and the published state, booting clean and passing the tests of its START and READY mechanics, and pass its check (`tools/stages.py walking-skeleton`) |
 | `feature-loop` (`.agents/skills/feature-loop/SKILL.md`) | Stage 4 of a game, once per mechanic: the next pending test, the smallest change to the game that passes it, every earlier test still passing with no error or warning, the tests never edited, and pass its check (`tools/stages.py feature-loop`), which marks each line of the brief for the handover card |
 
+Maintainer skills are for work on Ludwright itself, never a game's. They live in
+`.agents/maintainer/<name>/SKILL.md`, with a symlink `.claude/skills/<name>` →
+`../../.agents/maintainer/<name>`, and the plugin doesn't ship them.
+
+| Maintainer skill | Use it to |
+| --- | --- |
+| `module-update` (`.agents/maintainer/module-update/SKILL.md`) | Update an adapted or vendored module from its outside source, when Harsh asks or the weekly watch's issue is open: read only the upstream changes in the files it draws on (`tools/upstream.py changes`), then say nothing relevant changed or propose Ludwright's own edits on a branch, with the module's evals before and after, and a pull request |
+
 A new skill gets its folder, its symlink and a row here. CI checks all three, and the
 standard's rules (`tests/test_skills.py`). Outside this repo, Claude Code gets the same skills as
-a plugin, from `.claude-plugin/` (README.md, "Make a game with Ludwright"); other agents read
-them from GitHub, or from `.ludwright/` in a game repo.
+a plugin, from `.claude-plugin/` (README.md, "Make a game with Ludwright"): those in
+`.agents/skills/`. Other agents read them from GitHub, or from `.ludwright/` in a game repo.
 
 ## How a step runs: the conductor
 

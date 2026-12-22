@@ -1,0 +1,17 @@
+name: ludwright update
+
+# Each week, whether Ludwright's main is ahead of the commit this game pins ({{LUDWRIGHT}},
+# .github/workflows/update.yml). When it is, an issue says what changed; saying "update Ludwright" in
+# chat moves the pins on a branch of their own. It pins the same commit as ludwright.yml, and the
+# update moves both.
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  update:
+    uses: {{LUDWRIGHT}}/.github/workflows/update.yml@{{PIN}}
+    permissions:
+      contents: read
+      issues: write

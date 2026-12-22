@@ -18,6 +18,10 @@ conductor skill (.agents/skills/conductor/SKILL.md) says when to run which.
     python3 tools/conductor.py reject REASON     the person turned the dev build down, for one of the
                                                  evaluator's reasons (controls, looks, ...): recorded
                                                  as a failure fingerprint (tools/fingerprints.py)
+    python3 .ludwright/tools/conductor.py update in a game repo, when the person says "update Ludwright":
+                                                 both pins, the workflows' and .ludwright/'s, moved to
+                                                 Ludwright's newest commit on a branch of their own,
+                                                 with the starter's workflows the game lacks
 
 The person is who approves each step by merging it: in a game repo, the handle its ludwright.json
 names ("person", which onboarding writes); in Ludwright's own repo, and game repos made before
@@ -28,6 +32,7 @@ GitHub calls go through `gh api`, the only GitHub client this repo uses.
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -46,6 +51,9 @@ MARKS = ("built", "missing", "broken", "not assessed")
 CARD = "The brief, line by line, for the handover card:"
 MARKED = re.compile(r"^- (" + "|".join(MARKS) + r"): (.+)$")
 MILESTONE = re.compile(r"^(Milestone \d+ of \d+\b|No milestone is built yet)")
+UPDATE_BRANCH = re.compile(r"claude/update-ludwright-([0-9a-f]{7,40})")
+UPDATING = "LUDWRIGHT_UPDATE_TO"  # set for the newest Ludwright's conductor, which makes the update
+TOKEN = re.compile(r"\{\{([A-Z0-9]+)\}\}")
 LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ")  # before each line of a job's log
 
 
@@ -140,7 +148,7 @@ def handover(step, pr_url, dev, ci, lines, itch=None, evaluator=None, milestone=
     """The message posted when a step is ready. `lines` are 'mark: text', mark one of MARKS.
     `dev` is the dev link, None in a repo with no game; `itch` the prod page, if any;
     `evaluator` the run's page in the evaluator, in a game repo."""
-    out = [f"**Step {step['id']}: {step['text']}**", ""]
+    out = [f"**Step {step['id']}: {step['text']}**" if step["id"] else f"**{step['text']}**", ""]
     if dev:
         out.append(f"- Dev build: {dev}")
     if evaluator:
@@ -163,6 +171,12 @@ def handover(step, pr_url, dev, ci, lines, itch=None, evaluator=None, milestone=
     else:
         out += ["", approval]
     return "\n".join(out)
+
+
+def update_step(branch):
+    """The card's heading for the branch `update` made, which is no PROGRESS.md step; None for any other branch."""
+    m = UPDATE_BRANCH.fullmatch(branch)
+    return {"id": None, "text": f"Update Ludwright to {m[1]}"} if m else None
 
 
 def brief_lines(log):
@@ -290,7 +304,8 @@ def cmd_status(args):
 def cmd_handover(args):
     repo, branch, game = this_repo(), current_branch(), game_config()
     items = parse_progress(PROGRESS.read_text(), person_of(game))
-    step = next((i for i in items if i["id"] == args.step), None) if args.step else next_step(items)
+    step = next((i for i in items if i["id"] == args.step), None) if args.step else (
+        update_step(branch) or next_step(items))
     if not step:
         sys.exit(f"No step {args.step} in PROGRESS.md." if args.step else "No open step of ours: see `next`.")
     pr = open_pr(repo, branch)
@@ -339,6 +354,93 @@ def cmd_reject(args):
           "Back to the step, with what the person said.")
 
 
+def cmd_update(args):
+    """Moves a game to Ludwright's newest commit on main: its workflows' pins, on a branch of their own, and
+    .ludwright/. Ludwright's newest conductor makes the change, so the game gets what that Ludwright's starter
+    has: the pinned one checks .ludwright/ out at the newest commit, then hands over to the conductor there."""
+    from tools import upstream
+
+    if not Path("ludwright.json").is_file():
+        sys.exit("update runs in a game repo, from its root: one with a ludwright.json.")
+    if sh("git", "status", "--porcelain"):
+        sys.exit("The working tree has changes: commit or drop them before updating Ludwright.")
+    clone = Path(".ludwright")
+    if clone.is_symlink():
+        sys.exit(f".ludwright/ is a link to {os.readlink(clone)}, not a clone: update moves a clone of Ludwright. "
+                 "Clone it instead (the game's README.md, \"Run the tests\").")
+    if not (clone / ".git").exists():
+        sys.exit("there's no .ludwright/ here, a clone of Ludwright: set it up at the pinned commit (the game's "
+                 "README.md, \"Run the tests\"), then run this again.")
+    target = os.environ.get(UPDATING)
+    if not target:
+        try:
+            target = upstream.newest_main(clone)
+        except upstream.UpstreamError as e:
+            sys.exit(f"Couldn't fetch Ludwright's main into .ludwright/: {e}")
+        sh("git", "-C", str(clone), "checkout", "-q", "--detach", target)
+        os.execve(sys.executable, [sys.executable, str(clone / "tools" / "conductor.py"), "update"],
+                  {**os.environ, UPDATING: target})
+    sh("git", "fetch", "-q", "origin", "main")
+    names = [n for n in sh("git", "ls-tree", "--name-only", "origin/main", f"{upstream.WORKFLOWS.as_posix()}/").split()
+             if n.endswith((".yml", ".yaml"))]
+    try:
+        repo, pin, files = upstream.read_pins({Path(n).name: sh("git", "show", f"origin/main:{n}") for n in names})
+    except upstream.UpstreamError as e:
+        sys.exit(str(e))
+    if all(commit == target for commits in files.values() for commit in commits):
+        print(f"Ludwright is up to date: this game pins {target[:7]}, Ludwright's newest commit.")
+        return
+    branch = f"claude/update-ludwright-{target[:7]}"
+    sh("git", "checkout", "-q", "-B", branch, "origin/main")
+    workflows, called = Path(upstream.WORKFLOWS), {w for _, w, _ in upstream.PIN.findall(
+        "\n".join(p.read_text(encoding="utf-8") for p in Path(upstream.WORKFLOWS).glob("*.y*ml")))}
+    moved, added = [], []
+    for name in files:
+        path = workflows / name
+        text = path.read_text(encoding="utf-8")
+        new = re.sub(rf"(uses:[ \t]*{re.escape(repo)}/\.github/workflows/[\w.-]+\.ya?ml@)[0-9a-f]{{40}}",
+                     lambda m: m[1] + target, text)
+        if new != text:
+            path.write_text(new, encoding="utf-8")
+            moved.append(name)
+    starter = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "starter" / ".github" / "workflows"
+    for template in sorted(starter.glob("*.yml.in")):
+        text = template.read_text(encoding="utf-8")
+        calls = {w for _, w, _ in upstream.PIN.findall(
+            TOKEN.sub(lambda m: {"LUDWRIGHT": repo, "PIN": "0" * 40}.get(m[1], m[0]), text))}
+        if calls <= called:
+            continue  # the game already calls what this workflow calls
+        unknown = set(TOKEN.findall(text)) - {"LUDWRIGHT", "PIN"}
+        if unknown:
+            sys.exit(f"Ludwright's starter has {template.name}, with {', '.join(sorted(unknown))}, which update can't fill.")
+        (workflows / template.name[:-3]).write_text(TOKEN.sub(lambda m: {"LUDWRIGHT": repo, "PIN": target}[m[1]], text),
+                                                    encoding="utf-8")
+        added.append(template.name[:-3])
+    on_main = subprocess.run(["git", "-C", str(clone), "merge-base", "--is-ancestor", pin, target],
+                             capture_output=True).returncode == 0
+    changes = upstream.what_changed(clone, pin, target) if on_main else []
+    lines = [upstream.change_line(repo, c, markdown=False) for c in changes]
+    compare = f"https://github.com/{repo}/compare/{pin}...{target}"
+    sh("git", "add", "--", *[str(workflows / n) for n in moved + added])
+    sh("git", "commit", "-q", "-m", f"Update Ludwright to {target[:7]}", "-m",
+       f"From {pin[:7]}: {len(changes)} change{'s' * (len(changes) != 1)} in Ludwright ({compare})."
+       + ("\n\n" + "\n".join(lines) if lines else "")
+       + (f"\n\nAdds {', '.join(added)}, from Ludwright's starter." if added else ""))
+    where = [f".github/workflows/{n}" for n in moved] + [f".github/workflows/{n}, new" for n in added]
+    print(f"Branch {branch}, from origin/main {sh('git', 'rev-parse', '--short', 'origin/main')}, with one commit: "
+          f"Ludwright {pin[:7]} to {target[:7]} in {', '.join(where)}. .ludwright/ is at {target[:7]}.")
+    if "ludwright-update.yml" in added:
+        print("ludwright-update.yml is the weekly check that opens an issue when Ludwright has updates.")
+    print(f"What changed in Ludwright ({len(changes)}):" if on_main else
+          f"The game pinned {pin[:7]}, which isn't on Ludwright's main, so this moves it to main.")
+    for line in lines:
+        print(line)
+    print(f"Every change: {compare}")
+    print("Next, as for any step: run the tests with the newer .ludwright/ (game.py test), push the branch, open its "
+          "pull request (conductor.py pr), and once CI passes, hand over the dev build. Merging it approves the "
+          "update; reverting that merge rolls it back.")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -353,11 +455,12 @@ def main(argv=None):
     ho.add_argument("--line", action="append", default=[], help="'built: text', 'missing: ...', 'broken: ...', 'not assessed: ...'")
     ho.add_argument("--step", help="step id, if not the next open one")
     sub.add_parser("prod")
+    sub.add_parser("update", help="in a game repo: Ludwright's newest commit, on a branch of its own")
     rj = sub.add_parser("reject", help="the person turned the dev build down")
     rj.add_argument("reason", choices=list(fingerprints.rejections()), help="the evaluator's reason they gave")
     args = p.parse_args(argv)
     {"next": cmd_next, "start": cmd_start, "pr": cmd_pr, "status": cmd_status,
-     "handover": cmd_handover, "prod": cmd_prod, "reject": cmd_reject}[args.cmd](args)
+     "handover": cmd_handover, "prod": cmd_prod, "reject": cmd_reject, "update": cmd_update}[args.cmd](args)
 
 
 if __name__ == "__main__":

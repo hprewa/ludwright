@@ -197,8 +197,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Install Playwright and Chromium
-        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Install Playwright, as Ludwright's package.json pins it, and Chromium
+        run: npm ci --prefix .ludwright --no-audit --no-fund && .ludwright/node_modules/.bin/playwright install --with-deps chromium
       - name: Play the export locally (no cross-origin isolation, as on Pages)
         run: |
           # Each play's output and screenshot go to web/, for the record job.
@@ -276,8 +276,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Install Playwright and Chromium
-        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Install Playwright, as Ludwright's package.json pins it, and Chromium
+        run: npm ci --prefix .ludwright --no-audit --no-fund && .ludwright/node_modules/.bin/playwright install --with-deps chromium
       - name: Record this run for the evaluator
         env:
           GITHUB_TOKEN: ${{ github.token }}

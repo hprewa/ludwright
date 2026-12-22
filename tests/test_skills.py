@@ -1,4 +1,5 @@
 """Skills live once, in .agents/skills/, keep to the Agent Skills standard, and every agent can reach them.
+Maintainer skills, for work on Ludwright itself, live in .agents/maintainer/, which the plugin doesn't ship.
 
 The standard's rules, as its reference validator (skills-ref 0.1.1, from agentskills.io) applies
 them: SKILL.md starts with YAML frontmatter between `---` lines; the only fields are name,
@@ -25,6 +26,8 @@ FIELDS = {"name", "description", "license", "compatibility", "metadata", "allowe
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 LINE = re.compile(r"^([a-z][a-z-]*): (.+)$")
 YAML_SYMBOLS = tuple("-?:,[]{}#&*!|>'%@`")
+# Where skills live: the plugin's, which every game's agent gets, and the maintainer's, for Ludwright's own repo.
+SKILL_DIRS = (".agents/skills", ".agents/maintainer")
 
 
 def frontmatter(text):
@@ -75,25 +78,34 @@ def skill_problems(folder):
     return problems
 
 
+def skill_folders(root):
+    """Every skill folder, from the plugin's and the maintainer's: [(its folder from the root, as text)]."""
+    return [f"{where}/{p.name}" for where in SKILL_DIRS if (root / where).is_dir()
+            for p in sorted((root / where).iterdir()) if p.is_dir()]
+
+
 def reach_problems(root):
     """Why a skill can't be reached: from Claude Code through .claude/skills/, or from AGENTS.md."""
-    skills, links = root / ".agents" / "skills", root / ".claude" / "skills"
-    names = sorted(p.name for p in skills.iterdir() if p.is_dir()) if skills.is_dir() else []
-    if not names:
+    links = root / ".claude" / "skills"
+    folders = skill_folders(root)
+    if not any(f.startswith(".agents/skills/") for f in folders):
         return ["no skills in .agents/skills/"]
     agents_md = (root / "AGENTS.md").read_text(encoding="utf-8") if (root / "AGENTS.md").is_file() else ""
-    problems = []
-    for name in names:
-        link, want = links / name, f"../../.agents/skills/{name}"
+    problems, names = [], [f.rsplit("/", 1)[1] for f in folders]
+    problems += [f"two skills are named {n}: in {' and '.join(f for f in folders if f.endswith('/' + n))}"
+                 for n in sorted(set(names)) if names.count(n) > 1]
+    for folder in folders:
+        name = folder.rsplit("/", 1)[1]
+        link, want = links / name, f"../../{folder}"
         if not link.is_symlink():
             problems.append(f".claude/skills/{name} must be a symlink to {want}")
         elif os.readlink(link) != want:
             problems.append(f".claude/skills/{name} points at {os.readlink(link)}, not {want}")
-        if f".agents/skills/{name}/SKILL.md" not in agents_md:
-            problems.append(f"AGENTS.md doesn't name .agents/skills/{name}/SKILL.md")
+        if f"{folder}/SKILL.md" not in agents_md:
+            problems.append(f"AGENTS.md doesn't name {folder}/SKILL.md")
     if links.is_dir():
-        problems += [f".claude/skills/{p.name} isn't a skill in .agents/skills/, where skills live"
-                     for p in sorted(links.iterdir()) if p.name not in names]
+        problems += [f".claude/skills/{p.name} isn't a skill in .agents/skills/ or .agents/maintainer/, where "
+                     "skills live" for p in sorted(links.iterdir()) if p.name not in names]
     return problems
 
 
@@ -109,10 +121,9 @@ def make_skill(root, folder, text):
 
 class SkillsTest(unittest.TestCase):
     def test_every_skill_meets_the_standard(self):
-        for folder in sorted((ROOT / ".agents" / "skills").iterdir()):
-            if folder.is_dir():
-                with self.subTest(skill=folder.name):
-                    self.assertEqual(skill_problems(folder), [])
+        for folder in skill_folders(ROOT):
+            with self.subTest(skill=folder):
+                self.assertEqual(skill_problems(ROOT / folder), [])
 
     def test_every_skill_is_reachable(self):
         self.assertEqual(reach_problems(ROOT), [])
@@ -160,10 +171,23 @@ class SkillsTest(unittest.TestCase):
             (links / "demo").symlink_to("../../.agents/skills/demo")
             (links / "old").mkdir()
             self.assertEqual(reach_problems(root), [
-                ".claude/skills/old isn't a skill in .agents/skills/, where skills live"])
+                ".claude/skills/old isn't a skill in .agents/skills/ or .agents/maintainer/, where skills live"])
             (links / "old").rmdir()
             self.assertEqual(reach_problems(root), [])
             self.assertEqual((links / "demo" / "SKILL.md").read_text(), GOOD)
+            # A maintainer skill is reached the same way, from its own folder.
+            tool = root / ".agents" / "maintainer" / "tool"
+            tool.mkdir(parents=True)
+            (tool / "SKILL.md").write_text(GOOD.replace("name: demo", "name: tool"))
+            self.assertEqual(reach_problems(root), [
+                ".claude/skills/tool must be a symlink to ../../.agents/maintainer/tool",
+                "AGENTS.md doesn't name .agents/maintainer/tool/SKILL.md"])
+            (links / "tool").symlink_to("../../.agents/maintainer/tool")
+            (root / "AGENTS.md").write_text("- `.agents/skills/demo/SKILL.md`\n- `.agents/maintainer/tool/SKILL.md`\n")
+            self.assertEqual(reach_problems(root), [])
+            (root / ".agents" / "maintainer" / "demo").mkdir()
+            self.assertIn("two skills are named demo: in .agents/skills/demo and .agents/maintainer/demo",
+                          reach_problems(root))
 
 
 class PluginTest(unittest.TestCase):
@@ -172,6 +196,7 @@ class PluginTest(unittest.TestCase):
 
     def test_the_plugin_is_the_repo_with_its_skills(self):
         plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        # Only .agents/skills/: the maintainer's skills, in .agents/maintainer/, are for Ludwright's own repo.
         self.assertEqual((plugin["name"], plugin["license"], plugin["skills"]), ("ludwright", "MIT", "./.agents/skills/"))
         self.assertTrue((ROOT / plugin["skills"]).is_dir())
         # No version: each commit is the plugin's next one. A fixed version keeps users on it until it changes.
