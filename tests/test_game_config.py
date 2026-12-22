@@ -28,7 +28,7 @@ GOOD = {
     "itch": "https://you.itch.io/your-game",
 }
 # The developer choices, each at its default (SPEC.md, "Developer choices").
-DEFAULTS = {"dimension": "2D", "art": "AI plus packs", "animation": "cut-out rig", "lighting": "2D lights",
+DEFAULTS = {"dimension": "2D", "art": "AI plus packs", "animation": "frame-by-frame", "lighting": "2D lights",
             "platform": "web", "rigor": "light", "mode": "build it for me", "team": "solo",
             "guidance": "explain every block", "share fingerprints": "on"}
 
@@ -74,7 +74,7 @@ class GameConfigTest(unittest.TestCase):
         self.assertEqual(config["person"], "pixel-fox_7")
         self.assertEqual(config["choices"], {**DEFAULTS, "guidance": "brief", "art": "human artist"})
         # Art, animation and lighting apply from stage 5, so each of their 2D options is fine now.
-        for choice, option in [("art", "a mix"), ("animation", "frame-by-frame"), ("lighting", "flat")]:
+        for choice, option in [("art", "a mix"), ("animation", "cut-out rig"), ("lighting", "flat")]:
             self.assertEqual(load(self.repo({**GOOD, "choices": {**DEFAULTS, choice: option}}))["choices"][choice],
                              option)
         run = subprocess.run([sys.executable, str(GAME_PY), "check"], capture_output=True, text=True,

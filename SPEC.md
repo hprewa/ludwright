@@ -61,7 +61,7 @@ Stages 1 to 3 run once. Stage 4 runs once for every milestone, a commit per mech
 | 2 Tests first | design.md | tests/: one headless test script per mechanic | Tests run, and fail because the feature is missing | Tests match the design |
 | 3 Walking skeleton | design.md, tests/ | Godot project, main scene, the world in grey boxes and its camera, player, one input | Boots headless with 0 errors; skeleton tests pass | Play it for 30 seconds |
 | 4 Feature loop | The next milestone's failing tests | For each, the smallest code change for its mechanic, a commit each | Each test passes; all earlier tests still pass; no new errors or warnings; one milestone a branch | Play the milestone; at the last, someone new plays it too |
-| 5 Feel and content | Working game | A vertical slice first, then sprites, animation, levels, save, settings, sound and tuning values | All tests still pass | The slice, then notes from people new to the game |
+| 5 Feel and content | Working game | The first character and kit, then a vertical slice, then the rest: sprites, animation, levels, save, settings, sound and tuning values | All tests still pass | The slice, then notes from people new to the game |
 | 6 Release | Finished game | Web export, credits, age rating and privacy page | Export runs; the test suite passes on the exported build | Someone else plays it |
 | 7 Live | The released build's crash reports, errors, analytics, feedback and reviews, collected only with the player's consent | Issues, tests that reproduce each bug, fixes, patches | Each fix: a test that reproduced the bug failed first; every check green; a staged rollout; automatic rollback if crashes rise | Approve each fix by merging; read the weekly report |
 
@@ -121,7 +121,7 @@ A game goes through 28 steps in five phases. Each step goes once through the del
 | 7 | Prototype | Mechanics, a milestone a step, one per pass | Code | Each test passes; all earlier tests pass | Play the milestone |
 | 8 | Prototype | Fun gate | Design | All mechanic tests green | Is it fun with boxes, for you and for someone new? If not, back to step 2 |
 | 9 | Production | Character design sheet | Art | Sizes and palette match the style guide | The look |
-| 10 | Production | Character rig and animation states | Animation | The right state plays for each input | Movement feels right |
+| 10 | Production | Character animation states | Animation | The right state plays for each input | Movement feels right |
 | 11 | Production | Environment kits and scene assembly | Art | Palette and size lint; tile edges line up | The world look |
 | 12 | Production | Vertical slice | All | Its scripted run finishes; every asset in it is visible at its checkpoint; the frame rate stays above target | Is this the game, at the quality it will ship? |
 | 13 | Production | Levels, from the grey boxes | Level design | Every level can be finished by a scripted run; the first level asks for each control before any challenge needs it | Difficulty curve; someone new gets through the first level without help |
@@ -199,20 +199,20 @@ Ludwright automates the work around marketing so a solo developer can keep it up
 
 ## Art pipeline
 
-Art is locked to a style guide before anything is drawn. Characters are built as cut-out rigs, so the character can’t drift between images. The engine checks what’s measurable, and you judge the look on the dev build.
+Art is locked to a style guide before anything is drawn. Characters are animated frame by frame: key poses from an image model, the in-betweens from a video model, and scripts doing the rest (below, "Key poses and in-betweens"). The character holds because every pose is made against one reference sheet and every clip starts and ends on approved key poses. The engine checks what’s measurable, and you judge the look on the dev build.
 
 **Style guide (step 3).** One look (for example, 32 px pixel art or flat vector), a fixed palette file, character height in pixels, outline rules and 5 to 10 reference images. Every later asset is checked against it.
 
 **Character build (steps 9 and 10)**
 
 1. Brief: role, personality, and three silhouette options. You pick one.
-2. Side view and colours from the palette. This becomes the reference sheet.
-3. Split into parts (head, body, upper and lower arms and legs), each a transparent image with a set pivot point.
-4. Rig in Godot: the parts are joined with bones, so moving a bone moves the part.
-5. Animate the states in Godot’s animation tool: idle, run, jump, fall, hurt, die.
-6. Wire the states to movement with Godot’s state machine. A test checks, for example, that holding right plays run and leaving the ground plays jump.
+2. Reference sheet: side, front and back views in one resting pose, colours from the palette, and one feature that is the same in every pose (a belt, an anklet) for scripts to measure.
+3. Key poses, one per image, against the reference sheet: idle, run contacts, jump's take-off, rise, peak, fall and landing, each attack's wind-up, strike and recovery, hurt, and defeat. A turnaround prompt for back views and turns.
+4. In-betweens: a video clip from one key pose to the next, cut into frames, checked and timed.
+5. Godot: the frames in an AnimatedSprite2D's SpriteFrames, one animation per state, with standard names: idle, run, jump, fall, attack, hurt, die.
+6. Wire the states to movement with Godot's state machine. A test checks, for example, that holding right plays run and leaving the ground plays jump.
 
-Frame-by-frame sprite sheets are the alternative when a pixel-art style really needs them. They mean more drawing and a higher risk of the character drifting with AI.
+A cut-out rig (parts on bones) is the alternative under the Animation choice: for a style that suits it, or a boss whose clips won't hold.
 
 **Where art comes from**
 
@@ -222,9 +222,9 @@ Frame-by-frame sprite sheets are the alternative when a pixel-art style really n
 
 Every file gets a row in assets.csv with its source and licence. CI fails any asset that has no row.
 
-**Environment kits and scene assembly (step 11).** The pipeline generates a kit for each area, not finished scenes: about 40 to 80 reusable pieces (trees, rocks, huts, vines, fog cards, light rays) in one palette, each on its own transparent background. Scenes are then assembled in Godot by placing, scaling, flipping and tinting kit pieces across 10 or more depth layers, the way Ori and Hollow Knight build theirs. Light, fog and particles make each arrangement look unique. CI checks palette, size, edge cleanliness and that platforms which look walkable have matching collision.
+**Environment kits and scene assembly (step 11).** The pipeline generates a kit for each area, not finished scenes: about 40 to 80 reusable pieces (trees, rocks, huts, vines, fog cards, light rays) in one palette, each on its own transparent background. Scenes are then assembled in Godot by placing, scaling, flipping and tinting kit pieces across 10 or more depth layers, the way Ori and Hollow Knight build theirs. Light, fog and particles make each arrangement look unique. CI checks palette, size and edge cleanliness, and that what the player sees is what they hit: every platform that looks walkable, and every character, hazard and pickup, has a collision shape within a tolerance of its drawn outline, kept in ludwright.json. Boat Cat's rocks showed why: a hit area narrower than the drawing let grazes through, and its tests, reading the same numbers, couldn't tell.
 
-**Creatures and bosses.** Bosses default to 2D cut-out rigs, each needing its own rig (a crane, a python or a whirlwind isn’t humanoid) and about 6 to 10 animations: idle, attacks, hurt, defeat. 3D bosses are an option under the Dimension choice.
+**Creatures and bosses.** The same method: a reference sheet, then about 6 to 10 animations (idle, a warning before each attack, the attacks, hurt, defeat), each from key poses and clips. A crane, a python or a whirlwind isn't humanoid, so each needs its own key poses, but no rig. A boss whose clips won't hold can fall back to a cut-out rig; 3D bosses are an option under the Dimension choice.
 
 **Batch approvals.** You approve art in batches so you never become the bottleneck: first the golden set, then one sample scene per kit, then only the exceptions CI flags. Every other piece is held to the approved standard automatically.
 
@@ -232,24 +232,35 @@ Every file gets a row in assets.csv with its source and licence. CI fails any as
 
 **Where assets live.** A Google Drive folder per game is the working area: source files (Photoshop, Blender, Aseprite), generation batches, rejected variants and references, kept out of the game’s repo. Batches are reviewed on a contact sheet page (below, "How the factory runs"). The game’s repo holds only the approved assets the game ships, so every build traces to one commit and can be rebuilt. A factory step copies an approved batch from Drive into the repo, CI checks it against the style guide, and the merge approves it. A game whose assets outgrow plain git can use Git LFS.
 
-- **Pluggable generators:** image tools, 3D tools (Tripo, Meshy, Rodin, Hunyuan), asset packs or an artist’s upload all feed the same pipeline, so better tools can be swapped in.
+- **Pluggable generators:** image tools, video tools that animate from a first and last frame (Veo first), 3D tools (Tripo, Meshy, Rodin, Hunyuan), asset packs or an artist’s upload all feed the same pipeline, so better tools can be swapped in.
 - **2D kits:** spec list → generate on a solid key colour (magenta) → automatic cut-out and clean-up → snap to palette → seamless loop for tiling pieces → normal maps for 2D lighting → style score against the golden set → contact sheet → batch approval → Godot import.
-- **2D characters:** reference sheet → rig parts sheet → automatic split into parts → agent proposes joints, factory renders test poses to verify them → Godot skeleton scene with standard animations → feel checks.
+- **2D characters:** reference sheet → key poses, one per image → key frames by script (16:9, one scale, feet on one spot) → a clip between each pair → frames keyed, cleaned, scaled and anchored by script → script checks → the agent's review → timing → SpriteFrames → feel checks.
 - **3D characters (Dimension option):** generated model with a rig preset → headless Blender for clean-up, triangle budget, rig check and glTF export (exports via Blender’s command line, one model at a time) → Godot import test.
 
-The Kris exploration (December 2026) is the reference: cut-out, rig, run cycle and parallax were all produced by scripts from AI images.
+Two Kris tests are the reference: the first (December 2026) produced a cut-out, rig, run cycle and parallax by scripts from AI images; the second (22 December) animated Kris and the boss Bakasura from AI key poses and video in-betweens, and replaced the rig as the default (`spikes/ai-animation/`).
+
+**Key poses and in-betweens (the method).** Tested on 22 December 2026 (`spikes/ai-animation/`, with its prompts and numbers).
+
+- **Key poses** come from the image model, one pose per image, on flat magenta #FF00FF, with the reference sheet attached. A sheet of many poses repeats frames. Back views and turns come from a turnaround prompt. Prompts say where each limb and the prop are, and which hand holds the prop; never "halfway between", which copies a key pose.
+- **Key frames are made by a script, not by hand.** Every key pose goes on a 16:9 magenta canvas at one shared scale, its feet on one spot, with room around the character. Video clips from these line up; clips from images framed differently put the character at different sizes.
+- **Clips** come from the video model, first and last frame, 16:9, with a locked camera, a background that stays one colour, the feet planted and the whole character inside the frame.
+- **Cutting is a script.** It keys each frame out from its own border colour (the shade drifts), takes the key colour out of semi-transparent edges and glows, crops, scales the clip so the character matches its key pose, anchors every frame at the foot spot (the camera is locked), and writes WebP at drawing size. A clip that continues another is matched at the pose they share.
+- **Script checks** fail a frame cut off at the clip's edge, a size jump where clips join, two frames the same, and feet off the ground line by more than a share of the height, and flag a size spread across a move for the agent to judge.
+- **The agent's review**, from the contact sheet, against a checklist: the prop in one hand, the face the same after a turn, the pose reading as its move, no limb appearing or vanishing, anticipation before a strike, a hold on impact, recovery after. It picks the frames and their timing from defaults per kind of move, and logs why.
+- **Retries.** A failed check or review regenerates that key pose or clip, with the reason in the prompt, up to five times; then it's flagged to the person. Every try goes in the cost ledger, and the budget cap stops it.
+- **The person** plays the result on the dev build and judges the feel; that's the gate.
 
 **How the factory runs (every game).** Part 6 builds it.
 
 - **From the agent's session, through APIs; never in CI.** Factory scripts call image and 3D generators directly (for example Gemini's image models), so the developer never leaves the chat or opens another app. CI only checks what ships: generation costs money and gives different results each time, so it would make every push cost money and every build unrepeatable, and CI would need the generators' keys.
 - **Keys** live in the session's environment, as a saved secret or an environment variable, never in code or chat, like the butler key.
 - **Spec, generate, review, ship.** The agent writes each asset's spec and prompt as small text files in the game's repo, so any asset can be made again. Drafts, batches, rejected variants and source files go to the game's Drive folder. Each batch gets a contact sheet: a page on the game's Pages site, like the evaluator, linked from the handover card, with a note that opens a prefilled issue for changes. A factory step copies the batch the developer approves into the repo, and the merge is the approval.
-- **Two-speed generation, pinned.** Cheap, fast models make drafts and silhouette options; the high-quality model makes final sheets. Every asset records the model and version it came from (rule 7).
+- **Two-speed generation, pinned.** Cheap, fast models make drafts and silhouette options; the high-quality model makes final sheets. Every asset records the model and version it came from (rule 7). Video clips are the expensive step, so a clip is made only from approved key poses.
 - **Golden set on every request.** The approved golden-set images and the palette live in the game's repo and go with every generation as references, so new art matches the established style.
 - **Agent pre-screen.** The agent views every generated image and regenerates obvious failures (merged parts, wrong angle, off-palette) before CI or the developer sees them, and logs what it rejected.
 - **Cost tracking.** Every generation adds its cost to a ledger in the game's repo. ludwright.json holds the developer's budget cap; at the cap the factory stops and asks before spending more. The handover card shows the running total for the asset, the batch and the game.
 - **Provenance.** Every shipped file has a row in assets.csv: source, generator and model, spec, cost and licence. CI fails a file without one.
-- **Characters:** you describe the character in chat → the agent writes the asset spec → three silhouette options → you pick one → reference sheet and rig parts sheet → automatic cut-out, split, proposed joints, test poses → Godot skeleton scene with standard animations → handover clip.
+- **Characters:** you describe the character in chat → the agent writes the asset spec → three silhouette options → you pick one → reference sheet → key poses → key frames and clips → cut, checked, reviewed and timed → SpriteFrames with standard animations → handover clip.
 - **Backgrounds:** kit pieces are generated in sheets of 6 to 12 on magenta and split automatically. A few hero backdrops cover far layers and key moments. Normal maps are generated for every piece.
 - **Scene assembly is code, not image generation.** The agent writes a layout plan (platform path, then pieces per depth band, with rules for variety, readability and density). A script places the pieces and builds the parallax layers. The agent screenshots the result, reviews it and adjusts.
 - **Effects come from the engine, not images.** Fog, mist, light rays, particles and water are Godot particles and shaders.
@@ -260,14 +271,15 @@ The Kris exploration (December 2026) is the reference: cut-out, rig, run cycle a
 **Movement and animation feel (every game).** Correct animation can still feel lifeless, so these rules and checks apply to every character, whatever the art style:
 
 - Speed, acceleration, deceleration and jump curves live in the tweak panel’s data files. A test checks speed ramps up instead of jumping to full in one frame.
-- Every change between animation states has a blend time. CI fails any bone that rotates more than a set amount in one frame, which catches snapping.
-- Loose parts (hair, cloth, tails) use spring bones for follow-through.
+- No pose jumps between frames: CI fails two frames in a row whose outlines overlap less than a set share or whose centre moves more than a set distance, which catches a missing in-between; for a rig, any bone that rotates more than a set amount in one frame.
+- Loose parts (hair, cloth, tails) follow through: drawn into the in-betweens, or spring bones on a rig.
 - Key poses are eased, never linear. Jumps and attacks get anticipation frames.
+- Hits feel like hits: hit-stop (a freeze of a few hundredths of a second), screen shake, knockback, dust and a sound, each a value in the tweak panel. A test checks a landed hit holds the game for its hit-stop time. Attack hit windows start at the strike frame, not at the start of the move.
 - While a foot touches the ground, it moves backwards at the ground’s speed within a small tolerance, so feet don’t slide.
 - The game holds 60 fps on its target device. A person measures it there, as a handoff: they open the dev build on the device and report its fps counter. CI can't: it has no phone, and its clips are drawn in software at a fixed 60 fps.
 - The handover card includes a 60 fps clip of each new animation, so you can judge the feel on your phone. CI records each test's clip as it plays (`tools/clip.py`): Godot's Movie Maker, on a virtual screen with OpenGL drawn in software, writes every frame at a fixed 60 fps.
 
-**Visuals are swappable (every game).** Gameplay (movement, state machine, collision shapes) is kept separate from the visual that shows it. Visuals use standard animation names such as idle, run, jump and attack. So a cut-out rig can later be replaced by frame-by-frame art or a 3D model shown through a viewport, without changing how the game plays. Gameplay tests read only the state file, so every one of them must still pass after a visual swap.
+**Visuals are swappable (every game).** Gameplay (movement, state machine, collision shapes) is kept separate from the visual that shows it. Visuals use standard animation names such as idle, run, jump and attack. So frame-by-frame art can later be replaced by a rig or a 3D model shown through a viewport, without changing how the game plays. Gameplay tests read only the state file, so every one of them must still pass after a visual swap.
 
 ## Developer choices
 
@@ -279,7 +291,7 @@ Ludwright is a general process, not a recipe for one game. A few rules are alway
 | --- | --- | --- | --- |
 | Dimension | 2D · 2D world with 3D characters (2.5D) · full 3D | 2D | 3D models, rigging, GPU test runs, desktop builds |
 | Art source | AI generation · human artist · asset packs · a mix | AI plus packs | Golden-set approval always; artist hand-off steps if an artist is involved |
-| Animation | Cut-out rig · frame-by-frame · 3D skeletal | Cut-out rig | Rig parts sheet and joint setup, frame consistency checks, or 3D rig checks |
+| Animation | Frame-by-frame from AI key poses and video in-betweens · cut-out rig · 3D skeletal | Frame-by-frame | Key frames, clip cutting and frame checks; or a rig parts sheet and joint setup; or 3D rig checks |
 | Lighting | Flat · 2D lights with normal maps · 3D lit | 2D lights | Normal map generation and lighting checks |
 | Platform | Web, playable on phones · desktop download | Web | Desktop builds switch the review to 60 fps clips plus a downloadable build |
 | Rigor | Light · standard · heavy | Light | Extra design documents and reviews at higher settings |
@@ -291,11 +303,11 @@ Ludwright is a general process, not a recipe for one game. A few rules are alway
 
 Share fingerprints is one of ludwright.json's choices from step 6.2; Live ops joins them when Part 10 starts.
 
-A developer can change a choice later. Swappable visuals mean moving from a cut-out rig to 3D characters replaces visuals stage by stage, without rebuilding the gameplay.
+A developer can change a choice later. Swappable visuals mean moving from frame-by-frame to 3D characters replaces visuals stage by stage, without rebuilding the gameplay.
 
 **Scope: single-player only (decided).** Multiplayer, whether co-op, online or asymmetric, is out of scope until the single-player process is proven end to end.
 
-**Testing ground:** a 2D side-scroller about child Kris facing a new demon from the stories at each stage, in a repo of its own. It uses the defaults (2D, AI art, cut-out rig, 2D lights, web), and later tries 3D characters for one boss to prove the 2.5D option.
+**Testing ground:** a 2D side-scroller about child Kris facing a new demon from the stories at each stage, in a repo of its own. It uses the defaults (2D, AI art, frame-by-frame, 2D lights, web), and later tries 3D characters for one boss to prove the 2.5D option.
 
 ## Borrowed from DeviLudo and Claude Code Game Studios
 
@@ -336,9 +348,11 @@ Ludwright's process is made of slots, and each slot is filled by one module. A d
 | Slot | Stage | Default module | Comes in |
 | --- | --- | --- | --- |
 | onboarding, brief, tests-first, walking-skeleton, feature-loop | 0 to 4 | Ludwright's own skills | Part 5 (done) |
-| art-source, art-process, rig-2d, audio, visual-review, release | 5 and 6 | Written when Part 6 builds them | Part 6 |
+| art-source, video-source, art-process, animate-2d, rig-2d, audio, visual-review, release | 5 and 6 | Written when Part 6 builds them | Part 6 |
 | soak, crash-reports, analytics, feedback, triage | 7 and testing at scale | Written when Part 10 builds them | Part 10 |
 | marketing | Launch | The marketing skill | Part 11 |
+
+video-source makes clips from a first and last frame; animate-2d turns clips into checked, timed frames; rig-2d is the cut-out alternative.
 
 **Modules.** A module is Ludwright's own folder: its instructions, any scripts, its evals with planted bugs, its credits, and a manifest, `module.json`, that a script can read:
 
@@ -369,7 +383,7 @@ The skills Part 5 built become the first modules: each gets a manifest beside it
 - **Upstream watch.** A weekly workflow in Ludwright's repo checks each module's sources for new commits or releases in the files it draws on, and for licence changes. It opens or updates one issue per module, with links to the changes. A licence change opens a blocking issue: nothing more is taken from that source until it's settled, while the copy already in Ludwright keeps the licence it came under. (`.github/workflows/upstream.yml`, `tools/upstream.py watch`; Harsh settles a licence issue by closing it.)
 - **Dependencies.** Dependabot bumps pinned actions and packages in Ludwright's repo; its pull requests run CI like any other. (`.github/dependabot.yml`: the actions, and Playwright in `package.json`; Godot stays pinned by hand.)
 - **Adapted and vendored modules** are updated from chat: Harsh asks, and a maintainer skill reads only the upstream changes in the files the module draws on. It either reports that nothing relevant changed, or proposes edits to Ludwright's own text and scripts on a branch, runs the slot's contract and the module's evals before and after, and opens a pull request saying what changed upstream, what changed here, and the evals before and after. (`.agents/maintainer/module-update/SKILL.md`, reading `tools/upstream.py changes`.)
-- **Games.** Each game already pins Ludwright to a commit. A weekly workflow in the starter opens or updates an issue when Ludwright's main is ahead of the pin, with what changed. The person says "update Ludwright" in chat; the conductor moves both pins (the workflow's and `.ludwright/`) on a branch; CI and the dev build run as for any step; merging approves it, and reverting the pin rolls it back. It's an issue and a chat step, not a bot's pull request, because a pull request opened with the workflow's own token doesn't start CI. (The starter's `ludwright-update.yml` calls `.github/workflows/update.yml`; `conductor.py update`.)
+- **Games.** Each game already pins Ludwright to a commit. A weekly workflow in the starter opens or updates an issue when Ludwright's main is ahead of the pin, with what changed. The person says "update Ludwright" in chat; the conductor moves both pins (the workflow's and `.ludwright/`) on a branch; CI and the dev build run as for any step; merging approves it, and reverting the pin rolls it back. It's an issue and a chat step, not a bot's pull request, because a pull request opened with the workflow's own token doesn't start CI. (The starter's `ludwright-update.yml` calls `.github/workflows/update.yml`; `conductor.py update`.) When a newer Ludwright changes what a check asks of a game's files, the change ships with a migration, and `update` runs it on the same branch: a script does what's mechanical, the agent writes what needs judgment from the game as built, and the person approves the result at the step's gate. CI runs the newer checks on the migrated files, so an update never leaves a game red. (The demo met this at 6.3: its design.md predates the brief's form.)
 
 **The scout.** A maintainer skill that looks for outside work that fills a slot better. It searches the directories in its references, slot by slot; opens each candidate's repo and reads its licence file and every file; and writes `scout/<date>.md`, a report with each candidate's slot, what it does, its licence, its last update, security notes and a verdict (module candidate, trial first, ideas only, or not adopted) with the reason. It never installs or runs anything it finds. A monthly workflow opens a "Scout due" issue; Harsh runs it from chat, and at the start of each part. A candidate he picks becomes a module through the path above, in the part that needs it. The first report, `scout/2026-12-21.md`, was done by hand. (`.agents/maintainer/scout/SKILL.md`; `.github/workflows/scout.yml` and `tools/scout.py due`, on the first of each month while no report is from that month; `tools/scout.py check`, in CI, on every report but the seed.)
 
@@ -519,3 +533,5 @@ Tick these off, or comment on the ones you’d change. Part 2 starts once they�
 - **Where the production pipeline goes.** Decided: a new Part 6, before the full benchmark, so the whole process runs end to end, and Ludwright is scored with it, before systems are compared (T6 is an animation task). It builds the asset factory, the feel checks and the Kris testing ground; "How the factory runs", under "Art pipeline", says how. The full benchmark, teaching mode and the 3D level become Parts 7, 8 and 9.
 - **Which agent Ludwright is benchmarked in.** Decided: Claude Code, with the same model as the baseline. Other agents can be extra rows later.
 - **Where WrightBench’s tasks live.** Decided: in a private repo of their own. Each task folder holds a reference game and hidden tests; in the public Ludwright repo the tests wouldn’t be hidden (a system under test could read them, and they could leak into future models’ training data), and the reference games are games, which don’t belong in the Ludwright repo. The Ludwright repo keeps only the harness. Part 3 creates the repo, and Ludwright’s CI reads it with a read-only token.
+- **Launch: where a game is sold, in which languages, and what it reports.** Open, for when a game nears release; Part 6 builds the game first (Harsh's decision, 2026-12-22). The growth track, testing at scale and live ops assume Steam, but no step uploads a build to Steam, and no developer choice says where a game is sold. Steam has its own rules: Valve reviews the store page and a near-final build before release (typically 3 to 5 business days; it asks for 7), a release can't come sooner than 30 days after the app fee, the page must be "coming soon" for at least two weeks, and the game's name can't change after its first review. Also open: a step that builds the consent screen and the reporting the Live ops choice asks for into the game, and translations at step 18.
+- **Video model access.** Veo makes clips from a first and last frame in Google Flow. If its API takes both frames when 6.8 is built, the factory calls it from the agent's session like the image model; if not, making the clips is a handoff (the person runs them in Flow from the key frames the factory makes and drops the files in the batch folder) until it does.

@@ -54,7 +54,7 @@ HANDLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$")
 CHOICES = {
     "dimension": (("2D", "2.5D", "3D"), {"2.5D": "Part 9", "3D": "Part 9"}),
     "art": (("AI plus packs", "AI generation", "asset packs", "human artist", "a mix"), {}),
-    "animation": (("cut-out rig", "frame-by-frame", "3D skeletal"), {"3D skeletal": "Part 9"}),
+    "animation": (("frame-by-frame", "cut-out rig", "3D skeletal"), {"3D skeletal": "Part 9"}),
     "lighting": (("2D lights", "flat", "3D lit"), {"3D lit": "Part 9"}),
     "platform": (("web", "desktop"), {"desktop": None}),
     "rigor": (("light", "standard", "heavy"), {"standard": None, "heavy": None}),

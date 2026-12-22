@@ -16,6 +16,9 @@ godot --headless -s spikes/probe.gd        # exit 0: player landed and moved
 godot --headless -s spikes/input_probe.gd  # exit 0: held right arrow was read
 ```
 
+and `spikes/ai-animation/`, the 2026-12-22 test of animating with AI key poses and video
+in-betweens: its results, prompts and `frames.py` (see its README).
+
 ## Make a game with Ludwright
 
 Everything runs on your own accounts: your coding agent, your GitHub and your itch.io, all free to
