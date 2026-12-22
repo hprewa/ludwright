@@ -14,7 +14,7 @@ CARDS = {"runner": "Runner", "verdicts": "Verdicts", "state-contract": "State co
          "dev-builds": "Dev builds", "prod": "Prod", "conductor": "Conductor", "game-repos": "Game repos",
          "evaluator": "Evaluator", "onboarding": "Onboarding", "brief": "Brief", "tests-first": "Tests first",
          "walking-skeleton": "Walking skeleton", "feature-loop": "Feature loop", "modules": "Modules",
-         "fingerprints": "Failure fingerprints", "updates": "Updates"}
+         "fingerprints": "Failure fingerprints", "updates": "Updates", "scout": "Scout"}
 SECTIONS = ["What it is", "Why it's there", "See it work", "Your part", "How to check it"]
 RUN = re.compile(r"\]\(https://hprewa\.github\.io/ludwright-demo/evaluator/#run=\d+\)")
 

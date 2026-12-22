@@ -1,0 +1,24 @@
+name: scout
+
+# On the first of each month, whether the scout is due (tools/scout.py due): no report in scout/ is
+# from this month. While it is, one issue, "Scout due", says so; a report's pull request closes it,
+# and the next run closes it if it's still open. No agent runs here: Harsh runs the scout from chat,
+# with its maintainer skill (.agents/maintainer/scout/SKILL.md), and at the start of each part.
+on:
+  schedule:
+    - cron: "37 4 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  due:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is the scout due?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/scout.py due --issue
