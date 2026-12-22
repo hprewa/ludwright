@@ -81,3 +81,32 @@ call that sends them is in `tools/fingerprints.py`. If the person says "turn off
    (Settings, Rules, Rulesets) when the agent's token can't change settings. If anything failed, say
    what, and fix it on a fresh branch from main (AGENTS.md: start fresh after a merge). The next
    step's branch adds the merge date and what prod serves to this step's evidence line.
+
+## Updating Ludwright (in a game repo)
+
+A game pins one Ludwright commit, in its workflows: `ludwright.yml`, its CI, and
+`ludwright-update.yml`, the weekly check. Its `.ludwright/` is the same commit. When Ludwright's
+main moves past the pin, the weekly check opens one issue, "Ludwright has updates", saying what
+changed. When the person says "update Ludwright":
+
+1. **Update.** On a clean tree, run `python3 .ludwright/tools/conductor.py update`. It checks
+   `.ludwright/` out at Ludwright's newest commit on main, then hands over to that commit's
+   conductor. That conductor makes `claude/update-ludwright-<commit>` from `origin/main`, moves
+   every pin of Ludwright in `.github/workflows/` to the newest commit, and adds any workflow from
+   Ludwright's starter that the game lacks. It commits that, then prints what changed in
+   Ludwright. If it says the game is up to date, say so and stop. A game that pins a Ludwright
+   from before `update` existed gets "invalid choice: 'update'". For that game, first run
+   `git -C .ludwright fetch -q origin main && git -C .ludwright checkout -q FETCH_HEAD`, then run
+   `update` again.
+2. **Read what changed** and tell the person, in plain words, what it means for their game. Say
+   which checks are new or stricter, and which skills changed.
+3. **Run the tests** with the newer `.ludwright/`: `python3 .ludwright/tools/game.py test`. If a
+   check that passed before fails now, report it, and fix the game on the same branch, in its own
+   commit, before going on.
+4. **Then as for any step,** from step 4 of the loop: push, `pr` (titled "Update Ludwright to
+   <commit>"), green CI, and the handover card with the dev build. On the update's branch,
+   `handover` (with no `--step`) heads the card "Update Ludwright to <commit>". The person's merge
+   approves the update. If anything goes wrong after it, reverting that merge rolls the game back
+   to the old pin.
+
+The update isn't a PROGRESS.md step. Don't tick anything for it; its pull request is its record.

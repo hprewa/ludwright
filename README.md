@@ -204,8 +204,9 @@ A `ludwright.json` at the repo's root says where things are; paths start at the 
   The check refuses an option Ludwright can't make yet, and says which part of its plan brings it.
 
 Every job checks Ludwright out into `.ludwright/` at the pinned commit, so a game runs the scripts
-of the version it pins, and moves to a newer Ludwright by changing that commit. Godot skips
-folders whose names start with a dot, so `.ludwright/` never gets into the game. The jobs:
+of the version it pins, and moves to a newer Ludwright by changing that commit (below, "Updates").
+Godot skips folders whose names start with a dot, so `.ludwright/` never gets into the game. The
+jobs:
 
 - `tests`: checks that `DECISIONS.md` only grew at the bottom (below, "Process gates"), the
   pinned Godot and `ludwright.json`, then runs the game's tests through the runner, and the stage
@@ -417,6 +418,39 @@ picks another module with `"modules": {"brief": "brief-standin"}` in its ludwrig
 slot; each stage skill starts by asking `python3 .ludwright/tools/modules.py which <slot>` which
 instructions to follow. `tests/fixtures/modules/` holds a stand-in brief module and three planted
 ones for `tests/test_modules.py`.
+
+## Updates
+
+Changes reach Ludwright and its games without an agent in CI (SPEC.md, "Plug and play: slots and
+modules", Updates). Each is a pull request a person merges. `tools/upstream.py` does the reading,
+and `tests/test_updates.py` plants each case.
+
+- **Upstream of the modules.** Each week, `.github/workflows/upstream.yml` runs `python3
+  tools/upstream.py watch --issues`. For each source in the modules' manifests, it clones the
+  source and reads the commits since the pin in the files the module draws on. It opens or updates
+  one issue per module with changes, "Upstream changes for the <module> module", and closes it
+  once the module has taken them. When a source's licence file is no longer the one recorded, it
+  opens a blocking issue, "Licence changed upstream: <source>". Nothing more is taken from that
+  source until Harsh settles it, by closing the issue as completed (the new licence allows it) or
+  as not planned (it doesn't). `python3 tools/upstream.py changes <module>` prints the diff of the
+  files drawn on since the pin, and nothing else. The maintainer skill `module-update`
+  (`.agents/maintainer/module-update/SKILL.md`) takes it from there, in chat: it says nothing
+  relevant changed, or proposes edits on a branch, with the module's evals before and after.
+- **Dependencies.** Dependabot (`.github/dependabot.yml`) bumps the GitHub Actions the workflows
+  pin, and Playwright, which `package.json` pins exactly and the game workflow installs with
+  `npm ci`. Godot and its CI image stay pinned by hand (`tools/check_godot.sh`).
+- **Games.** The starter gives each game `.github/workflows/ludwright-update.yml`. Each week, it
+  calls `.github/workflows/update.yml` at the game's pin, which runs `python3
+  .ludwright/tools/upstream.py behind --issue`. While Ludwright's main is ahead of the pin, the game
+  has one issue, "Ludwright has updates", with each change as a line. The issue closes once the
+  game pins main's newest commit. "update Ludwright" in chat runs `python3
+  .ludwright/tools/conductor.py update`, which fetches Ludwright's main into `.ludwright/` and
+  hands over to the newest commit's conductor. That conductor moves every pin of Ludwright in the
+  game's workflows on a branch of their own, `claude/update-ludwright-<commit>`, and adds the
+  starter's workflows the game lacks. CI and the dev build run on that branch like any step's.
+  The person's merge approves the update; reverting that merge rolls it back. A game that pins a
+  Ludwright from before `update` existed, like the demo, first checks `.ludwright/` out at
+  Ludwright's main; its first update also adds the weekly check.
 
 ## State contract
 

@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from tools.conductor import (brief_lines, branch_name, milestone_line, dev_url, handover, is_prod_job, next_step, parse_progress,
+                             update_step,
                              person_of, repo_from_url, waiting_on)
 
 REPO = Path(__file__).resolve().parent.parent
@@ -103,6 +104,16 @@ class ConductorTest(unittest.TestCase):
         self.assertEqual(card.splitlines()[-1], "Merging the pull request is your approval.")
         no_itch = handover(step, "https://pr/1", "https://dev/", [], ["built: a check"])
         self.assertEqual(no_itch.splitlines()[-1], "Play the dev build. Merging the pull request is your approval.")
+
+    def test_an_update_of_ludwright_has_its_own_card(self):
+        # conductor.py update's branch is no PROGRESS.md step: its card is named for the commit it moves to.
+        step = update_step("claude/update-ludwright-1a2b3c4")
+        self.assertEqual(step, {"id": None, "text": "Update Ludwright to 1a2b3c4"})
+        card = handover(step, "https://pr/7", "https://dev/", [("tests", "success")], ["built: both pins at 1a2b3c4"])
+        self.assertEqual(card.splitlines()[0], "**Update Ludwright to 1a2b3c4**")
+        self.assertIn("| both pins at 1a2b3c4 | built |", card)
+        for branch in ("claude/part6-3-updates", "claude/update-ludwright-", "claude/update-ludwright-1A2B3C4", "main"):
+            self.assertIsNone(update_step(branch), branch)
 
     def test_start_takes_the_step_from_main_not_from_an_unmerged_branch(self):
         root = Path(tempfile.mkdtemp(prefix="ludwright-start-"))

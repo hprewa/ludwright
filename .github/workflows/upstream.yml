@@ -1,0 +1,26 @@
+name: upstream
+
+# Each week, what's new upstream of Ludwright's modules (tools/upstream.py watch): each module's
+# sources are cloned and read for commits since its pin in the files it draws on, and for a licence
+# file that isn't the one it came under. It opens or updates one issue per module with changes, and
+# closes it once the module has taken them; a licence change opens a blocking issue, and nothing
+# more is taken from that source until Harsh settles it. No agent runs here: modules are updated
+# from chat, with the module-update skill (.agents/maintainer/module-update/SKILL.md).
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: What's new upstream of each module
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/upstream.py watch --issues

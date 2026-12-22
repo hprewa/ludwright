@@ -14,6 +14,7 @@ each checked by its tests and played as a dev build before it's merged.
 | `tests/` | The game's tests: each `_test.gd` plays the game headless with real keys, through Ludwright's runner, and its web twin, `_web.js`, plays the same plan in a browser, with the keyboard and on a phone |
 | `ludwright.json` | Where the game, its tests and its itch.io page are; who makes the game; their choices |
 | `.github/workflows/ludwright.yml` | CI: Ludwright's game workflow, at the pinned Ludwright commit |
+| `.github/workflows/ludwright-update.yml` | Each week, an issue when Ludwright has updates, from the same commit |
 | `AGENTS.md`, `PLAN.md`, `PROGRESS.md`, `DECISIONS.md` | The project files; AGENTS.md says what each holds |
 
 ## Run the tests
@@ -30,6 +31,16 @@ python3 .ludwright/tools/game.py test
 ```
 
 CI runs the same, then exports the game for the web and plays it in a browser.
+
+## Update Ludwright
+
+The game stays on the Ludwright commit it pins until a step moves it. Each week,
+`.github/workflows/ludwright-update.yml` checks whether Ludwright's main has moved past the pin. If
+it has, the workflow opens an issue, "Ludwright has updates", listing what changed, and closes it
+once the game catches up. To take the updates, say "update Ludwright" to the agent. It runs
+`python3 .ludwright/tools/conductor.py update`, which moves both pins on a branch of their own:
+the workflows' and `.ludwright/`'s. That branch goes through CI and a dev build like any step.
+Merging it approves the update; reverting that merge rolls it back.
 
 ## What Ludwright collects
 
