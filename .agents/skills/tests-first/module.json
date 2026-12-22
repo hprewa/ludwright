@@ -1,0 +1,39 @@
+{
+  "slot": "tests-first",
+  "name": "tests-first",
+  "version": "1.0.0",
+  "kind": "own",
+  "instructions": "SKILL.md",
+  "sources": [],
+  "needs": {
+    "tools": [
+      "python3",
+      "godot",
+      "node"
+    ],
+    "secrets": [],
+    "hosts": []
+  },
+  "cost": "none",
+  "evals": [
+    {
+      "check": "tests-first",
+      "path": "tests/fixtures/game_repo",
+      "expect": "pass"
+    },
+    {
+      "check": "tests-first",
+      "path": "tests/fixtures/game_repo",
+      "expect": "fail",
+      "plant": [
+        [
+          "edit",
+          "tests/game_test.gd",
+          "# Checks: Reaching the goal wins",
+          "# Checks: Reaching the goal"
+        ]
+      ],
+      "says": "which isn't a mechanic of design.md"
+    }
+  ]
+}

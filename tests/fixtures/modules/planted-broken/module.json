@@ -1,0 +1,37 @@
+{
+  "slot": "brief",
+  "name": "planted-broken",
+  "version": "0.1.0",
+  "kind": "own",
+  "instructions": "instructions.md",
+  "sources": [],
+  "needs": {
+    "tools": [
+      "python3"
+    ],
+    "secrets": [],
+    "hosts": []
+  },
+  "cost": "none",
+  "evals": [
+    {
+      "check": "brief",
+      "path": ".agents/skills/brief/references/design-template.md",
+      "expect": "pass"
+    },
+    {
+      "check": "brief",
+      "path": "tests/fixtures/game_repo/design.md",
+      "expect": "fail",
+      "plant": [
+        [
+          "edit",
+          "design.md",
+          "- Camera: fixed: the whole track fits on the screen.\n",
+          ""
+        ]
+      ],
+      "says": "needs a \"- Camera:\" line"
+    }
+  ]
+}

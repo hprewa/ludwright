@@ -343,6 +343,20 @@ stage the game has reached, which holds the earlier one's: the tests-first check
 mechanic is in `tests`, as a walking skeleton is the loop's first pass. The conductor's `handover`
 reads the brief's marks from that job's log, for the card.
 
+## Slots and modules
+
+Each stage is a slot, filled by a module (SPEC.md, "Plug and play: slots and modules"). A module is
+a folder with its instructions, its evals and a manifest, `module.json`. The stage skills are the
+slots' default modules, each with its manifest beside its SKILL.md; other modules go in `modules/`.
+`python3 tools/modules.py check`, in Ludwright's CI, reads every manifest, refuses one that adapts
+or copies work under a licence other than MIT, Apache-2.0 or BSD, and runs each module's evals: the
+slot's own check on fixtures, passing on the module's work and failing on a planted bug. A game
+picks another module with `"modules": {"brief": "brief-standin"}` in its ludwright.json, which
+`game.py check` refuses when that module isn't in the Ludwright the game pins or fills another
+slot; each stage skill starts by asking `python3 .ludwright/tools/modules.py which <slot>` which
+instructions to follow. `tests/fixtures/modules/` holds a stand-in brief module and three planted
+ones for `tests/test_modules.py`.
+
 ## State contract
 
 Hidden tests read only a JSON state file the game publishes, drive it with real keys and check

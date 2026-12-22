@@ -15,6 +15,11 @@ one, a game comes out thin, however well it's built.
 In a game repo, Ludwright sits in `.ludwright/` at the commit the game pins (the game's README
 says how to set it up), so this skill's files are under `.ludwright/.agents/skills/brief/`.
 
+**This stage's module.** This skill is the brief slot's default module (SPEC.md, "Plug and play").
+In a game repo, run `python3 .ludwright/tools/modules.py which brief` first: when it names another
+file, the game's ludwright.json chose another module for this slot, so follow that file instead
+of this one.
+
 ## Reads and writes
 
 - Reads: the person's idea, word for word, and their answers; `references/design-template.md`,

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ludwright's own checks, which CI runs on every branch in the godot-ci image: the
 # pinned Godot, the tests of the runner and the tools, then the probes through the
-# runner. Among the tests: the fixture game repo (tests/fixtures/game_repo), run the way the
+# runner, and every module against its slot's contract (tools/modules.py). Among the tests: the fixture game repo (tests/fixtures/game_repo), run the way the
 # game workflow (.github/workflows/game.yml) runs a game's, and the check that this repo
 # holds no game. Runs locally too:
 #   GODOT=$(tools/get_godot.sh) tools/ci.sh
@@ -15,6 +15,9 @@ python3 --version
 
 echo "== The tests of the runner and the tools"
 python3 -m unittest discover tests -v 2>&1 | grep -v '^{'
+
+echo "== Every module against its slot's contract"
+python3 tools/modules.py check
 
 echo "== DECISIONS.md only grows at the bottom"
 python3 tools/gates.py decisions

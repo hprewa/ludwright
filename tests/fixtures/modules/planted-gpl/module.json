@@ -1,0 +1,48 @@
+{
+  "slot": "brief",
+  "name": "planted-gpl",
+  "version": "0.1.0",
+  "kind": "adapted",
+  "instructions": "instructions.md",
+  "sources": [
+    {
+      "repo": "https://github.com/example/gpl-game-skills",
+      "commit": "0000000000000000000000000000000000000000",
+      "licence": "GPL-3.0",
+      "licence_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "files": [
+        "skills/brief/SKILL.md"
+      ],
+      "took": "its questions"
+    }
+  ],
+  "needs": {
+    "tools": [
+      "python3"
+    ],
+    "secrets": [],
+    "hosts": []
+  },
+  "cost": "none",
+  "evals": [
+    {
+      "check": "brief",
+      "path": "tests/fixtures/game_repo/design.md",
+      "expect": "pass"
+    },
+    {
+      "check": "brief",
+      "path": "tests/fixtures/game_repo/design.md",
+      "expect": "fail",
+      "plant": [
+        [
+          "edit",
+          "design.md",
+          "- Camera: fixed: the whole track fits on the screen.\n",
+          ""
+        ]
+      ],
+      "says": "needs a \"- Camera:\" line"
+    }
+  ]
+}

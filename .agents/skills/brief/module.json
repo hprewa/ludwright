@@ -1,0 +1,55 @@
+{
+  "slot": "brief",
+  "name": "brief",
+  "version": "1.0.0",
+  "kind": "adapted",
+  "instructions": "SKILL.md",
+  "sources": [
+    {
+      "repo": "https://github.com/Donchitos/Claude-Code-Game-Studios",
+      "commit": "abc0de79d6ceb0b5d7aa693945849b3937afbe6a",
+      "licence": "MIT",
+      "licence_sha256": "6ecc068715c0edffc4bc21e5dca450803e0a45af145f72221da23d14e7588359",
+      "files": [
+        ".claude/skills/prototype/references/one-shot-1-card.md",
+        ".claude/docs/templates/game-brief.md"
+      ],
+      "took": "One round of numbered questions with usual answers, pitches for a vague idea, and the one-page brief's sections; CREDITS.md says what came from where"
+    }
+  ],
+  "needs": {
+    "tools": [
+      "python3"
+    ],
+    "secrets": [],
+    "hosts": []
+  },
+  "cost": "none",
+  "evals": [
+    {
+      "check": "brief",
+      "path": ".agents/skills/brief/references/example-design.md",
+      "expect": "pass"
+    },
+    {
+      "check": "brief",
+      "path": ".agents/skills/brief/references/design-template.md",
+      "expect": "fail",
+      "says": "Brief check"
+    },
+    {
+      "check": "brief",
+      "path": "tests/fixtures/game_repo/design.md",
+      "expect": "fail",
+      "plant": [
+        [
+          "edit",
+          "design.md",
+          "- Camera: fixed: the whole track fits on the screen.\n",
+          ""
+        ]
+      ],
+      "says": "needs a \"- Camera:\" line"
+    }
+  ]
+}

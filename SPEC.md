@@ -349,8 +349,10 @@ Ludwright's process is made of slots, and each slot is filled by one module. A d
 | sources | For each outside source: repo, pinned commit or version, licence, the licence file's hash, the files drawn on, and what was taken |
 | needs | Tools, secrets and the network hosts it may reach |
 | cost | What it costs per use, counted against the game's cost cap |
+| instructions | The file an agent follows: SKILL.md for a default module, another name for the rest |
+| evals | The slot's contract for this module: its check on fixtures, each to pass, or to fail on a planted bug |
 
-The skills Part 5 built become the first modules: each gets a manifest beside its SKILL.md and CREDITS.md. A slot with more than one module keeps one skill in `.agents/skills/`, which reads the config and follows the chosen module, so an agent never sees two skills for one slot.
+The skills Part 5 built become the first modules: each gets a manifest beside its SKILL.md and CREDITS.md. Other modules live in `modules/<name>/`, with instructions that aren't a SKILL.md. A slot with more than one module keeps one skill in `.agents/skills/`, which asks `modules.py which <slot>` for the chosen module and follows it, so an agent never sees two skills for one slot.
 
 **Rules.**
 

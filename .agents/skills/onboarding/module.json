@@ -1,0 +1,43 @@
+{
+  "slot": "onboarding",
+  "name": "onboarding",
+  "version": "1.0.0",
+  "kind": "own",
+  "instructions": "SKILL.md",
+  "sources": [],
+  "needs": {
+    "tools": [
+      "python3",
+      "git",
+      "gh"
+    ],
+    "secrets": [],
+    "hosts": []
+  },
+  "cost": "none",
+  "evals": [
+    {
+      "check": "onboarding",
+      "args": [
+        "--name",
+        "Moon Garden",
+        "--person",
+        "pixelfox"
+      ],
+      "expect": "pass"
+    },
+    {
+      "check": "onboarding",
+      "args": [
+        "--name",
+        "Moon Garden",
+        "--person",
+        "pixelfox",
+        "--choice",
+        "dimension=4D"
+      ],
+      "expect": "fail",
+      "says": "choice 'dimension' is"
+    }
+  ]
+}

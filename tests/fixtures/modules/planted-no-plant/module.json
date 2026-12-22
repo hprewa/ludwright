@@ -1,0 +1,23 @@
+{
+  "slot": "brief",
+  "name": "planted-no-plant",
+  "version": "0.1.0",
+  "kind": "own",
+  "instructions": "instructions.md",
+  "sources": [],
+  "needs": {
+    "tools": [
+      "python3"
+    ],
+    "secrets": [],
+    "hosts": []
+  },
+  "cost": "none",
+  "evals": [
+    {
+      "check": "brief",
+      "path": "tests/fixtures/game_repo/design.md",
+      "expect": "pass"
+    }
+  ]
+}

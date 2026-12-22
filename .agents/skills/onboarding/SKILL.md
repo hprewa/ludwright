@@ -19,6 +19,11 @@ What only the person can do is written out in `references/handoffs.md`, beside t
 named below by its title, as in handoff "Make the game's repo". Give each one as it is written
 there, with the repo's names filled in.
 
+**This stage's module.** This skill is the onboarding slot's default module (SPEC.md, "Plug and play").
+In a game repo, run `python3 .ludwright/tools/modules.py which onboarding` first: when it names another
+file, the game's ludwright.json chose another module for this slot, so follow that file instead
+of this one.
+
 ## Reads and writes
 
 - Reads: this skill and its handoffs; SPEC.md's "Developer choices", for the nine choices ludwright.json takes and
