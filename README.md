@@ -452,6 +452,31 @@ and `tests/test_updates.py` plants each case.
   Ludwright from before `update` existed, like the demo, first checks `.ludwright/` out at
   Ludwright's main; its first update also adds the weekly check.
 
+## Scout
+
+The scout looks for outside work that could fill a slot better (SPEC.md, "Plug and play: slots
+and modules", The scout). It's a maintainer skill, `.agents/maintainer/scout/SKILL.md`, run from
+chat in this repo: at the start of each part, and when the "Scout due" issue is open.
+
+- It searches the directories in its references, slot by slot, and reads each candidate's
+  licence file, in the candidate's own repo, and every file. It never installs or runs anything.
+- It writes `scout/<date>.md`, with a table of candidates per slot or stage: each one's slot,
+  what it does, its licence with a link to the file read, its last update, security notes, and a
+  verdict with its reason (module candidate, trial first, ideas only or not adopted). It opens a
+  pull request for the report.
+- `python3 tools/scout.py check`, in CI, refuses a report with a candidate missing any of those.
+  It also refuses a slot SPEC.md doesn't name, and a module candidate unless its licence is MIT,
+  Apache-2.0, BSD-2-Clause or BSD-3-Clause, by its SPDX id, or it is a service nothing is copied
+  from.
+- The first report, `scout/2026-12-21.md`, done by hand, is the skill's seed. Its directories are
+  the skill's references, and the next report reads its candidates again. The check leaves it as
+  it was written.
+- On the first of each month, `.github/workflows/scout.yml` runs `python3 tools/scout.py due
+  --issue`. While no report is from that month, one issue, "Scout due", says so. The report's
+  pull request closes it, and so does the next run once a report from that month exists.
+- A candidate Harsh picks becomes a module in the part that needs it, through the module path
+  above. `tests/test_scout.py` plants each case.
+
 ## State contract
 
 Hidden tests read only a JSON state file the game publishes, drive it with real keys and check

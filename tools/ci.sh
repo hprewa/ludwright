@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Ludwright's own checks, which CI runs on every branch in the godot-ci image: the
 # pinned Godot, the tests of the runner and the tools, then the probes through the
-# runner, every module against its slot's contract (tools/modules.py), and the failure
-# fingerprints' schema against its lists (tools/fingerprints.py). Among the tests: the
-# fixture game repo (tests/fixtures/game_repo), run the way the
-# game workflow (.github/workflows/game.yml) runs a game's, and the check that this repo
-# holds no game. Runs locally too:
+# runner, every module against its slot's contract (tools/modules.py), the failure
+# fingerprints' schema against its lists (tools/fingerprints.py), and the scout's reports
+# (tools/scout.py). Among the tests: the fixture game repo (tests/fixtures/game_repo), run
+# the way the game workflow (.github/workflows/game.yml) runs a game's, and the check that
+# this repo holds no game. Runs locally too:
 #   GODOT=$(tools/get_godot.sh) tools/ci.sh
 # Leaves results/results.jsonl and results/logs/ for the run's artifact.
 set -euo pipefail
@@ -25,6 +25,9 @@ python3 tools/modules.py check
 
 echo "== The failure fingerprints' schema, written from its lists"
 python3 tools/fingerprints.py schema --check
+
+echo "== The scout's reports"
+python3 tools/scout.py check
 
 echo "== DECISIONS.md only grows at the bottom"
 python3 tools/gates.py decisions

@@ -85,6 +85,7 @@ Maintainer skills are for work on Ludwright itself, never a game's. They live in
 | Maintainer skill | Use it to |
 | --- | --- |
 | `module-update` (`.agents/maintainer/module-update/SKILL.md`) | Update an adapted or vendored module from its outside source, when Harsh asks or the weekly watch's issue is open: read only the upstream changes in the files it draws on (`tools/upstream.py changes`), then say nothing relevant changed or propose Ludwright's own edits on a branch, with the module's evals before and after, and a pull request |
+| `scout` (`.agents/maintainer/scout/SKILL.md`) | Look for outside work that fills a slot better, at the start of each part and when the monthly "Scout due" issue is open: read each candidate's licence file and every file without installing or running anything, and write `scout/<date>.md`, which `tools/scout.py check` checks, in a pull request |
 
 A new skill gets its folder, its symlink and a row here. CI checks all three, and the
 standard's rules (`tests/test_skills.py`). Outside this repo, Claude Code gets the same skills as
@@ -100,6 +101,8 @@ the handover card with the dev link, and after Harsh merges, check that prod ser
 
 - One step per branch, named `claude/part<id>-<words>`, made from the latest `main`.
 - Every step ends with a dev build or a runnable result that Harsh checks.
+- At the start of each part, before its first step, run the scout (`.agents/maintainer/scout/SKILL.md`)
+  for the slots the part builds, unless a report from this month already covers them.
 - At the end of each part, stop for its gate: Harsh checks the part against PLAN.md's criteria.
 
 ## Git rules

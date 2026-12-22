@@ -22,6 +22,7 @@ see it work, your part, and how to check it. Read them in this order; each build
 | [Modules](modules.md) | Each stage is a slot, filled by a module a game can swap by config, each checked against its slot's contract |
 | [Failure fingerprints](fingerprints.md) | Each failure Ludwright's scripts find, sent to Ludwright as a row of codes with nothing personal in it, to improve its skills |
 | [Updates](updates.md) | A weekly issue when Ludwright has moved past your game's pin, and "update Ludwright" to take it on a branch; Ludwright's own sources watched the same way |
+| [Scout](scout.md) | Each month and at each part's start, outside work that could fill a slot better, read from its source and reported with a verdict, never installed or run |
 
 "See it work" opens a run of a **planted bug**: a known mistake put in the demo on purpose, on a
 branch of its own that is never merged, so you can watch the block catch it. A game repo lists
