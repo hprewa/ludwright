@@ -3,10 +3,11 @@ name: tests
 # Every push to every branch:
 #   ludwright   Ludwright's own checks (tools/ci.sh): the pinned Godot, the tests of
 #               the runner and the tools (one of them fails if a game or a game asset
-#               lands in this repo), the DECISIONS.md gate, then the probes through the runner
+#               lands in this repo; one records a clip, so this job installs what the game
+#               workflow's clip job does), the DECISIONS.md gate, then the probes through the runner
 #   game        then the game workflow, as every game repo calls it, on the test fixture
-#               tests/fixtures/game_repo: its tests, web export and the export played in
-#               a browser. Deploy is off: this repo publishes nothing, to Pages or itch.io.
+#               tests/fixtures/game_repo: its tests, its clips, web export and the export
+#               played in a browser. Deploy is off: this repo publishes nothing, to Pages or itch.io.
 #               A game repo calls the workflow at a pinned commit,
 #               hprewa/ludwright/.github/workflows/game.yml@<commit>; this repo calls the
 #               copy in the same commit, so every change is checked the way a game uses it.
@@ -31,8 +32,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # the DECISIONS.md gate compares with where the branch started
-      - name: Install Python, and Node for the collection script's test
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 nodejs > /dev/null
+      - name: Install Python, Node for the collection script's test, and what a clip needs
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 nodejs xvfb xauth libgl1 libglx-mesa0 libgl1-mesa-dri libx11-6 libxcursor1 libxext6 libxi6 libxinerama1 libxrandr2 libxrender1 ffmpeg > /dev/null
       - name: Tests
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}

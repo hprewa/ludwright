@@ -35,12 +35,17 @@ name: game
 #           only when ludwright.json's "share fingerprints" choice is on, and send them as
 #           each ends; the repo's variables LUDWRIGHT_TELEMETRY=off or DO_NOT_TRACK=1 stop it
 #   web     a single-threaded web export
+#   clip    a 60 fps clip of each test as it plays (tools/clip.py): headless Godot draws nothing,
+#           so Movie Maker records on a virtual screen (Xvfb) with OpenGL in software (Mesa's
+#           llvmpipe), with no GPU, and ffmpeg makes each an H.264 MP4. It judges nothing: the
+#           clips are kept as the run's artifact, linked from the run's summary, and the record
+#           keeps them with the run, whose page in the evaluator plays them
 #   dev     plays the export in headless Chromium with each web test, with the keyboard
 #           and on an emulated phone by touch, publishes it to GitHub Pages under
 #           dev/<branch>/, then plays the live page the same two ways
 #   record  after every run, passed or not: records it for the evaluator (tools/record_run.py),
-#           with the failure fingerprints the tests job recorded, checks the evaluator shows
-#           it, and publishes it to GitHub Pages under runs/
+#           with the failure fingerprints the tests job recorded and the clips, checks the
+#           evaluator shows it, and publishes it to GitHub Pages under runs/
 # A private game repo publishes nothing to Pages, which is public whatever the repo's
 # visibility: its dev builds and runs are played and checked, never published. Its prod
 # still goes to itch.io, where a page left in Draft only its owner can open.
@@ -169,6 +174,45 @@ jobs:
           name: web
           path: ${{ inputs.path }}/build/web/
 
+  clip:
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.path }}
+    permissions:
+      contents: read
+    container:
+      image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ludwright, at the pinned commit
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: ${{ inputs.path }}/.ludwright
+      - name: Install Python, a virtual screen, OpenGL in software, and ffmpeg
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 xvfb xauth libgl1 libglx-mesa0 libgl1-mesa-dri libx11-6 libxcursor1 libxext6 libxi6 libxinerama1 libxrandr2 libxrender1 ffmpeg > /dev/null
+      - name: A 60 fps clip of each test, as it plays
+        run: python3 .ludwright/tools/clip.py record
+      - name: Keep the clips
+        id: keep
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: clips
+          path: ${{ inputs.path }}/clips/
+          if-no-files-found: ignore
+      - name: Link them from the run's summary
+        if: always() && steps.keep.outputs.artifact-url != ''
+        env:
+          URL: ${{ steps.keep.outputs.artifact-url }}
+        run: |
+          echo "### Clips: $URL" >> "$GITHUB_STEP_SUMMARY"
+
   dev:
     needs: web
     runs-on: ubuntu-24.04
@@ -244,7 +288,7 @@ jobs:
           if-no-files-found: ignore
 
   record:
-    needs: [tests, web, dev]
+    needs: [tests, web, dev, clip]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -273,6 +317,11 @@ jobs:
         with:
           name: web-plays
           path: ${{ inputs.path }}/web/
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: clips
+          path: ${{ inputs.path }}/clips/
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -282,7 +331,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           DEPLOY: ${{ inputs.deploy && !github.event.repository.private }}
-          JOBS: tests=${{ needs.tests.result }},web=${{ needs.web.result }},dev=${{ needs.dev.result }}
+          JOBS: tests=${{ needs.tests.result }},web=${{ needs.web.result }},dev=${{ needs.dev.result }},clip=${{ needs.clip.result }}
           LUDWRIGHT: ${{ job.workflow_repository }}@${{ job.workflow_sha }}
         run: |
           # tee, so the check's output shows in the log when it fails.

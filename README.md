@@ -149,10 +149,12 @@ Every push to every branch runs `.github/workflows/tests.yml`, in the godot-ci i
   run, then the probes through the runner. `results/` is kept as the `ludwright-results` artifact.
   One of the tests fails if a game or a game asset lands in this repo (`tests/test_no_game.py`):
   a Godot project or scene outside `tests/fixtures/`, an image, sound, model, font or video file
-  anywhere, or a `ludwright.json` at the root. Then the DECISIONS.md gate (below, "Process gates").
+  anywhere, or a `ludwright.json` at the root. One records a clip of the fixture game
+  (`tests/test_clip.py`), so the job installs what the game workflow's `clip` job does. Then the
+  DECISIONS.md gate (below, "Process gates").
 - `game`: the game workflow (below), on the test fixture `tests/fixtures/game_repo`, a frozen copy
-  of the demo laid out as a game repo, with deploy off: its tests, web export and browser checks
-  run, and nothing is published. A game repo calls the workflow at a pinned commit; this repo
+  of the demo laid out as a game repo, with deploy off: its tests, clips, web export and browser
+  checks run, and nothing is published. A game repo calls the workflow at a pinned commit; this repo
   calls the copy in the same commit, so every change is checked the way a game will use it.
 
 `tools/ci.sh` runs locally: `GODOT=$(tools/get_godot.sh) tools/ci.sh`.
@@ -213,6 +215,9 @@ jobs:
   checks that apply (below, "Stages"). `results/` is kept as the `results` artifact.
 - `web`: exports the game with Godot's single-threaded Web export (`tools/export_web.sh`) to
   `build/web/`, with `build.txt` naming the branch and commit.
+- `clip`: after `tests`, records a 60 fps clip of each test as it plays (`tools/clip.py`, below,
+  "Clips"), kept as the `clips` artifact and linked from the run's summary. It judges nothing:
+  the run's verdict and the merge don't wait on it.
 - `dev`: plays each web test on the export in headless Chromium, with the keyboard and on an
   emulated phone by touch, publishes it (below), waits until Pages serves this commit, and plays
   the live page the same two ways.
@@ -269,20 +274,49 @@ first, with filters by verdict and branch and a search. Opening a run shows its 
 links to the CI run, the commit and the branch's dev build (saying whether that's still this
 run's build), and for each test and each web play (keyboard and phone, local and live) its
 checkpoint timeline, final state, log with the errors highlighted (a failed log ends with a line
-marked `[Ludwright]` saying why, since a hung game's log just stops), and screenshot. A note on a
-run opens a GitHub issue in the game's repo, prefilled with the run, its verdict and the note.
+marked `[Ludwright]` saying why, since a hung game's log just stops), and screenshot. Each test's
+60 fps clip plays there too (below, "Clips"). A note on a run opens a GitHub issue in the game's
+repo, prefilled with the run, its verdict and the note.
 
 The game workflow's `record` job does it, after the other jobs (`tools/record_pages.sh`):
-`tools/record_run.py` turns the runner's `results/` and the dev job's `web/` (each web play's
-output and screenshot) into `runs/<run id>/run.json` and a line in `runs/index.json`, and
-`tools/check_evaluator.js` opens the evaluator on that site in headless Chromium and checks it
-shows the run as recorded: the row, the filter, the verdict, the checkpoints, a highlighted
-error when it failed, the screenshots and the note's issue link. Only then is it pushed to the
+`tools/record_run.py` turns the runner's `results/`, the dev job's `web/` (each web play's
+output and screenshot) and the clip job's `clips/` into `runs/<run id>/run.json` and a line in
+`runs/index.json`, and `tools/check_evaluator.js` opens the evaluator on that site in headless
+Chromium and checks it shows the run as recorded: the row, the filter, the verdict, the
+checkpoints, a highlighted error when it failed, the screenshots, the clips, each of which must
+load in the browser, and the note's issue link. Only then is it pushed to the
 `gh-pages` branch. With deploy off, as in this repo's CI, or in a private repo, it is recorded
 and checked but not published. The handover card links the step's run in the evaluator. To try it locally:
 `python3 tools/record_run.py <site> --run-id 1 --repo you/game --branch main --commit <sha>`
 from a game repo's root after `python3 .ludwright/tools/game.py test`, then serve `<site>` and
 open `evaluator/`.
+
+## Clips
+
+The game workflow's `clip` job records a 60 fps clip of each of the game's tests as the test plays
+it (`tools/clip.py`), so a person can judge how the game moves without running it. Headless Godot
+draws nothing, and with `--headless` Godot's Movie Maker stops before it writes a frame. So the
+job runs each test on a virtual screen (Xvfb) with OpenGL drawn in software (Mesa's llvmpipe), on
+CI's ordinary runner, with no GPU. Movie Maker writes every frame at a fixed 60 fps however long
+each takes to draw, and ffmpeg makes the frames and their sound an H.264 MP4, which phones and
+browsers play.
+
+Each clip is checked: Godot wrote frames, the MP4 holds every one at 60 fps, the test passed while
+it was recorded, and its frames aren't all the same, since a clip where nothing changes shows
+nothing moving, or nothing drawn. A problem fails the job, which judges nothing else: the run's
+verdict and the merge don't wait on it. The clips are kept as the run's `clips` artifact, linked
+from the run's summary, and the `record` job keeps them with the run, whose page in the evaluator
+plays them.
+
+A clip shows the game at 60 fps on any machine, so it says nothing about how fast a device draws
+it. A phone's frame rate is measured on the phone, as a handoff: the person opens the dev build
+there and reports what its fps counter shows. The counter is still to come (SPEC.md, "Movement
+and animation feel").
+
+To try it, from a game repo's root with Xvfb, Mesa's OpenGL and ffmpeg installed (the clip job's
+`apt-get install` line in `.github/workflows/game.yml`): `python3 .ludwright/tools/clip.py
+record`. With a screen (`DISPLAY` set), Godot draws there instead. It writes `clips/`, which the
+starter's `.gitignore` leaves out.
 
 ## Planted bugs
 

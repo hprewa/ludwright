@@ -41,6 +41,7 @@
   pre.log span.end { font-style: italic; margin-top: .4rem; }
   .plays { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
   .plays img { width: 100%; border: 1px solid var(--line); border-radius: 4px; background: #000; }
+  .clips video { width: 100%; max-height: 75vh; border: 1px solid var(--line); border-radius: 4px; background: #000; }
   textarea { width: 100%; min-height: 5rem; }
   .empty { padding: 2rem; text-align: center; color: var(--muted); }
   table.prints { font-size: .9rem; } table.prints tbody tr { cursor: default; }
@@ -166,6 +167,25 @@ function stateBlock(base, name) {
   return el("details", {}, el("summary", {}, "Final state the game published"), pre);
 }
 
+// Each test's 60 fps clip (tools/clip.py), to judge how the game moves; it gives no verdict.
+function clipsBlock(base, run) {
+  const clips = run.clips || [];
+  if (!clips.length) {
+    const job = (run.jobs || {}).clip;
+    return el("p", { class: "muted" }, job && job !== "success" && job !== "skipped"
+      ? `No clip: the clip job ${job}. See the CI run.` : "No clip: each test's clip is recorded once the tests pass.");
+  }
+  return el("div", { class: "clips" }, clips.map((c) => el("div", { class: "card" },
+    el("h3", {}, el("code", {}, c.test)),
+    c.clip ? el("video", { src: base + c.clip, controls: "", playsinline: "", preload: "metadata", "aria-label": `Clip: ${c.test}` })
+      : el("p", { class: "muted" }, "No clip was made."),
+    el("p", { class: "muted" }, `${c.frames} frames at ${c.fps} fps (${c.seconds} s), ${c.size || "size unknown"}, `,
+      `drawn by ${c.renderer || "an unknown renderer"}, ${c.different_frames} different frames. `,
+      c.clip ? link(base + c.clip, "Open the clip") : null),
+    (c.problems || []).length ? el("ul", {}, c.problems.map((x) => el("li", { class: "why" }, x))) : null,
+    logBlock(base, c.log, false))));
+}
+
 async function showRun(id) {
   let run;
   try { run = await getJSON(`../runs/${id}/run.json`); }
@@ -206,6 +226,8 @@ async function showRun(id) {
         : el("p", { class: "muted" }, "No screenshot."),
       w.reason ? el("p", {}, w.reason) : null, timeline(w.timeline), logBlock(base, w.log, w.verdict !== "PASS", w.verdict !== "PASS" && w.reason))))
       : el("p", { class: "muted" }, "No web play ran: they run after the tests and the export pass."),
+    el("h2", {}, "Clips"),
+    clipsBlock(base, run),
     el("h2", {}, "Failure fingerprints"),
     el("div", { class: "card" }, fingerprintsBlock(run.fingerprints)),
     el("h2", {}, "Your note"),

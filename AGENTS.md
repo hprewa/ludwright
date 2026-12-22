@@ -161,7 +161,9 @@ the same gates and handoffs.
   `tools/get_godot.sh` downloads it into `.godot-bin/`, checks it against the release's
   SHA512-SUMS.txt (the exact file name: the mono build has its own line) and prints its path.
 - What CI runs headless, run locally: `GODOT=$(tools/get_godot.sh) tools/ci.sh`. It includes the
-  fixture game repo's tests, run the way the game workflow runs a game's.
+  fixture game repo's tests, run the way the game workflow runs a game's, and a clip of one
+  (`tests/test_clip.py`), which needs what the game workflow's clip job installs: Xvfb, Mesa's
+  OpenGL and ffmpeg (its `apt-get install` line in `.github/workflows/game.yml`).
 - `spikes/probe.gd` builds a floor and a player in code, runs 120 physics frames and exits 0 if
   the player landed and moved. `spikes/input_probe.gd` holds the right arrow through
   `Input.parse_input_event` and exits 0 if the game read it.

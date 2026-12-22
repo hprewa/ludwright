@@ -5,4 +5,5 @@
 build/
 results/
 web/
+clips/
 node_modules/
