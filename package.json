@@ -4,6 +4,6 @@
   "description": "What Ludwright's Node scripts need: Playwright, which plays each web export and the evaluator in Chromium (tools/check_web.js, tools/check_evaluator.js). Pinned exactly; Dependabot bumps it, and CI installs it with npm ci.",
   "license": "MIT",
   "dependencies": {
-    "playwright": "1.63.0"
+    "playwright": "1.66.1"
   }
 }
