@@ -20,6 +20,7 @@ see it work, your part, and how to check it. Read them in this order; each build
 | [Walking skeleton](walking-skeleton.md) | Stage 3 of a game: its first code, booting clean, with the player, one control and every value the tests read |
 | [Feature loop](feature-loop.md) | Stage 4 of a game: one mechanic at a time, each the smallest change that passes its test, with every earlier test still passing |
 | [Modules](modules.md) | Each stage is a slot, filled by a module a game can swap by config, each checked against its slot's contract |
+| [Failure fingerprints](fingerprints.md) | Each failure Ludwright's scripts find, sent to Ludwright as a row of codes with nothing personal in it, to improve its skills |
 
 "See it work" opens a run of a **planted bug**: a known mistake put in the demo on purpose, on a
 branch of its own that is never merged, so you can watch the block catch it. A game repo lists

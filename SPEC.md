@@ -289,7 +289,7 @@ Ludwright is a general process, not a recipe for one game. A few rules are alway
 | Live ops | Crash reports and analytics, both with the player's consent · crash reports only · none | Crash reports and analytics, with consent | Stage 7's signals, the consent screen and the privacy page |
 | Share fingerprints | On · off | On | Sending the game's anonymous fingerprints to Ludwright (SPEC.md, "Failure fingerprints") |
 
-Share fingerprints joins ludwright.json's choices in step 6.2, and Live ops when Part 10 starts.
+Share fingerprints is one of ludwright.json's choices from step 6.2; Live ops joins them when Part 10 starts.
 
 A developer can change a choice later. Swappable visuals mean moving from a cut-out rig to 3D characters replaces visuals stage by stage, without rebuilding the gameplay.
 
@@ -392,7 +392,7 @@ Every failure Ludwright sees is recorded as a fingerprint, and the most common a
 | code | Ludwright's reason code for the failure, from a list in Ludwright, such as BOOT_WARNING or TEST_EDITED; for a rejection, the category the person picked in the evaluator |
 | engine_error | Godot's own error or warning type, matched against a catalogue of Godot's message patterns kept in Ludwright, such as SHADOWED_VARIABLE; anything not in the catalogue is OTHER, and its text is never kept |
 | attempts, minutes | Bucketed: 1, 2 to 3, 4 to 10, more; and under 10, 10 to 30, 30 to 120, more |
-| batch | A random ID made fresh for each batch sent, used only to drop duplicates |
+| batch | A random ID made fresh for each batch sent, used only to drop duplicates and to count the batches a signature came in |
 
 A failure's signature is its slot, check, code and engine_error together, so the same failure in two games matches without anything about either game. There is no handle, repo name, path, email, file name, node name, error text, IP address or install ID, and no hash of any of them: a hash of a public name can be reversed by hashing every public name, so it would still be personal data.
 
@@ -411,7 +411,7 @@ A failure's signature is its slot, check, code and engine_error together, so the
 
 Any one of these stops it at once; off means nothing is recorded or sent, and rows still waiting are deleted: the choice set to off (from chat, "turn off sharing"; before the repo exists, in onboarding's choices); `LUDWRIGHT_TELEMETRY=off` in the environment, on the person's machine or in CI, where the repo variable of that name sets it; or `DO_NOT_TRACK=1`, the Console Do Not Track convention. `fingerprints.py preview` shows exactly the rows that would be sent.
 
-**Collection.** One endpoint takes rows: to start, a Google Sheet behind an Apps Script web app that Harsh owns, its address in Ludwright's config. It takes a batch of at most 50 rows, rejects any row with a field outside the schema or a value outside its list, stores only the rows, and logs nothing about the request. As every game sends by default, it needs no token: anything not schema-valid is dropped, batches are capped per batch and per day, and the data is read as a signal, not as proof. Apps Script's quotas will limit volume as use grows; the sink is a slot, so it moves to a proper service without changing the rows.
+**Collection.** One endpoint takes rows: to start, a Google Sheet behind an Apps Script web app that Harsh owns (`fingerprints/collect.gs`), its address in `fingerprints/endpoint.json`. It takes a batch of at most 50 rows, rejects any row with a field outside the schema or a value outside its list, stores only the rows, and logs nothing about the request. As every game sends by default, it needs no token: anything not schema-valid is dropped, batches are capped per batch and per day, and the data is read as a signal, not as proof. Apps Script's quotas will limit volume as use grows; the sink is a slot, so it moves to a proper service without changing the rows.
 
 **Keeping and showing.** Raw rows are kept for 12 months, then rolled into monthly counts. Any report shown outside Harsh's own sheet lists only signatures seen in at least 5 batches.
 

@@ -1,0 +1,4 @@
+{
+ "about": "The collection script's address (fingerprints/collect.gs, deployed as a web app): where tools/fingerprints.py sends rows. Empty until it is deployed; rows wait until then.",
+ "url": ""
+}

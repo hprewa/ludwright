@@ -24,15 +24,27 @@ In a game repo, run `python3 .ludwright/tools/modules.py which onboarding` first
 file, the game's ludwright.json chose another module for this slot, so follow that file instead
 of this one.
 
+**Failure fingerprints.** `onboard.py` records each failure it finds as an anonymous failure
+fingerprint: a row of codes from fixed lists, with nothing that points to a person, a repo or a
+machine (README.md, "What Ludwright collects"). It sends what waits as it ends, and says so in one
+line; every network call that sends them is in `tools/fingerprints.py`. Nothing is recorded until
+the card's choices are on disk (step 3), and then only while "share fingerprints" is on. Whenever
+they say "turn off sharing", run `fingerprints.py off`: before the repo exists,
+`python3 ~/.ludwright-local/ludwright/tools/fingerprints.py off`; in it,
+`python3 .ludwright/tools/fingerprints.py off`, then commit ludwright.json. `fingerprints.py
+preview` shows what would go.
+
 ## Reads and writes
 
-- Reads: this skill and its handoffs; SPEC.md's "Developer choices", for the nine choices ludwright.json takes and
+- Reads: this skill and its handoffs; SPEC.md's "Developer choices", for the ten choices ludwright.json takes and
   their defaults; and Ludwright's starter, `.ludwright/tests/fixtures/starter/`, the files
   `onboard.py files` writes, filled in with the game's names.
 - Writes: on GitHub, the game's repo (public), its `gh-pages` branch, its Pages setting and
   main's ruleset, through `gh` where GitHub lets the agent, or else by a handoff; in the repo, its
-  first files (step 1.1), then step 1.2's change. Never a secret, a real name or a personal
-  email: the itch.io key goes from itch.io straight into the repo's GitHub secrets, by the person.
+  first files (step 1.1), then step 1.2's change; on the person's machine, `~/.ludwright-local/`:
+  Ludwright's own copy, used until the repo has `.ludwright/`, the card's choices, and the failure
+  fingerprints waiting to go. Never a secret, a real name or a personal email: the itch.io key goes
+  from itch.io straight into the repo's GitHub secrets, by the person.
 
 ## Explain as you go
 
@@ -73,39 +85,52 @@ one-line meaning the first time.
      Ludwright's examples: those are there to show the stages' shape, and a game made from one
      has half its answers in front of the agent. For a first game with no idea yet, "Hello
      world" will do: stage 1 finds the idea.
-   - The developer choices: show the nine that ludwright.json takes, from SPEC.md's "Developer choices" (its table also
-     lists Live ops and Share fingerprints, which come later, as the note under it says), each with its
-     default and a line on what it does. Ask only about Guidance: "explain every block" (the
-     default) or "brief", for someone who knows the blocks. The others keep their defaults
-     unless they ask; `onboard.py files` refuses an option Ludwright can't make yet, and says
+   - The developer choices: show the ten that ludwright.json takes, from SPEC.md's "Developer
+     choices" (its table also lists Live ops, which comes later, as the note under it says), each
+     with its default and a line on what it does. Ask only about Guidance: "explain every block"
+     (the default) or "brief", for someone who knows the blocks. The others keep their defaults
+     unless they ask; `onboard.py choices` refuses an option Ludwright can't make yet, and says
      when it comes.
    - Show what you'll write as a card (handle, game, repo, choices, licence: MIT unless they want
-     none), and go on only after their yes.
-3. **Their tools.** Check each, and fix what's missing; all are free.
+     none), and on it, before any check runs, this sentence:
+     "Ludwright shares anonymous failure fingerprints, which hold no personal data, to improve
+     itself; say "turn off sharing" to stop it."
+     If they say it, Share fingerprints is off. Go on only after their yes.
+3. **git, Python and Ludwright, then the choices.** Check each, and fix what's missing; all are
+   free.
    - git (`git --version`) and Python 3 (`python3 --version`; on Windows it may be `python` or
      `py -3`).
+   - Ludwright's own copy, for its scripts until the game's repo has one:
+     `git clone -q https://github.com/hprewa/ludwright ~/.ludwright-local/ludwright`, or, there
+     from an earlier game, `git -C ~/.ludwright-local/ludwright pull -q`.
+   - The card's choices: `python3 ~/.ludwright-local/ludwright/tools/onboard.py choices`, with
+     `--choice guidance=brief` and any other choice that isn't its default, like
+     `--choice "share fingerprints=off"`. It writes them to `~/.ludwright-local/choices.json`, for
+     `onboard.py files` in step 8, and from then on onboarding's checks are recorded as they say.
+4. **GitHub, and the game's repo.**
    - A GitHub account: handoff "Make a GitHub account", if they have none.
-   - GitHub's CLI, `gh`, signed in as them: `gh auth status`. If it isn't installed, install it
-     (Windows: `winget install --id GitHub.cli`; macOS: `brew install gh`; Linux:
-     https://github.com/cli/cli#installation). If it isn't signed in, or can't be installed from
-     here: handoff "Sign the agent in to GitHub". They sign in in their own terminal and browser,
-     so the agent never sees a password or a token. An agent that runs in the cloud connects
-     through its own GitHub app instead, as the same handoff says.
-4. **The game's repo.** In a folder for their games (such as `games` in their home folder):
-   `gh repo create <repo-name> --public --add-readme`, then `gh repo clone <owner>/<repo-name>`,
-   and work in the clone from here on. If the agent can't make repos (a cloud agent):
-   handoff "Make the game's repo", then start from its clone. It's public because GitHub Pages
-   serves a free account's builds only from a public repo; say what that means: anyone can read
-   it, so it holds no secrets and no real names. A repo made private goes public by
-   handoff "Make the repo public".
+   - GitHub's CLI, `gh`, signed in as them:
+     `python3 ~/.ludwright-local/ludwright/tools/onboard.py github` says which account, or what's
+     missing. If gh isn't installed, install it (Windows: `winget install --id GitHub.cli`; macOS:
+     `brew install gh`; Linux: https://github.com/cli/cli#installation). If it isn't signed in, or
+     can't be installed from here: handoff "Sign the agent in to GitHub". They sign in in their
+     own terminal and browser, so the agent never sees a password or a token. An agent that runs
+     in the cloud connects through its own GitHub app instead, as the same handoff says.
+   - In a folder for their games (such as `games` in their home folder):
+     `python3 ~/.ludwright-local/ludwright/tools/onboard.py repo <repo-name>` makes the repo,
+     public with a README, or finds it; then `gh repo clone <owner>/<repo-name>`, and work in the
+     clone from here on. If the agent can't make repos (a cloud agent):
+     handoff "Make the game's repo", then start from its clone. It's public because GitHub Pages
+     serves a free account's builds only from a public repo; say what that means: anyone can
+     read it, so it holds no secrets and no real names. A repo made private goes public by
+     handoff "Make the repo public".
 5. **Ludwright, and their name on commits.** From the repo's root:
    `git clone -q https://github.com/hprewa/ludwright .ludwright` (its latest main; the game pins
    that commit in step 1.1, and `.gitignore` keeps it out of the game's history). Then, in this
    repo only, set the name and email git puts on every commit to the handle and GitHub's private
    address for their account, instead of a real name or email: `git config user.name <handle>`
-   and `git config user.email <id>+<login>@users.noreply.github.com`, with the id and login from
-   `gh api user --jq .id` and `gh api user --jq .login`. (A cloud agent commits as itself: skip
-   this.)
+   and `git config user.email <id>+<login>@users.noreply.github.com`, the address
+   `onboard.py github` printed. (A cloud agent commits as itself: skip this.)
 6. **Godot 4.8**, to run the tests here as well as in CI: `godot --version` if it is on the PATH,
    or its executable wherever it was installed, such as `Godot_v4.8-stable_win64_console.exe`.
    On Linux, `.ludwright/tools/get_godot.sh` downloads it and prints its path; elsewhere, if
@@ -118,9 +143,9 @@ one-line meaning the first time.
 8. **Step 1.1, the repo's first files**, on a branch of its own:
    `git checkout -b claude/part1-1-set-up-the-game` (the conductor's name for it; the conductor
    can't make this one, since PROGRESS.md isn't on main yet). Then
-   `python3 .ludwright/tools/onboard.py files --name "<game>" --person <handle>`, with
-   `--choice guidance=brief` and any other choice that isn't its default, and `--licence none`
-   if they want no licence. It writes the project files (README, AGENTS.md, PLAN, PROGRESS,
+   `python3 .ludwright/tools/onboard.py files --name "<game>" --person <handle>`, which takes the
+   choices step 3 wrote (`--choice` only for one they changed since), with `--licence none` if
+   they want no licence. It writes the project files (README, AGENTS.md, PLAN, PROGRESS,
    DECISIONS), ludwright.json with the person and their choices, CI calling Ludwright's game
    workflow at the cloned commit, and the hello world: a Godot project that says "Hello, world!",
    with its test and the test's web twin. `python3 .ludwright/tools/game.py check` must show
@@ -152,9 +177,10 @@ one-line meaning the first time.
     (`.ludwright/.agents/skills/brief/SKILL.md`).
 
 From step 8 on, every open handoff goes in PROGRESS.md's "Waiting on" line, and when they say it's
-done, check it yourself (`onboard.py check` sees most of them) before going on. For a later game,
-steps 1, 3 and 6 are mostly done already: check, don't redo; the handle and the choices are asked
-again, since each game has its own.
+done, check it yourself (`onboard.py check` sees most of them, and `onboard.py check <item>` one
+of them) before going on. For a later game, steps 1, 3 and 6 are mostly done already: check, don't
+redo; the handle and the choices are asked again, and `onboard.py choices` writes them again, since
+each game has its own.
 
 ## The check
 

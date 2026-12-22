@@ -19,6 +19,13 @@ from Ludwright at the commit the game pins (its README says how). Below, `conduc
 that path. In a game repo, every step has a dev build, and a merge publishes prod; in Ludwright,
 neither: main's run is the check.
 
+**Failure fingerprints.** In a game repo, `conductor.py` records what stops it, and a dev build the
+person turns down, as anonymous failure fingerprints: rows of codes from fixed lists, with nothing
+about the game or the person (README.md, "What Ludwright collects"). It sends what waits as it
+ends, while the game's "share fingerprints" choice is on, and says so in one line; every network
+call that sends them is in `tools/fingerprints.py`. If the person says "turn off sharing", run
+`python3 .ludwright/tools/fingerprints.py off` and commit ludwright.json.
+
 ## Rules
 
 - **One step per branch, and only the step `next` names.** Never jump ahead. Items that name
@@ -63,7 +70,10 @@ neither: main's run is the check.
    has already ticked its step.) Post it to the person with what to try, and explain
    each new or changed block: what it is, why it's there, how to see it work.
 7. **The person decides.** Fixes: back to 3 on the same branch, then a new handover. Approval: they
-   merge the pull request.
+   merge the pull request. If they turn the dev build down, ask which of the evaluator's reasons
+   it is (its run page lists them, each with the word to say: wont-run, not-asked, controls,
+   difficulty, looks, regression or other), run `python3 conductor.py reject <reason>`, then back
+   to 3 with what they said.
 8. **Check prod.** When they say it is merged: `python3 conductor.py prod`. Wait for main's
    run to finish. In a game repo it must show prod serving main's commit on itch.io; in Ludwright,
    main's run must be green. Then `python3 gates.py ruleset` (beside `conductor.py`) must show

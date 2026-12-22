@@ -254,6 +254,11 @@ def main(argv=None):
     args = p.parse_args(argv)
     record = run_test(args.test, args.project, args.timeout, args.godot, args.logs)
     append_result(record, args.results)
+    if args.project:
+        from tools import fingerprints
+
+        fingerprints.place(fingerprints.repo_of(args.project))
+        fingerprints.test_run(record)
     print(json.dumps(record))
     if record["verdict"] != "PASS":
         print(f"{record['verdict']}: {record['reason']}", file=sys.stderr)
@@ -261,4 +266,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from tools import fingerprints
+
+    sys.exit(fingerprints.run(main, "runner", "runner"))

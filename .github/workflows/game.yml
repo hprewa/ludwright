@@ -30,13 +30,17 @@ name: game
 #           clean boot, every value of the brief published, every test in "tests" passing,
 #           no error or warning in any run, and on a branch that changes the game, the
 #           tests as the default branch has them; it marks each line of the brief for the
-#           handover card (tools/conductor.py handover reads them from this job's log)
+#           handover card (tools/conductor.py handover reads them from this job's log).
+#           Its scripts record what fails as failure fingerprints (tools/fingerprints.py),
+#           only when ludwright.json's "share fingerprints" choice is on, and send them as
+#           each ends; the repo's variables LUDWRIGHT_TELEMETRY=off or DO_NOT_TRACK=1 stop it
 #   web     a single-threaded web export
 #   dev     plays the export in headless Chromium with each web test, with the keyboard
 #           and on an emulated phone by touch, publishes it to GitHub Pages under
 #           dev/<branch>/, then plays the live page the same two ways
 #   record  after every run, passed or not: records it for the evaluator (tools/record_run.py),
-#           checks the evaluator shows it, and publishes it to GitHub Pages under runs/
+#           with the failure fingerprints the tests job recorded, checks the evaluator shows
+#           it, and publishes it to GitHub Pages under runs/
 # A private game repo publishes nothing to Pages, which is public whatever the repo's
 # visibility: its dev builds and runs are played and checked, never published. Its prod
 # still goes to itch.io, where a page left in Draft only its owner can open.
@@ -73,6 +77,10 @@ jobs:
         working-directory: ${{ inputs.path }}
     permissions:
       contents: read
+    env:
+      # The switches that turn failure fingerprints off, from the game repo's variables.
+      LUDWRIGHT_TELEMETRY: ${{ vars.LUDWRIGHT_TELEMETRY }}
+      DO_NOT_TRACK: ${{ vars.DO_NOT_TRACK }}
     container:
       image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
     outputs:

@@ -1,6 +1,7 @@
 // Play the evaluator page (tools/evaluator/index.html) as a person would, on a site that
 // tools/record_run.py wrote: find a run in the table, filter to it, open it, and check its
-// verdict, checkpoint timeline, highlighted errors, screenshots and the note's issue link.
+// verdict, checkpoint timeline, highlighted errors, screenshots, failure fingerprints, the reasons to
+// turn a build down, and the note's issue link.
 //   node tools/check_evaluator.js <evaluator url> <run id> <verdict> [screenshot.png]
 // Exit 0 when the page shows the run as recorded, 1 when it doesn't. Needs Playwright.
 const { chromium } = require("playwright");
@@ -46,6 +47,15 @@ async function main(url, id, verdict, screenshot) {
     }
     if (shots !== run.web.filter((w) => w.screenshot).length) fail(`${shots} screenshots shown, not ${run.web.filter((w) => w.screenshot).length}`);
     console.log(`run: ${verdict}, ${chips} checkpoints, ${shots} screenshots${hasErrors ? ", errors highlighted" : ""}`);
+    const rows = await page.locator("table.prints tbody tr").count();
+    const prints = (run.fingerprints || []).length;
+    if (rows !== prints) fail(`${rows} failure fingerprints shown, not ${prints}`);
+    for (const r of run.fingerprints || []) {
+      if (!(await page.locator("table.prints").getByText(r.code, { exact: true }).count())) fail(`the fingerprint ${r.code} isn't shown`);
+    }
+    await page.getByText(/Turning this build down/).click();
+    await page.locator("ul.reasons li code").first().waitFor({ timeout: 5000 }).catch(() => fail("the reasons to turn a build down aren't listed"));
+    console.log(`fingerprints: ${prints} shown; the reasons to turn a build down are listed`);
 
     await page.evaluate(() => { window.open = (u) => { window.__opened = u; }; });
     await page.getByLabel("Note").fill("Checked by check_evaluator.js");

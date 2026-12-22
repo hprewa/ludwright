@@ -31,6 +31,60 @@ python3 .ludwright/tools/game.py test
 
 CI runs the same, then exports the game for the web and plays it in a browser.
 
+## What Ludwright collects
+
+This game shares anonymous failure fingerprints with Ludwright, to improve its skills. When one of
+Ludwright's scripts finds a failure (a check, a test, a build the person turned down), it records a
+row of values from fixed lists: never free text, and nothing that points to a person, a repo or a
+machine. There is no handle, repo name, path, email, file name, node name, error text, IP address or
+install ID in a row, and no hash of any of them. The lists are Ludwright's
+`fingerprints/schema.json`, with every field's values, `codes.json`, its reason codes, and
+`godot.json`, Godot's error types.
+
+| Field | What it holds |
+| --- | --- |
+| `schema` | The schema's version: 1 |
+| `week` | The ISO week, such as 2026-W52; never a date or a time |
+| `ludwright` | The Ludwright commit the game pins, which is public; else unknown |
+| `godot` | Godot's minor version, such as 4.8; else unknown |
+| `agent` | claude-code, codex, cursor, antigravity, other or unknown |
+| `stage` | The stage, 0 (onboarding) to 7 |
+| `slot` | The stage's slot: onboarding, brief, tests-first, walking-skeleton or feature-loop |
+| `module` | The module that fills the slot, by its manifest's name |
+| `check` | The check that caught it, such as walking-skeleton.clean-boot |
+| `verdict` | FAIL, REPLAN or BLOCKED, or REJECTED for a dev build the person turned down |
+| `code` | Ludwright's reason code, such as BOOT_WARNING or TEST_EDITED; for a rejection, the reason the person gave, such as REJECT_CONTROLS |
+| `engine_error` | Godot's own error or warning type, such as NODE_NOT_FOUND; NONE when Godot gave none, and OTHER for a message not in the catalogue, whose text is never kept |
+| `attempts` | How often this failure has come up in a row on this machine: 1, 2-3, 4-10 or more |
+| `minutes` | Minutes since it first came up: under 10, 10-30, 30-120 or more |
+
+Each batch sent also carries a `batch` ID: random, made at the moment of sending and kept nowhere on
+the machine or in CI. The collection script keeps it with the rows, only to drop a batch sent twice
+and to count the batches a failure came in.
+
+**Where they go.** A script keeps its rows in `~/.ludwright-local/`, outside any repo, and sends
+them as it ends: one request of at most 50, with a 5-second limit, which never fails or slows the
+step. Rows that can't go wait for the next run, and rows older than 30 days are deleted. They go to
+a Google Sheet behind an Apps Script web app (Ludwright's `fingerprints/collect.gs`) that only
+Ludwright's maintainer can open: it checks every row against the schema, stores only the rows that
+fit, and logs nothing about the request. Google, which hosts it, receives the sender's address, as
+with any web request; Apps Script doesn't give it to the script, and Ludwright stores nothing of it.
+From CI, the address is a GitHub runner's. Rows are kept for 12 months, then rolled into monthly
+counts, and a report shown outside that sheet lists only failures seen in at least 5 batches.
+
+**On by default, off in a word.** This game shares them while its ludwright.json's "share
+fingerprints" choice is on. A run that sends prints one line saying how many rows went and how to
+stop it. `python3 .ludwright/tools/fingerprints.py preview` shows the rows waiting to go, exactly as
+they would be sent, and those sent from this machine in the last 30 days; CI's rows are in its run's
+`results` artifact and on its evaluator page. Any one of these stops sharing at once, and deletes
+the rows waiting:
+
+- saying "turn off sharing" to the agent, which runs `python3 .ludwright/tools/fingerprints.py off`
+  and commits ludwright.json, so CI stops too;
+- `LUDWRIGHT_TELEMETRY=off` in the environment, or, for CI, a variable of that name in this repo's
+  settings;
+- `DO_NOT_TRACK=1`, the Console Do Not Track convention, the same ways.
+
 ## Licence
 
 {{LICENCE}}

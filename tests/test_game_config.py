@@ -30,7 +30,7 @@ GOOD = {
 # The developer choices, each at its default (SPEC.md, "Developer choices").
 DEFAULTS = {"dimension": "2D", "art": "AI plus packs", "animation": "cut-out rig", "lighting": "2D lights",
             "platform": "web", "rigor": "light", "mode": "build it for me", "team": "solo",
-            "guidance": "explain every block"}
+            "guidance": "explain every block", "share fingerprints": "on"}
 
 
 class GameConfigTest(unittest.TestCase):
@@ -84,6 +84,16 @@ class GameConfigTest(unittest.TestCase):
         run = subprocess.run([sys.executable, str(GAME_PY), "check"], capture_output=True, text=True,
                              cwd=self.repo({**GOOD, "choices": DEFAULTS}))
         self.assertIn("  person     none named\n  choices    the defaults\n", run.stdout)
+        # A game onboarded before "share fingerprints" was a choice has the other nine, and shares none.
+        nine = {name: option for name, option in DEFAULTS.items() if name != "share fingerprints"}
+        self.assertEqual(load(self.repo({**GOOD, "choices": nine}))["choices"], nine)
+        run = subprocess.run([sys.executable, str(GAME_PY), "check"], capture_output=True, text=True,
+                             cwd=self.repo({**GOOD, "choices": nine}))
+        self.assertIn("  choices    the defaults, but share fingerprints: not chosen, so none are shared\n", run.stdout)
+        run = subprocess.run([sys.executable, str(GAME_PY), "check"], capture_output=True, text=True,
+                             cwd=self.repo({**GOOD, "choices": {**DEFAULTS, "share fingerprints": "maybe"}}))
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("'share fingerprints'", run.stderr)
 
     def test_pending_tests_are_listed_apart(self):
         # Stage 2 writes a test for each mechanic before it's built, and lists it as pending.

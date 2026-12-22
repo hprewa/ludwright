@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -86,9 +87,17 @@ def git(repo, *args):
                           cwd=repo, capture_output=True, text=True, check=True).stdout
 
 
+def closed_port():
+    """An address nothing answers at: where the scripts here would send failure fingerprints."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return f"http://127.0.0.1:{s.getsockname()[1]}/"
+
+
 class Onboarding:
     """A new game repo, as GitHub makes it with a README, cloned, with Ludwright beside it in .ludwright/,
-    and a stand-in for GitHub's CLI."""
+    and a stand-in for GitHub's CLI. Its home folder is its own, so ~/.ludwright-local/ is too, and the
+    failure fingerprints its scripts record go nowhere (tests/test_fingerprints.py follows them)."""
 
     def __init__(self, case, answers=None):
         self.root = Path(tempfile.mkdtemp(prefix="ludwright-onboard-"))
@@ -113,14 +122,19 @@ class Onboarding:
         (bin_dir / "gh").chmod(0o755)
         self.answers, self.log = self.root / "answers.json", self.root / "gh.log"
         self.answer(answers or {})
+        self.home = self.root / "home"
+        self.home.mkdir()
         self.env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-                    "FAKE_GH_ANSWERS": str(self.answers), "FAKE_GH_LOG": str(self.log)}
+                    "FAKE_GH_ANSWERS": str(self.answers), "FAKE_GH_LOG": str(self.log), "HOME": str(self.home),
+                    "LUDWRIGHT_FINGERPRINTS_ENDPOINT": closed_port()}
 
     def answer(self, answers):
         self.answers.write_text(json.dumps(answers))
 
-    def run(self, *args):
-        return subprocess.run([sys.executable, ".ludwright/tools/onboard.py", *args], cwd=self.repo, env=self.env,
+    def run(self, *args, cwd=None):
+        """onboard.py, from the game repo's root, or, before the repo, from `cwd` with Ludwright's own copy."""
+        script = ".ludwright/tools/onboard.py" if cwd is None else str(ROOT / "tools" / "onboard.py")
+        return subprocess.run([sys.executable, script, *args], cwd=cwd or self.repo, env=self.env,
                               capture_output=True, text=True)
 
     def files(self, *args):
@@ -252,6 +266,93 @@ class StarterTest(unittest.TestCase):
         self.assertIn(f"(0 tests in tests, {len(tests)} pending)", out.stdout)
 
 
+class BeforeTheRepoTest(unittest.TestCase):
+    """What onboarding does before the game's repo exists, from Ludwright's own clone: the card's choices,
+    GitHub's CLI, and the repo."""
+
+    def test_choices_are_written_on_this_machine_and_files_takes_them(self):
+        o = Onboarding(self)
+        out = o.run("choices", "--choice", "guidance=brief", cwd=o.root)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        defaults = {name: options[0] for name, (options, _) in CHOICES.items()}
+        self.assertEqual(len(defaults), 10)
+        saved = json.loads((o.home / ".ludwright-local" / "choices.json").read_text())
+        self.assertEqual(saved, {**defaults, "guidance": "brief"})
+        self.assertEqual(saved["share fingerprints"], "on")
+        self.assertIn("Wrote the developer choices to ~/.ludwright-local/choices.json: the defaults, but guidance: "
+                      "brief.", out.stdout)
+        self.assertIn("Sharing fingerprints is on: Ludwright shares anonymous failure fingerprints, which hold no "
+                      'personal data, to improve itself; say "turn off sharing" to stop it.', out.stdout)
+        o.files()
+        self.assertEqual(load(o.repo)["choices"], {**defaults, "guidance": "brief"})
+        # A flag to files still wins over the card.
+        o2 = Onboarding(self)
+        o2.run("choices", "--choice", "share fingerprints=off", cwd=o2.root)
+        o2.files("--choice", "guidance=brief")
+        self.assertEqual(load(o2.repo)["choices"], {**defaults, "guidance": "brief", "share fingerprints": "off"})
+        off = o2.run("choices", "--choice", "share fingerprints=off", cwd=o2.root)
+        self.assertIn("Sharing fingerprints is off: nothing is recorded or sent.", off.stdout)
+
+    def test_choices_refuses_what_it_cant_do(self):
+        o = Onboarding(self)
+        for args, phrase in [(["--choice", "dimension=3D"], "can't be \"3D\" yet"),
+                             (["--choice", "share fingerprints=maybe"], "'share fingerprints'"),
+                             (["--choice", "guidance"], "--choice takes NAME=OPTION")]:
+            with self.subTest(phrase):
+                out = o.run("choices", *args, cwd=o.root)
+                self.assertEqual(out.returncode, 1, out.stdout)
+                self.assertIn(phrase, out.stderr)
+                self.assertFalse((o.home / ".ludwright-local" / "choices.json").exists())
+
+    def test_github_names_the_account_or_says_how_to_sign_in(self):
+        o = Onboarding(self, {"GET user": {"status": 200, "body": {"login": "pixelfox", "id": 1}}})
+        out = o.run("github", cwd=o.root)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("gh is signed in to GitHub as pixelfox. In the game's repo, commits go as the person's handle, "
+                      "with GitHub's private address for this account: git config user.email "
+                      "1+pixelfox@users.noreply.github.com", out.stdout)
+        o.answer({"GET user": {"status": 401}})
+        out = o.run("github", cwd=o.root)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("gh isn't signed in to GitHub: hand it off, as the onboarding skill's handoffs.md says (\"Sign "
+                      "the agent in to GitHub\")", out.stderr)
+        empty = o.root / "empty"
+        empty.mkdir()
+        out = subprocess.run([sys.executable, str(ROOT / "tools" / "onboard.py"), "github"], cwd=o.root,
+                             env={**o.env, "PATH": str(empty)}, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("gh, GitHub's CLI, isn't installed: install it", out.stderr)
+
+    def test_repo_makes_the_game_repo_public_or_finds_it(self):
+        user = {"GET user": {"status": 200, "body": {"login": "pixelfox", "id": 1}}}
+        o = Onboarding(self, {**user, "POST user/repos": {"status": 201, "body": {"private": False}}})
+        out = o.run("repo", "moon-garden", cwd=o.root)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Made the repo pixelfox/moon-garden, public: https://github.com/pixelfox/moon-garden. Next: gh "
+                      "repo clone pixelfox/moon-garden, and work in the clone from here on.", out.stdout)
+        self.assertIn("POST user/repos name=moon-garden private=false auto_init=true", o.calls())
+        o.answer({**user, "GET repos/pixelfox/moon-garden": {"status": 200, "body": {"private": False}}})
+        out = o.run("repo", "moon-garden", cwd=o.root)
+        self.assertIn("Found the repo pixelfox/moon-garden, public", out.stdout)
+        o.answer({"GET repos/pixelfox/moon-garden": {"status": 200, "body": {"private": True}}})
+        out = o.run("repo", "pixelfox/moon-garden", cwd=o.root)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("the repo pixelfox/moon-garden is private: GitHub Pages needs it public on a free plan: hand it "
+                      "off, as the onboarding skill's handoffs.md says (\"Make the repo public\")", out.stderr)
+        o.answer({**user, "POST orgs/pixel-club/repos": {"status": 201, "body": {"private": False}}})
+        out = o.run("repo", "pixel-club/moon-garden", cwd=o.root)
+        self.assertIn("Made the repo pixel-club/moon-garden, public", out.stdout)
+        self.assertIn("POST orgs/pixel-club/repos name=moon-garden private=false auto_init=true", o.calls())
+        o.answer({**user, "POST user/repos": {"status": 403}})
+        out = o.run("repo", "moon-garden", cwd=o.root)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("GitHub didn't make the repo pixelfox/moon-garden (HTTP 403): hand it off, as the onboarding "
+                      "skill's handoffs.md says (\"Make the game's repo\")", out.stderr)
+        out = o.run("repo", "moon garden!", cwd=o.root)
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn("The repo's name is 'moon garden!', but GitHub takes letters, digits, ., - and _", out.stderr)
+
+
 class PagesTest(unittest.TestCase):
     def test_pages_starts_the_gh_pages_branch_and_turns_pages_on(self):
         o = Onboarding(self, {f"POST repos/{REPO}/pages": {"status": 201, "body": {
@@ -329,6 +430,33 @@ class OnboardingCheckTest(unittest.TestCase):
                 self.assertEqual(out.returncode, 1, out.stdout)
                 self.assertIn(f"Onboarding check: 8 of 9 done, for {REPO}:", out.stdout)
                 self.assertIn(f"- {phrase}", out.stdout)
+
+    def test_check_can_look_at_the_items_named_only(self):
+        o = Onboarding(self, DONE)
+        o.files()
+        out = o.run("check", "public", "ruleset")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertTrue(out.stdout.startswith(f"Onboarding check of public, ruleset: done, for {REPO}:"), out.stdout)
+        self.assertEqual(out.stdout.count("\n- done: "), 2, out.stdout)
+        o.answer({k: v for k, v in DONE.items() if k != f"GET repos/{REPO}/pages"})
+        out = o.run("check", "pages")
+        self.assertEqual(out.returncode, 1, out.stdout)
+        self.assertIn(f"Onboarding check: 0 of 1 done, for {REPO}:", out.stdout)
+        self.assertIn("- missing: GitHub Pages is off", out.stdout)
+        out = o.run("check", "colour")
+        self.assertEqual(out.returncode, 2, out.stdout)
+        self.assertIn("the items are config, files, ci, public, pages, ruleset, itch, secret, prod, not colour", out.stderr)
+
+    def test_each_missing_item_has_its_own_code(self):
+        # As a failure fingerprint, each missing item is its own code, whatever its words say.
+        from tools import fingerprints
+        for item, text in [("public", "the repo, pixelfox/boat-cat, is private: GitHub Pages needs it public"),
+                           ("files", "the project files: no PLAN.md"), ("pages", "GitHub Pages is off"),
+                           ("ci", ".github/workflows/ludwright.yml doesn't call Ludwright's game workflow at a commit"),
+                           ("config", "ludwright.json names nobody"), ("itch", "itch.io: ludwright.json names no page yet"),
+                           ("secret", "the BUTLER_API_KEY secret isn't stored"), ("ruleset", "main's ruleset: main can "
+                           "be force-pushed"), ("prod", "prod: main's newest run (abc1234) has no prod job")]:
+            self.assertEqual(fingerprints.classify(f"missing: {item}: {text}", "onboarding"), f"ONBOARD_{item.upper()}")
 
     def test_what_this_agent_cant_read_counts_once_ci_used_it(self):
         # An agent's GitHub app may not be let read a repo's secrets or its Pages setting. Prod pushing

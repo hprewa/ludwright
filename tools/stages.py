@@ -317,12 +317,12 @@ def check_brief(path):
     """Stage 1's check on the design.md at `path`: prints the verdict, returns the exit code."""
     if not path.is_file():
         print(f"Brief check failed: no such file: {path}. Stage 1 writes design.md at the game repo's root.")
+        record([f"no such file: {path}"], "brief")
         return 1
     problems, facts = read_brief(path.read_text(encoding="utf-8"))
     if problems:
         print(f"Brief check failed: {path} has {plural(len(problems), 'problem')}:")
-        for problem in problems:
-            print(f"- {problem}")
+        report(problems, "brief")
         return 1
     counts = ", ".join(f"{c} {n}" for c, n in facts["checkpoints"].items())
     print(f"Brief check passed: {path} has {plural(len(facts['controls']), 'control')}, "
@@ -426,6 +426,22 @@ def on_path():
     """Ludwright's root on the import path, for tools.game and runner.run when this runs as a script."""
     if str(LUDWRIGHT) not in sys.path:
         sys.path.insert(0, str(LUDWRIGHT))
+
+
+def record(problems, area):
+    """Each problem as a failure fingerprint (tools/fingerprints.py), found by `area`'s check: kept and sent
+    as this run ends, if the game shares them; nothing at all when stages.py isn't run as a script."""
+    on_path()
+    from tools import fingerprints
+
+    fingerprints.found(problems, area)
+
+
+def report(problems, area):
+    """A check's problems, one a line, each recorded as a failure fingerprint."""
+    for problem in problems:
+        print(f"- {problem}")
+    record(problems, area)
 
 
 def read_tests(repo):
@@ -586,8 +602,7 @@ def check_tests(path):
     problems += [problem for _, _, problem in runs if problem]
     if problems:
         print(f"Tests-first check failed: {plural(len(problems), 'problem')}:")
-        for problem in problems:
-            print(f"- {problem}")
+        report(problems, "tests-first")
     else:
         print(f"Tests-first check passed: each of design.md's {plural(facts['mechanics'], 'mechanic')} has a test "
               f"with its web twin ({plural(len(config['tests']), 'test')} in tests, {len(config['pending'])} pending).")
@@ -732,8 +747,7 @@ def check_skeleton(path):
             problems += found
     if problems:
         print(f"Walking skeleton check failed: {plural(len(problems), 'problem')}:")
-        for problem in problems:
-            print(f"- {problem}")
+        report(problems, "walking-skeleton")
     else:
         pending = len(config["pending"])  # none of them the skeleton's: that would be a problem
         rest = ("nothing is pending" if not pending else "the 1 pending test fails as it should" if pending == 1
@@ -1002,8 +1016,7 @@ def check_features(path):
     lines = card_lines(repo, facts, runs, compared) if runs else []
     if problems:
         print(f"Feature loop check failed: {plural(len(problems), 'problem')}:")
-        for problem in problems:
-            print(f"- {problem}")
+        report(problems, "feature-loop")
     else:
         built = sum(line.startswith("built: ") for line in lines)
         listed, waiting = len(config["tests"]), len(config["pending"])
@@ -1035,6 +1048,10 @@ def check_ci(path):
     holds the earlier stage's: the way its CI runs them."""
     repo = Path(path)
     code = 0
+    on_path()
+    from tools import fingerprints
+
+    fingerprints.place(repo, fingerprints.slot_of(repo))
     if (repo / "design.md").is_file():
         code |= check_brief(repo / "design.md")
     else:
@@ -1082,8 +1099,15 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.stage == "ci":
         return check_ci(args.path)
+    on_path()
+    from tools import fingerprints
+
+    fingerprints.place(Path(args.path).parent if args.stage == "brief" else Path(args.path), args.stage)
     return STAGES[args.stage]["check"](Path(args.path))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    on_path()
+    from tools import fingerprints
+
+    sys.exit(fingerprints.run(main, "stages", "brief"))

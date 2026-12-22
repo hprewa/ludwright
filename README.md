@@ -46,6 +46,62 @@ from `.ludwright/` at the commit the game pins, as its AGENTS.md says. `.claude-
 plugin's two manifests; `tests/test_skills.py` checks them, and `claude plugin validate .` does too
 where Claude Code is installed.
 
+## What Ludwright collects
+
+Ludwright shares anonymous failure fingerprints, to improve its skills (SPEC.md, "Failure
+fingerprints"). When one of Ludwright's scripts finds a failure (a check, a test, a build the person
+turned down), it records a row of values from fixed lists: never free text, and nothing that points
+to a person, a repo or a machine. There is no handle, repo name, path, email, file name, node name,
+error text, IP address or install ID in a row, and no hash of any of them. The lists are Ludwright's
+`fingerprints/schema.json`, with every field's values, `codes.json`, its reason codes, and
+`godot.json`, Godot's error types.
+
+| Field | What it holds |
+| --- | --- |
+| `schema` | The schema's version: 1 |
+| `week` | The ISO week, such as 2026-W52; never a date or a time |
+| `ludwright` | The Ludwright commit the game pins, which is public; else unknown |
+| `godot` | Godot's minor version, such as 4.8; else unknown |
+| `agent` | claude-code, codex, cursor, antigravity, other or unknown |
+| `stage` | The stage, 0 (onboarding) to 7 |
+| `slot` | The stage's slot: onboarding, brief, tests-first, walking-skeleton or feature-loop |
+| `module` | The module that fills the slot, by its manifest's name |
+| `check` | The check that caught it, such as walking-skeleton.clean-boot |
+| `verdict` | FAIL, REPLAN or BLOCKED, or REJECTED for a dev build the person turned down |
+| `code` | Ludwright's reason code, such as BOOT_WARNING or TEST_EDITED; for a rejection, the reason the person gave, such as REJECT_CONTROLS |
+| `engine_error` | Godot's own error or warning type, such as NODE_NOT_FOUND; NONE when Godot gave none, and OTHER for a message not in the catalogue, whose text is never kept |
+| `attempts` | How often this failure has come up in a row on this machine: 1, 2-3, 4-10 or more |
+| `minutes` | Minutes since it first came up: under 10, 10-30, 30-120 or more |
+
+Each batch sent also carries a `batch` ID: random, made at the moment of sending and kept nowhere on
+the machine or in CI. The collection script keeps it with the rows, only to drop a batch sent twice
+and to count the batches a failure came in.
+
+**Where they go.** A script keeps its rows in `~/.ludwright-local/`, outside any repo, and sends
+them as it ends: one request of at most 50, with a 5-second limit, which never fails or slows the
+step. Rows that can't go wait for the next run, and rows older than 30 days are deleted. They go to
+a Google Sheet behind an Apps Script web app (Ludwright's `fingerprints/collect.gs`) that only
+Ludwright's maintainer can open: it checks every row against the schema, stores only the rows that
+fit, and logs nothing about the request. Google, which hosts it, receives the sender's address, as
+with any web request; Apps Script doesn't give it to the script, and Ludwright stores nothing of it.
+From CI, the address is a GitHub runner's. Rows are kept for 12 months, then rolled into monthly
+counts, and a report shown outside that sheet lists only failures seen in at least 5 batches.
+
+**On by default, off in a word.** A game shares them when its ludwright.json's "share fingerprints"
+choice is on, as onboarding writes it unless the person says otherwise, saying so on its card before
+any check runs; a game onboarded before that choice existed shares nothing. A run that sends prints
+one line saying how many rows went and how to stop it.
+`python3 .ludwright/tools/fingerprints.py preview` shows the rows waiting to go, exactly as they
+would be sent, and those sent from this machine in the last 30 days; CI's rows are in its run's
+`results` artifact and on its evaluator page. Any one of these stops sharing at once, and deletes
+the rows waiting:
+
+- saying "turn off sharing" to the agent, which runs `python3 .ludwright/tools/fingerprints.py off`
+  and commits ludwright.json, so CI stops too;
+- `LUDWRIGHT_TELEMETRY=off` in the environment, or, for a game's CI, a variable of that name in its
+  repo's settings;
+- `DO_NOT_TRACK=1`, the Console Do Not Track convention, the same ways.
+
 ## Test runner
 
 The runner starts Godot headless with a timeout, runs one test script, saves Godot's output as a
@@ -143,8 +199,9 @@ A `ludwright.json` at the repo's root says where things are; paths start at the 
   steps by merging them. A handle, not a real name, since the repo is public. The conductor treats
   PROGRESS.md's items that name them as theirs to do.
 - `choices`, which onboarding writes: the developer choices (SPEC.md, "Developer choices"), all
-  nine, each at its default unless the person chose otherwise. The check refuses an option
-  Ludwright can't make yet, and says which part of its plan brings it.
+  ten, each at its default unless the person chose otherwise. "share fingerprints" may be missing,
+  in a game onboarded before it was a choice: that game shares none ("What Ludwright collects").
+  The check refuses an option Ludwright can't make yet, and says which part of its plan brings it.
 
 Every job checks Ludwright out into `.ludwright/` at the pinned commit, so a game runs the scripts
 of the version it pins, and moves to a newer Ludwright by changing that commit. Godot skips
@@ -291,15 +348,19 @@ gate**, what the person approves by merging the step; and **Credit**, for what w
 elsewhere. `tests/test_stages.py` checks the frame (onboarding's, `tests/test_onboarding.py`), and
 plants mistakes in a brief and in a game's tests that the checks must catch.
 
-Stage 0, onboarding, comes once per person, then once per game. `tools/onboard.py files` writes a
-new game repo's first files from Ludwright's starter, `tests/fixtures/starter/`: the project files
-with the game's names filled in, `ludwright.json`, CI pinned at the Ludwright that runs it, and a
-hello world, a Godot project that says hello, with its test and web twin. `onboard.py pages` starts
-the `gh-pages` branch and turns Pages on, so the first CI run's dev build goes live, and
-`onboard.py check` says which of the nine things onboarding sets up are done, from the repo's files
-to itch.io serving main's commit. What only the person can do, from making accounts to storing the
-itch.io key, is in the skill's `references/handoffs.md`. The hello world's test checks no mechanic
-of a brief, so stage 2 takes it out, with its twin.
+Stage 0, onboarding, comes once per person, then once per game. Before the game's repo exists, it
+runs `tools/onboard.py` from Ludwright's own copy in `~/.ludwright-local/ludwright`: `choices`
+writes the developer choices from its card to `~/.ludwright-local/choices.json`, `github` says which
+account `gh` is signed in as, and `repo` makes the game's repo, public with a README. Then, from the
+repo's clone, `onboard.py files` writes a new game repo's first files from Ludwright's starter,
+`tests/fixtures/starter/`: the project files with the game's names filled in, `ludwright.json`, CI
+pinned at the Ludwright that runs it, and a hello world, a Godot project that says hello, with its
+test and web twin. `onboard.py pages` starts the `gh-pages` branch and turns Pages on, so the first
+CI run's dev build goes live, and `onboard.py check` says which of the nine things onboarding sets
+up are done, from the repo's files to itch.io serving main's commit (`onboard.py check pages`, one
+of them). What only the person can do, from making accounts to storing the itch.io key, is in the
+skill's `references/handoffs.md`. The hello world's test checks no mechanic of a brief, so stage 2
+takes it out, with its twin.
 
 The brief's shape is in `.agents/skills/brief/references/design-template.md`, with a finished
 example beside it. Every mechanic has a check a test can see: a value the game publishes (the
