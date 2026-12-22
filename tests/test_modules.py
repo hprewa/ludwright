@@ -49,12 +49,12 @@ def run(repo, script, *args):
 class ManifestTest(unittest.TestCase):
     def test_each_stage_skill_is_its_slots_default_module(self):
         modules = index(ROOT)
-        for slot in ("onboarding", "brief", "tests-first", "walking-skeleton", "feature-loop"):
+        for slot in ("onboarding", "brief", "style-guide", "tests-first", "walking-skeleton", "feature-loop"):
             self.assertEqual(modules[slot]["slot"], slot)
             self.assertEqual(modules[slot]["dir"], ROOT / ".agents" / "skills" / slot)
             self.assertEqual(modules[slot]["instructions"], "SKILL.md")
-        # The two adapted from Claude Code Game Studios name it, at the commit their CREDITS.md gives.
-        for slot in ("brief", "feature-loop"):
+        # The three adapted from Claude Code Game Studios name it, at the commit their CREDITS.md gives.
+        for slot in ("brief", "style-guide", "feature-loop"):
             (source,) = modules[slot]["sources"]
             self.assertEqual(modules[slot]["kind"], "adapted")
             self.assertEqual((source["repo"], source["commit"], source["licence"]),
@@ -74,7 +74,7 @@ class ManifestTest(unittest.TestCase):
         plants = {
             "no slot": ({"slot": None}, "stand-in: 'slot' is missing"),
             "a slot that isn't one": ({"slot": "art"}, "stand-in: 'slot' is art, but the slots are onboarding, "
-                                      "brief, tests-first, walking-skeleton and feature-loop"),
+                                      "brief, style-guide, tests-first, walking-skeleton and feature-loop"),
             "a name that isn't its folder's": ({"name": "other"}, "stand-in: 'name' is other, but its folder is "
                                                "stand-in"),
             "a version that isn't one": ({"version": "1"}, "stand-in: 'version' is 1: give it as 1.0.0"),
@@ -140,7 +140,8 @@ class ChoosingTest(unittest.TestCase):
     def test_the_defaults_with_no_modules_in_the_config(self):
         chosen = resolve(ROOT, None)
         self.assertEqual(chosen["brief"]["name"], "brief")
-        self.assertEqual(set(chosen), {"onboarding", "brief", "tests-first", "walking-skeleton", "feature-loop"})
+        self.assertEqual(set(chosen), {"onboarding", "brief", "style-guide", "tests-first", "walking-skeleton",
+                                       "feature-loop"})
 
     def test_a_module_swaps_in_by_config_alone(self):
         root = ludwright_with(self, "brief-standin")
@@ -173,8 +174,8 @@ class ChoosingTest(unittest.TestCase):
     def test_game_check_refuses_a_slot_that_isnt_one(self):
         out = run(game_with(self, ludwright_with(self), {"art": "brief"}), "game.py", "check")
         self.assertEqual(out.returncode, 1)
-        self.assertIn("ludwright.json: 'modules' names a slot art, but the slots are onboarding, brief, tests-first, "
-                      "walking-skeleton and feature-loop", out.stderr)
+        self.assertIn("ludwright.json: 'modules' names a slot art, but the slots are onboarding, brief, style-guide, "
+                      "tests-first, walking-skeleton and feature-loop", out.stderr)
 
 
 if __name__ == "__main__":

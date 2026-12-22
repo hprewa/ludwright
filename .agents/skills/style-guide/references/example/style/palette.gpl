@@ -1,0 +1,14 @@
+GIMP Palette
+Name: Boat Cat
+Columns: 5
+#
+ 46 111 149	water, deep
+ 74 156 201	water
+169 216 238	water, foam
+138  90  59	boat, shade
+185 130  79	boat
+242 166  90	cat
+255 227 194	cat, light
+200 211 217	fish
+232 244 248	sky
+ 43  29  46	outline

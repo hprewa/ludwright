@@ -147,7 +147,8 @@ the command is `python3 tools/stages.py brief <path to design.md>`.
 The person approves the design: stage 1's human check. In a game repo the brief is a step like
 any other, run by the conductor (`.ludwright/.agents/skills/conductor/SKILL.md`): its branch, the
 pull request, green CI and the handover card, which lists each guessed line for them to confirm.
-Their merge is the approval. Stage 2 never starts before it.
+Their merge is the approval. The style guide comes next, the rest of stage 1
+(`.ludwright/.agents/skills/style-guide/SKILL.md`), and stage 2 never starts before both.
 
 ## Credit
 
@@ -156,4 +157,4 @@ the template adapts its one-page game brief. Both are MIT-licensed; CREDITS.md s
 from where, and has the licence notice. Ludwright's changes: the brief is design.md, in
 Ludwright's sections, and each mechanic gets a check in the published state at one of the four
 checkpoints. The genre sheets, the look and the browser build are left out: a game's look is its
-style guide, a later step, and Ludwright builds in Godot, in stages 2 to 4.
+style guide, the next step's, and Ludwright builds in Godot, in stages 2 to 4.

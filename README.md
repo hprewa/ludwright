@@ -67,7 +67,7 @@ error text, IP address or install ID in a row, and no hash of any of them. The l
 | `godot` | Godot's minor version, such as 4.8; else unknown |
 | `agent` | claude-code, codex, cursor, antigravity, other or unknown |
 | `stage` | The stage, 0 (onboarding) to 7 |
-| `slot` | The stage's slot: onboarding, brief, tests-first, walking-skeleton or feature-loop |
+| `slot` | The stage's slot: onboarding, brief, style-guide, tests-first, walking-skeleton or feature-loop |
 | `module` | The module that fills the slot, by its manifest's name |
 | `check` | The check that caught it, such as walking-skeleton.clean-boot |
 | `verdict` | FAIL, REPLAN or BLOCKED, or REJECTED for a dev build the person turned down |
@@ -278,16 +278,21 @@ links to the CI run, the commit and the branch's dev build (saying whether that'
 run's build), and for each test and each web play (keyboard and phone, local and live) its
 checkpoint timeline, final state, log with the errors highlighted (a failed log ends with a line
 marked `[Ludwright]` saying why, since a hung game's log just stops), and screenshot. Each test's
-60 fps clip plays there too (below, "Clips"). A note on a run opens a GitHub issue in the game's
-repo, prefilled with the run, its verdict and the note.
+60 fps clip plays there too (below, "Clips"). Once the game has a style guide, each run shows it as
+a mood board: the look, the palette as swatches, the character's height, the outline, and each
+reference with what to take from it (below, "Stages"). A note on a run opens a GitHub issue in the
+game's repo, prefilled with the run, its verdict and the note.
 
 The game workflow's `record` job does it, after the other jobs (`tools/record_pages.sh`):
 `tools/record_run.py` turns the runner's `results/`, the dev job's `web/` (each web play's
-output and screenshot) and the clip job's `clips/` into `runs/<run id>/run.json` and a line in
-`runs/index.json`, and `tools/check_evaluator.js` opens the evaluator on that site in headless
-Chromium and checks it shows the run as recorded: the row, the filter, the verdict, the
-checkpoints, a highlighted error when it failed, the screenshots, the clips, each of which must
-load in the browser, and the note's issue link. Only then is it pushed to the
+output and screenshot), the clip job's `clips/` and the game's style guide into
+`runs/<run id>/run.json` and a line in `runs/index.json`. A reference picture is copied into
+`references/`, named by its contents so it's stored once however many runs show it, and only
+when its licence lets the site publish it. `tools/check_evaluator.js` opens the evaluator on that
+site in headless Chromium and checks it shows the run as recorded: the row, the filter, the
+verdict, the checkpoints, a highlighted error when it failed, the screenshots, the clips, the
+mood board's colours and references, every picture and clip loading in the browser, and the
+note's issue link. Only then is it pushed to the
 `gh-pages` branch. With deploy off, as in this repo's CI, or in a private repo, it is recorded
 and checked but not published. The handover card links the step's run in the evaluator. To try it locally:
 `python3 tools/record_run.py <site> --run-id 1 --repo you/game --branch main --commit <sha>`
@@ -376,6 +381,7 @@ repo's settings on GitHub. In a game repo, the commands run from its root, with 
 | --- | --- | --- | --- |
 | 0 Onboarding | `onboarding` | The game's repo and its first files, from Ludwright's starter: the project files, `ludwright.json` with the person and their choices, CI at a pinned Ludwright, and a hello world with its test | `python3 .ludwright/tools/onboard.py check` |
 | 1 Brief | `brief` | `design.md`: the game's one-page brief | `python3 .ludwright/tools/stages.py brief` |
+| 1 Style guide | `style-guide` | `style-guide.md`: the game's look, its palette in `style/palette.gpl`, the character's height, the outline and 5 to 10 references, shown as a mood board | `python3 .ludwright/tools/stages.py style-guide` |
 | 2 Tests first | `tests-first` | `tests/`: a headless test and its web twin for each mechanic, listed as `pending` in `ludwright.json` | `python3 .ludwright/tools/stages.py tests-first` |
 | 3 Walking skeleton | `walking-skeleton` | The game's first code: the Godot project, its main scene, the player, one control and the published state | `python3 .ludwright/tools/stages.py walking-skeleton` |
 | 4 Feature loop | `feature-loop` | The game's code, one milestone of the brief a step: for each of its pending tests, the smallest change that passes it, a commit each, the test moving to `tests` | `python3 .ludwright/tools/stages.py feature-loop` |
@@ -403,6 +409,17 @@ takes it out, with its twin.
 The brief's shape is in `.agents/skills/brief/references/design-template.md`, with a finished
 example beside it. Every mechanic has a check a test can see: a value the game publishes (the
 state contract, below), in backticks, at one of the four checkpoints.
+
+The style guide comes after the brief, still in stage 1, and before anything is drawn: every
+later image is checked against it. `style-guide.md` has five sections: Look, one line that settles
+how anything should look; Palette, each colour's role, with the colours in `style/palette.gpl`, a
+GIMP palette that art tools read, never with #FF00FF, the asset factory's key colour; Character
+height, in pixels, the size of the player's grey box; Outline; and References, 5 to 10, each with
+the one thing to take from it. The game repo is public, so a reference's picture goes in
+`style/references/` only under a licence that lets anyone publish it (own work, CC0, CC BY, CC BY-SA
+or public domain); anything else stays a link. `style/` sits outside the Godot project, which never
+imports it. The person approves the look on the evaluator's mood board. The template and an example,
+Boat Cat's, are in `.agents/skills/style-guide/references/`.
 
 Stage 2 writes a test for each mechanic before it's built: `<name>_test.gd`, whose
 `# Checks:` line names the mechanic in design.md's words, and its web twin, `<name>_web.js`,
@@ -436,8 +453,9 @@ card. The example, Boat Cat's first pass, is a change to the skeleton fixture:
 `.agents/skills/feature-loop/references/example.diff`.
 
 The game workflow's `tests` job runs `python3 .ludwright/tools/stages.py ci` after the tests, even
-when they failed: the brief check once the game has a `design.md`, then the check of the furthest
-stage the game has reached, which holds the earlier one's: the tests-first check once
+when they failed: the brief check once the game has a `design.md`, and the style guide check once
+it has a `style-guide.md`, then the check of the furthest stage the game has reached, which holds
+the earlier one's: the tests-first check once
 `ludwright.json` has a `pending` list, and the feature loop check once a test of a START or READY
 mechanic is in `tests`, as a walking skeleton is the loop's first pass. The conductor's `handover`
 reads the brief's marks from that job's log, for the card.

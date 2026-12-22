@@ -16,6 +16,7 @@ see it work, your part, and how to check it. Read them in this order; each build
 | [Evaluator](evaluator.md) | Every CI run on a page, with why it passed or failed |
 | [Onboarding](onboarding.md) | Stage 0: your game's own repo, dev builds and itch.io page, set up from chat, with a handoff for each thing only you can do |
 | [Brief](brief.md) | Stage 1 of a game: the one-page design every later stage is built and tested from |
+| [Style guide](style-guide.md) | Stage 1 of a game, after the brief: its look, palette, character height and references, which every later image is checked against |
 | [Tests first](tests-first.md) | Stage 2 of a game: a test for each mechanic, written before it's built, that must fail until it is |
 | [Walking skeleton](walking-skeleton.md) | Stage 3 of a game: its first code, booting clean, with the player, one control and every value the tests read |
 | [Feature loop](feature-loop.md) | Stage 4 of a game: one mechanic at a time, each the smallest change that passes its test, with every earlier test still passing |

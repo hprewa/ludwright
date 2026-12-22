@@ -12,4 +12,4 @@ has a skill in `.ludwright/.agents/skills/` and a check CI runs.
 | Part | What gets built | Done when | {{PERSON}} checks | Status |
 | --- | --- | --- | --- | --- |
 | 1 Start | Ludwright's onboarding (stage 0): the game's repo with its project files, CI at a pinned Ludwright, dev builds on GitHub Pages, prod on itch.io, and a hello world with its test | A change of {{PERSON}}'s own has gone branch, dev link, merge, itch.io, and `onboard.py check` passes | Play the hello world on its itch.io page, on a phone too | In progress |
-| 2 Make the game | Ludwright's stages 1 to 4: the brief, the tests first, the walking skeleton, then one milestone a step | Every test of the brief passes from `tests`, with none pending | Play the whole game | Not started |
+| 2 Make the game | Ludwright's stages 1 to 4: the brief and the style guide, the tests first, the walking skeleton, then one milestone a step | Every test of the brief passes from `tests`, with none pending | Play the whole game | Not started |

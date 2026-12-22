@@ -1,10 +1,17 @@
 // Play the evaluator page (tools/evaluator/index.html) as a person would, on a site that
 // tools/record_run.py wrote: find a run in the table, filter to it, open it, and check its
-// verdict, checkpoint timeline, highlighted errors, screenshots, clips, failure fingerprints, the
-// reasons to turn a build down, and the note's issue link.
+// verdict, checkpoint timeline, highlighted errors, screenshots, clips, the style guide's mood
+// board, failure fingerprints, the reasons to turn a build down, and the note's issue link.
 //   node tools/check_evaluator.js <evaluator url> <run id> <verdict> [screenshot.png]
 // Exit 0 when the page shows the run as recorded, 1 when it doesn't. Needs Playwright.
 const { chromium } = require("playwright");
+
+// A picture must load, not only be on the page: a broken link still makes an <img>.
+async function loads(img) {
+  await img.scrollIntoViewIfNeeded();
+  return img.evaluate((i) => i.complete ? i.naturalWidth > 0 : new Promise((ok) => {
+    i.addEventListener("load", () => ok(i.naturalWidth > 0)); i.addEventListener("error", () => ok(false)); }));
+}
 
 async function main(url, id, verdict, screenshot) {
   const browser = await chromium.launch();
@@ -38,12 +45,8 @@ async function main(url, id, verdict, screenshot) {
       await page.locator("pre.log span.err.end").first().waitFor({ timeout: 5000 }).catch(() => fail("no open log ends with why it failed, highlighted"));
     }
     const shots = await page.locator(".plays img").count();
-    // Each screenshot must load, not only be on the page: a broken link still makes an <img>.
     for (const img of await page.locator(".plays img").all()) {
-      await img.scrollIntoViewIfNeeded();
-      const loaded = await img.evaluate((i) => i.complete ? i.naturalWidth > 0 : new Promise((ok) => {
-        i.addEventListener("load", () => ok(i.naturalWidth > 0)); i.addEventListener("error", () => ok(false)); }));
-      if (!loaded) fail(`a screenshot doesn't load: ${await img.getAttribute("src")}`);
+      if (!(await loads(img))) fail(`a screenshot doesn't load: ${await img.getAttribute("src")}`);
     }
     if (shots !== run.web.filter((w) => w.screenshot).length) fail(`${shots} screenshots shown, not ${run.web.filter((w) => w.screenshot).length}`);
     console.log(`run: ${verdict}, ${chips} checkpoints, ${shots} screenshots${hasErrors ? ", errors highlighted" : ""}`);
@@ -59,6 +62,26 @@ async function main(url, id, verdict, screenshot) {
       if (!loaded) fail(`a clip doesn't load: ${await video.getAttribute("src")}`);
     }
     console.log(`clips: ${clips.length} shown, each loads`);
+    // The mood board: a swatch for each colour of the palette, each reference, its link, and its picture.
+    if (run.style) {
+      const swatches = await page.locator(".swatch").count();
+      if (swatches !== run.style.palette.length) fail(`${swatches} colours shown, not the palette's ${run.style.palette.length}`);
+      const refs = await page.locator(".refs .card").count();
+      if (refs !== run.style.references.length) fail(`${refs} references shown, not ${run.style.references.length}`);
+      const hrefs = await page.locator(".refs a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+      for (const r of run.style.references.filter((r) => r.link)) {
+        if (!hrefs.includes(r.link)) fail(`the reference ${r.name} doesn't link to ${r.link}`);
+      }
+      const pictures = page.locator(".refs img");
+      const images = run.style.references.filter((r) => r.image).length;
+      if ((await pictures.count()) !== images) fail(`${await pictures.count()} reference pictures shown, not ${images}`);
+      for (const img of await pictures.all()) {
+        if (!(await loads(img))) fail(`a reference picture doesn't load: ${await img.getAttribute("src")}`);
+      }
+      console.log(`style guide: ${swatches} colours, ${refs} references, ${images} of them pictures, each loads`);
+    } else if (!(await page.getByText("No style guide yet").count())) {
+      fail("the run has no style guide, and the page doesn't say so");
+    }
     const rows = await page.locator("table.prints tbody tr").count();
     const prints = (run.fingerprints || []).length;
     if (rows !== prints) fail(`${rows} failure fingerprints shown, not ${prints}`);

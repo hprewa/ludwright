@@ -1,0 +1,63 @@
+{
+  "slot": "style-guide",
+  "name": "style-guide",
+  "version": "1.0.0",
+  "kind": "adapted",
+  "instructions": "SKILL.md",
+  "sources": [
+    {
+      "repo": "https://github.com/Donchitos/Claude-Code-Game-Studios",
+      "commit": "abc0de79d6ceb0b5d7aa693945849b3937afbe6a",
+      "licence": "MIT",
+      "licence_sha256": "6ecc068715c0edffc4bc21e5dca450803e0a45af145f72221da23d14e7588359",
+      "files": [
+        ".claude/skills/art-bible/SKILL.md",
+        ".claude/docs/templates/art-bible.md"
+      ],
+      "took": "The art bible's visual identity, colour system, character direction and reference direction, cut to the style guide's five sections; CREDITS.md says what came from where"
+    }
+  ],
+  "needs": {
+    "tools": [
+      "python3"
+    ],
+    "secrets": [],
+    "hosts": []
+  },
+  "cost": "none",
+  "evals": [
+    {
+      "check": "style-guide",
+      "path": ".agents/skills/style-guide/references/example",
+      "expect": "pass"
+    },
+    {
+      "check": "style-guide",
+      "path": ".agents/skills/style-guide/references/example",
+      "expect": "fail",
+      "plant": [
+        [
+          "edit",
+          "style/palette.gpl",
+          " 43  29  46\toutline\n",
+          "255   0 255\toutline\n"
+        ]
+      ],
+      "says": "the key colour"
+    },
+    {
+      "check": "style-guide",
+      "path": ".agents/skills/style-guide/references/example",
+      "expect": "fail",
+      "plant": [
+        [
+          "edit",
+          "style-guide.md",
+          "| Miffy | https://en.wikipedia.org/wiki/Miffy |",
+          "| Miffy | `style/references/miffy.png` |"
+        ]
+      ],
+      "says": "style/references/miffy.png isn't there"
+    }
+  ]
+}

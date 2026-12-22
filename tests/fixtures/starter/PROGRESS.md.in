@@ -28,7 +28,8 @@ Status: in progress. Done when, and {{PERSON}}'s gate: PLAN.md.
 Status: not started. Done when, and {{PERSON}}'s gate: PLAN.md.
 
 - [ ] 2.1 Stage 1 Brief: the game's one-page design, design.md, from the idea in plain words
-- [ ] 2.2 Stage 2 Tests first: a test and its web twin for each mechanic of the brief, all pending
-- [ ] 2.3 Stage 3 Walking skeleton: the game's first code, booting clean, with the player, one control and every value of the brief published
-- [ ] 2.4 Stage 4 Feature loop: one milestone of the brief a step, a commit and a passing test for each of its mechanics; each milestone adds its evidence line here, and the one that leaves nothing pending ticks it
-- [ ] 2.5 Gate: {{PERSON}} plays the whole game, and someone who hasn't seen it plays it too
+- [ ] 2.2 Stage 1 Style guide: the game's look, style-guide.md, with its palette file, the character's height, outline rules and 5 to 10 references, approved on its mood board
+- [ ] 2.3 Stage 2 Tests first: a test and its web twin for each mechanic of the brief, all pending
+- [ ] 2.4 Stage 3 Walking skeleton: the game's first code, booting clean, with the player, one control and every value of the brief published
+- [ ] 2.5 Stage 4 Feature loop: one milestone of the brief a step, a commit and a passing test for each of its mechanics; each milestone adds its evidence line here, and the one that leaves nothing pending ticks it
+- [ ] 2.6 Gate: {{PERSON}} plays the whole game, and someone who hasn't seen it plays it too

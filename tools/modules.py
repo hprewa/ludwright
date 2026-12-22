@@ -43,7 +43,7 @@ import tempfile
 from pathlib import Path
 
 LUDWRIGHT = Path(__file__).resolve().parent.parent
-SLOTS = ("onboarding", "brief", "tests-first", "walking-skeleton", "feature-loop")
+SLOTS = ("onboarding", "brief", "style-guide", "tests-first", "walking-skeleton", "feature-loop")
 KINDS = ("own", "adapted", "vendored", "dependency", "provider")
 # Licences whose work may be adapted or copied in, with credit and notice; anything else is ideas only.
 COPYABLE = ("MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause")

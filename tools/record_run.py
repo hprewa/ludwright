@@ -12,10 +12,14 @@ It reads results/results.jsonl (the runner's records, with their logs and states
 (tools/clip.py's 60 fps clip of each test, with clips.json), copies them into
 <site>/runs/<run id>/ with run.json, puts the run at the top of <site>/runs/index.json,
 and copies the evaluator page into <site>/evaluator/. A re-run of the same run replaces it.
+It also keeps the game's style guide, style-guide.md, for the run's mood board, and copies each
+reference picture whose licence lets the site publish it into <site>/references/, named by its
+contents, so a picture is stored once however many runs show it.
 The evaluator (tools/evaluator/index.html) reads those files; nothing else does.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -131,6 +135,34 @@ def rejections():
     return [{"say": c["key"], "label": c["label"]} for c in codes if c["check"] == "gate.review"]
 
 
+def style_of(game, site):
+    """The game's style guide for the mood board, as the style guide check reads it, with the problems that
+    check finds; None when the game has no style guide yet."""
+    game = Path(game)
+    if not (game / "style-guide.md").is_file():
+        return None
+    if str(LUDWRIGHT) not in sys.path:
+        sys.path.insert(0, str(LUDWRIGHT))
+    from tools.stages import PUBLISHABLE, REFERENCES, is_image, read_style
+
+    try:
+        problems, style = read_style(game)
+    except (OSError, ValueError) as e:  # the tests job's style guide check says what's wrong
+        return {"sections": {}, "palette": [], "height": None, "references": [],
+                "problems": [f"style-guide.md couldn't be read: {e}"]}
+    folder = (game / REFERENCES).resolve()
+    for reference in style["references"]:
+        source = (game / reference.get("file", "")).resolve()
+        if ("file" in reference and source.parent == folder and source.is_file() and is_image(source)
+                and PUBLISHABLE.match(reference["licence"])):
+            data = source.read_bytes()
+            name = hashlib.sha256(data).hexdigest()[:16] + source.suffix.lower()
+            (site / "references").mkdir(parents=True, exist_ok=True)
+            (site / "references" / name).write_bytes(data)
+            reference["image"] = f"references/{name}"
+    return {**style, "problems": problems}
+
+
 def run_verdict(tests, web, jobs, pending=0):
     """One verdict for the run, and why: the first test or web play that didn't pass, else a job. With
     no test run, the run passes only when every test is pending (stage 2) and the tests job, whose
@@ -161,8 +193,8 @@ def pending_tests(config):
         return 0
 
 
-def record(site, meta, results="results", web="web", config="ludwright.json", clips="clips"):
-    """Add one run to the site; returns its run.json contents."""
+def record(site, meta, results="results", web="web", config="ludwright.json", clips="clips", game="."):
+    """Add one run to the site, from the game repo at `game`; returns its run.json contents."""
     site = Path(site)
     dest = site / "runs" / str(meta["run_id"])
     if dest.exists():
@@ -171,7 +203,7 @@ def record(site, meta, results="results", web="web", config="ludwright.json", cl
     tests, plays = tests_of(results, dest), web_of(web, dest)
     verdict, reason = run_verdict(tests, plays, meta["jobs"], pending_tests(config))
     run = {**meta, "verdict": verdict, "reason": reason, "tests": tests, "web": plays,
-           "clips": clips_of(clips, dest), "fingerprints": fingerprints_of(results)}
+           "clips": clips_of(clips, dest), "style": style_of(game, site), "fingerprints": fingerprints_of(results)}
     (dest / "run.json").write_text(json.dumps(run, indent=1))
 
     index_path = site / "runs" / "index.json"
