@@ -34,6 +34,17 @@ and the bucket says 1 of 20. Fish keep coming one at a time, each a little faste
 From the tenth fish, two leap at once from opposite ends, so the cat must choose one or dash for
 both. Each miss is one of three; the third ends the game. *(guessed)*
 
+## The world
+
+- Camera: fixed: the boat and the sea around it fill the screen, 640 by 360. *(guessed)*
+
+| Piece | In grey boxes | Where |
+| --- | --- | --- |
+| Sea | A blue-grey band, the whole width | The bottom third of the screen |
+| Boat | A grey deck the cat slides along, 560 pixels long | On the sea, from 40 to 600 |
+| Cat | A grey square, 40 pixels | On the deck, at 320 to start |
+| Fish's shadow | A dark ellipse where the next fish will land | On the sea beside the deck, at `progress.fish_x` |
+
 ## Controls
 
 | Action | Keyboard | Touch and mouse |
@@ -59,16 +70,16 @@ both. Each miss is one of three; the third ends the game. *(guessed)*
 
 ## Mechanics and their checks
 
-| Mechanic | Check, in the published state | Checkpoint |
-| --- | --- | --- |
-| The game boots and shows its title | The state is valid, and `screen` is `"title"` | START |
-| Play starts | `screen` is `"play"`, `session_active` and `input_enabled` are true, and `progress.caught` and `progress.misses` are 0 | READY |
-| Holding `move_left` slides the cat left | `progress.cat_x` falls while it is held, and stops at 40 | PROGRESS |
-| Holding `move_right` slides the cat right | `progress.cat_x` rises while it is held, and stops at 600 | PROGRESS |
-| A fish that lands on the cat is caught | With the cat held under `progress.fish_x`, `progress.caught` goes up by 1 and `progress.misses` stays the same | PROGRESS |
-| A fish that lands away from the cat is missed | With the cat held at the far end from `progress.fish_x`, `progress.misses` goes up by 1 and `progress.caught` stays the same | PROGRESS |
-| Catching 20 fish wins | When `progress.caught` reaches `progress.to_win`, `screen` is `"won"` and `session_active` is false | COMPLETION |
-| Missing 3 fish loses | When `progress.misses` reaches 3, `screen` is `"lost"` and `session_active` is false | COMPLETION |
+| Mechanic | Check, in the published state | Checkpoint | Milestone |
+| --- | --- | --- | --- |
+| The game boots and shows its title | The state is valid, and `screen` is `"title"` | START | skeleton |
+| Play starts | `screen` is `"play"`, `session_active` and `input_enabled` are true, and `progress.caught` and `progress.misses` are 0 | READY | skeleton |
+| Holding `move_left` slides the cat left | `progress.cat_x` falls while it is held, and stops at 40 | PROGRESS | 1 |
+| Holding `move_right` slides the cat right | `progress.cat_x` rises while it is held, and stops at 600 | PROGRESS | 1 |
+| A fish that lands on the cat is caught | With the cat held under `progress.fish_x`, `progress.caught` goes up by 1 and `progress.misses` stays the same | PROGRESS | 2 |
+| A fish that lands away from the cat is missed | With the cat held at the far end from `progress.fish_x`, `progress.misses` goes up by 1 and `progress.caught` stays the same | PROGRESS | 2 |
+| Catching 20 fish wins | When `progress.caught` reaches `progress.to_win`, `screen` is `"won"` and `session_active` is false | COMPLETION | 3 |
+| Missing 3 fish loses | When `progress.misses` reaches 3, `screen` is `"lost"` and `session_active` is false | COMPLETION | 3 |
 
 ## Keep
 

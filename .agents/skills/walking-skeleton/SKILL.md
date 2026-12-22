@@ -1,6 +1,6 @@
 ---
 name: walking-skeleton
-description: "Stage 3 of making a game with Ludwright: from design.md and its approved tests, build the game's first code, the Godot project, its main scene, the player, one input and the published state, until it boots clean, passes the tests of its START and READY mechanics, and its other tests still fail. Use once the tests are approved, or when someone asks to start a game's code."
+description: "Stage 3 of making a game with Ludwright: from design.md and its approved tests, build the game's first code, the Godot project, its main scene, the world in grey boxes with its camera, the player, one input and the published state, until it boots clean, passes the tests of its START and READY mechanics, and its other tests still fail. Use once the tests are approved, or when someone asks to start a game's code."
 license: MIT
 ---
 
@@ -67,22 +67,31 @@ Use plain words, and give any game-making word a one-line meaning the first time
 4. **The main scene**: a root node with its script, the player as a plain shape (a `ColorRect`;
    art comes in stage 5), the words of the first screen, and a node with the publisher: copy
    `.ludwright/contract/wright_state.gd` into the game unchanged.
-5. **The published state**, every physics frame, through the publisher's `publish()`: `screen`,
+5. **The world, in grey boxes**, from design.md's "The world": every piece in its table, as a
+   plain shape at its size and place (a `ColorRect`, or a `StaticBody2D` with a collision shape
+   where the player stands on it or bumps into it), so the first control moves the player through
+   a real space: ground under their feet, the edges they stop at. Pieces that belong to a
+   mechanic still to come (a hazard, something to catch) are placed but do nothing yet. Then the
+   camera, as its "- Camera:" line says: none for "fixed", or a `Camera2D` that follows the player
+   the way it describes. Sizes come from the table: what the player sees is what the game uses
+   when things touch.
+6. **The published state**, every physics frame, through the publisher's `publish()`: `screen`,
    `session_active`, `input_enabled`, and `progress` with every value Published state lists, from
    the first frame, each with its starting value. A value whose mechanic isn't built yet stays at
    a fixed value in its range (Boat Cat has no fish yet, so `progress.fish_x` stays in the middle):
    the tests read every value, and one that's missing makes them stop on an error, not fail.
-6. **The player and the one control.** Play starts the way the READY row says. The control moves
+7. **The player and the one control.** Play starts the way the READY row says. The control moves
    the player the way design.md says, by its key and by its touch or mouse way from Controls, since
    a phone has no keys and the web tests touch the game there. Only that control: the others come
    with their mechanics in stage 4.
-7. **Run the check** (below) until it passes, and `python3 .ludwright/tools/game.py test`, which
+8. **Run the check** (below) until it passes, and `python3 .ludwright/tools/game.py test`, which
    runs every test in `"tests"`. As a test of a START or READY mechanic passes, move it from
    `"pending"` to `"tests"`, and its twin to `"web_tests"`. Any other pending test the skeleton
    passes moves the same way: often the one control's own test, as in Boat Cat, where sliding left
    is that control's whole mechanic. Anything more is more than a skeleton's share: say so when you
    show it. The tests still pending must fail at a checkpoint.
-8. **Show it** (the gate, below): what to try, and what doesn't work yet.
+9. **Show it** (the gate, below): what to try, the world's pieces to look at, and what doesn't
+   work yet. The card marks each piece of the world "not assessed" until the person has seen it.
 
 ## The check
 

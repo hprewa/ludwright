@@ -80,7 +80,11 @@ Use plain words, and give any game-making word a one-line meaning the first time
    `lift()` lifts it, so the twin plays the brief's touch controls. A check may be async, to steer
    while it waits. Input in a browser arrives a few frames late, a finger later than a key: a twin
    that steers lets go early, by as far as the thing moved since the last read (the example's
-   `cat.js`). A helper the twins share is a module beside them.
+   `cat.js`). A twin reads the state every few frames, not every frame, so it never waits for a
+   value that moves on its own to equal an exact number: a headless test can see a distance of 0
+   on the first frame of play, but a twin may first read it at 87.5 once the river flows (Boat
+   Cat's first run failed so in CI). It reads a range instead, such as less than a second's worth.
+   A helper the twins share is a module beside them.
 4. **List them as pending** in `ludwright.json`: each test in `"pending"`, its twin out of
    `"web_tests"`. Onboarding's hello world test, `tests/hello_test.gd`, checks no mechanic of the
    brief: take it out, with its twin, `tests/hello_web.js`, from the folder, `"tests"` and

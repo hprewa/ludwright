@@ -36,6 +36,25 @@ on the first moment the fun pays off. A short paragraph. -->
 <!-- When the first real trouble comes, what it is, what a loss costs, and what gets harder later.
 Never trivially easy, and never a wall in the first minute. A short paragraph. -->
 
+## The world
+
+<!-- The space the player moves in, in grey boxes: plain shapes, no art yet, because a mechanic only
+means something in a space (a jump needs ground, a dodge needs something to dodge). A "- Camera:"
+line says how the view follows the player: "fixed" when everything fits on the screen, or what it
+follows and how far ahead it looks. Then one row per piece: what it is in grey boxes, its shape and
+size, and where it is. The walking skeleton builds these first; the art replaces them in stage 5.
+For example:
+
+- Camera: follows the player sideways, keeping them a third of the way in from the left.
+
+| Floor | A grey strip, 40 pixels high | Along the bottom, 3000 pixels long |
+-->
+
+- Camera:
+
+| Piece | In grey boxes | Where |
+| --- | --- | --- |
+
 ## Controls
 
 <!-- One row per control. Its ID is the Godot input action the game reads, in backticks: tests
@@ -71,16 +90,20 @@ and where it starts. Tests read only these, never the game's insides. For exampl
 
 <!-- One row per mechanic, in the order a game reaches them, which is also the order they are
 built: START (the game boots and shows its first screen), READY (play begins), one PROGRESS row per
-mechanic, the core fun first, then COMPLETION rows for winning and for losing. Each check says what
+mechanic, the core fun first, then COMPLETION rows for winning and for losing. The last cell is the
+row's milestone: "skeleton" for START and READY, which the walking skeleton builds, then 1, 2, 3:
+a milestone is a few mechanics that make something new to play, built on one branch and played
+by the person once, at its gate. Two to four mechanics a milestone; winning and losing come in the
+last. Each check says what
 a test sees in the published state, with the values in backticks. Each control is named in some
 row, so some test presses it. About 7 PROGRESS rows at most: more, and it isn't a first version.
 For example:
 
-| The game boots and shows its title | The state is valid, and `screen` is `"title"` | START |
+| The game boots and shows its title | The state is valid, and `screen` is `"title"` | START | skeleton |
 -->
 
-| Mechanic | Check, in the published state | Checkpoint |
-| --- | --- | --- |
+| Mechanic | Check, in the published state | Checkpoint | Milestone |
+| --- | --- | --- | --- |
 
 ## Keep
 

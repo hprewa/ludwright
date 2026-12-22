@@ -94,6 +94,20 @@ class RecordRunTest(unittest.TestCase):
     def test_no_test_and_no_failure_is_blocked(self):
         self.assertEqual(run_verdict([], [], JOBS_OK), ("BLOCKED", "no test ran"))
 
+    def test_every_test_pending_passes_when_the_stage_check_passed(self):
+        # Stage 2 leaves every test pending: no test is in "tests", and the tests job's stage
+        # check ran each pending test and saw it fail as it should (Boat Cat's step 2.2 was BLOCKED).
+        self.assertEqual(run_verdict([], [], JOBS_OK, pending=10),
+                         ("PASS", "every test is pending (10): the stage check ran each one, and each "
+                                  "failed as it should on the game as it is"))
+        self.assertEqual(run_verdict([], [], {**JOBS_OK, "tests": "failure"}, pending=10)[0], "FAIL")
+
+    def test_the_pending_count_comes_from_ludwright_json(self):
+        config = self.root / "ludwright.json"
+        config.write_text('{"game": "game", "tests": [], "pending": ["tests/a_test.gd", "tests/b_test.gd"]}')
+        run = record(self.site, meta(12), self.root / "results", self.root / "web", config)
+        self.assertEqual((run["verdict"], run["reason"][:27]), ("PASS", "every test is pending (2): "))
+
     def test_the_index_lists_newest_first_and_a_rerun_replaces_its_run(self):
         self.result("tests/game_test.gd", "PASS", PASS_LOG)
         self.record(10, recorded="2026-12-20 10:00 UTC")

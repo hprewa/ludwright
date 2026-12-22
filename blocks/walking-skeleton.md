@@ -4,7 +4,7 @@
 
 Stage 3 of a game: its first code. The walking-skeleton skill (`.agents/skills/walking-skeleton/`)
 builds the smallest version of the game that runs from end to end: the Godot project, its main
-scene, the player as a plain shape, one control that moves it, and the state the tests read, with
+scene, the brief's world in grey boxes with its camera, the player as a plain shape, one control that moves it, and the state the tests read, with
 every value the brief lists. `tools/stages.py walking-skeleton` checks it: the game boots clean,
 the tests of its START and READY mechanics pass, and the tests still pending fail as they should.
 

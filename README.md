@@ -283,7 +283,7 @@ repo's settings on GitHub. In a game repo, the commands run from its root, with 
 | 1 Brief | `brief` | `design.md`: the game's one-page brief | `python3 .ludwright/tools/stages.py brief` |
 | 2 Tests first | `tests-first` | `tests/`: a headless test and its web twin for each mechanic, listed as `pending` in `ludwright.json` | `python3 .ludwright/tools/stages.py tests-first` |
 | 3 Walking skeleton | `walking-skeleton` | The game's first code: the Godot project, its main scene, the player, one control and the published state | `python3 .ludwright/tools/stages.py walking-skeleton` |
-| 4 Feature loop | `feature-loop` | The game's code, one mechanic a step: the smallest change that passes its pending test, which moves to `tests` | `python3 .ludwright/tools/stages.py feature-loop` |
+| 4 Feature loop | `feature-loop` | The game's code, one milestone of the brief a step: for each of its pending tests, the smallest change that passes it, a commit each, the test moving to `tests` | `python3 .ludwright/tools/stages.py feature-loop` |
 
 Every stage's skill has the same frame, under its title "Stage <n>: <name>": **Reads and writes**;
 **Explain as you go**, for a beginner unless they want it short; **Steps**; **The check**; **The
@@ -321,8 +321,9 @@ measures too, `runner/run.py`'s `boot()`), then needs each test of a START or RE
 pass, from `tests`, and every test still pending to fail as in stage 2. Boat Cat's skeleton, the
 example, is a test fixture, `tests/fixtures/boat_cat_skeleton/`, as Godot projects in this repo are.
 
-Stage 4 builds the rest, one mechanic a step: the next pending test, the smallest change to the
-game that passes it, and the test moved to `tests`, its twin to `web_tests`. Its check holds the
+Stage 4 builds the rest, one milestone of the brief a step: for each of its pending tests in turn,
+the smallest change to the game that passes it, in a commit of its own, and the test moved to
+`tests`, its twin to `web_tests`; the person plays the milestone once, at its gate. Its check holds the
 walking skeleton check's rules and adds three: every test in `tests` passes, in real time; no run
 prints an error or a warning, whether the boot, a test in `tests` or a pending test; and a branch
 that changes the game leaves the tests as the default branch has them where it started, since the
@@ -330,7 +331,9 @@ builder reads tests and never edits them (a branch that changes only the tests i
 own, which the person's merge approves). It then marks each line of the brief for the handover
 card: a mechanic is built when its tests pass from `tests`, broken when one fails, and missing
 while its test is pending, and each Keep and Avoid line is not assessed, since a person's play
-checks those. The example, Boat Cat's first pass, is a change to the skeleton fixture:
+checks those, and so is each piece of the brief's world. A branch builds one milestone, the next:
+the check fails one that builds two, or skips ahead, and says where the milestones stand for the
+card. The example, Boat Cat's first pass, is a change to the skeleton fixture:
 `.agents/skills/feature-loop/references/example.diff`.
 
 The game workflow's `tests` job runs `python3 .ludwright/tools/stages.py ci` after the tests, even
