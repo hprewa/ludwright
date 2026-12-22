@@ -96,8 +96,10 @@ def commit(where, files, message):
 
 
 def ludwright_copy(dest):
-    """This Ludwright's files, those git tracks or would, without its history."""
-    names = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=ROOT, capture_output=True,
+    """This Ludwright's files, those git tracks or would, without its history. (In CI's container, the
+    checkout is another user's, and only the checkout's own step marks it safe.)"""
+    names = subprocess.run(["git", "-c", "safe.directory=*", "ls-files", "-co", "--exclude-standard", "-z"], cwd=ROOT,
+                           capture_output=True,
                            text=True, check=True).stdout.split("\0")
     for name in filter(None, names):
         source = ROOT / name
