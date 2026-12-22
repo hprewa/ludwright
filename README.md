@@ -17,7 +17,9 @@ godot --headless -s spikes/input_probe.gd  # exit 0: held right arrow was read
 ```
 
 and `spikes/ai-animation/`, the 2026-12-22 test of animating with AI key poses and video
-in-betweens: its results, prompts and `frames.py` (see its README).
+in-betweens: its results, prompts and `frames.py` (see its README). And `spikes/scenery/`, the
+same evening's test of building scenes from layers, kits and living props placed by depth: the
+Yamuna riverbank and Gokul village, with `scenery.py` and its checks (see its README).
 
 ## Make a game with Ludwright
 

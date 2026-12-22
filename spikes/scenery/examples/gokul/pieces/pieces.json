@@ -1,0 +1,247 @@
+{
+ "sheet": "g1.mp4",
+ "pieces": [
+  {
+   "id": "01",
+   "file": "piece_01.png",
+   "box": [
+    121,
+    122,
+    543,
+    538
+   ],
+   "frames": [
+    "piece_01_frames/000.png",
+    "piece_01_frames/001.png",
+    "piece_01_frames/002.png",
+    "piece_01_frames/003.png",
+    "piece_01_frames/004.png",
+    "piece_01_frames/005.png",
+    "piece_01_frames/006.png",
+    "piece_01_frames/007.png",
+    "piece_01_frames/008.png",
+    "piece_01_frames/009.png",
+    "piece_01_frames/010.png",
+    "piece_01_frames/011.png",
+    "piece_01_frames/012.png",
+    "piece_01_frames/013.png",
+    "piece_01_frames/014.png",
+    "piece_01_frames/015.png"
+   ],
+   "frame_anchor": "box bottom-centre, padded 24px; clip stabilised to its first frame"
+  },
+  {
+   "id": "02",
+   "file": "piece_02.png",
+   "box": [
+    599,
+    228,
+    916,
+    523
+   ],
+   "frames": [
+    "piece_02_frames/000.png",
+    "piece_02_frames/001.png",
+    "piece_02_frames/002.png",
+    "piece_02_frames/003.png",
+    "piece_02_frames/004.png",
+    "piece_02_frames/005.png",
+    "piece_02_frames/006.png",
+    "piece_02_frames/007.png",
+    "piece_02_frames/008.png",
+    "piece_02_frames/009.png",
+    "piece_02_frames/010.png",
+    "piece_02_frames/011.png",
+    "piece_02_frames/012.png",
+    "piece_02_frames/013.png",
+    "piece_02_frames/014.png",
+    "piece_02_frames/015.png"
+   ],
+   "frame_anchor": "box bottom-centre, padded 24px; clip stabilised to its first frame"
+  },
+  {
+   "id": "03",
+   "file": "piece_03.png",
+   "box": [
+    1072,
+    189,
+    1225,
+    531
+   ],
+   "frames": [
+    "piece_03_frames/000.png",
+    "piece_03_frames/001.png",
+    "piece_03_frames/002.png",
+    "piece_03_frames/003.png",
+    "piece_03_frames/004.png",
+    "piece_03_frames/005.png",
+    "piece_03_frames/006.png",
+    "piece_03_frames/007.png",
+    "piece_03_frames/008.png",
+    "piece_03_frames/009.png",
+    "piece_03_frames/010.png",
+    "piece_03_frames/011.png",
+    "piece_03_frames/012.png",
+    "piece_03_frames/013.png",
+    "piece_03_frames/014.png",
+    "piece_03_frames/015.png"
+   ],
+   "frame_anchor": "box bottom-centre, padded 24px; clip stabilised to its first frame"
+  },
+  {
+   "id": "04",
+   "file": "piece_04.png",
+   "box": [
+    1386,
+    150,
+    1774,
+    537
+   ],
+   "frames": [
+    "piece_04_frames/000.png",
+    "piece_04_frames/001.png",
+    "piece_04_frames/002.png",
+    "piece_04_frames/003.png",
+    "piece_04_frames/004.png",
+    "piece_04_frames/005.png",
+    "piece_04_frames/006.png",
+    "piece_04_frames/007.png",
+    "piece_04_frames/008.png",
+    "piece_04_frames/009.png",
+    "piece_04_frames/010.png",
+    "piece_04_frames/011.png",
+    "piece_04_frames/012.png",
+    "piece_04_frames/013.png",
+    "piece_04_frames/014.png",
+    "piece_04_frames/015.png"
+   ],
+   "frame_anchor": "box bottom-centre, padded 24px; clip stabilised to its first frame"
+  },
+  {
+   "id": "05",
+   "file": "piece_05.png",
+   "box": [
+    263,
+    624,
+    394,
+    947
+   ],
+   "frames": [
+    "piece_05_frames/000.png",
+    "piece_05_frames/001.png",
+    "piece_05_frames/002.png",
+    "piece_05_frames/003.png",
+    "piece_05_frames/004.png",
+    "piece_05_frames/005.png",
+    "piece_05_frames/006.png",
+    "piece_05_frames/007.png",
+    "piece_05_frames/008.png",
+    "piece_05_frames/009.png",
+    "piece_05_frames/010.png",
+    "piece_05_frames/011.png",
+    "piece_05_frames/012.png",
+    "piece_05_frames/013.png",
+    "piece_05_frames/014.png",
+    "piece_05_frames/015.png"
+   ],
+   "frame_anchor": "box bottom-centre, padded 24px; clip stabilised to its first frame"
+  },
+  {
+   "id": "06",
+   "file": "piece_06.png",
+   "box": [
+    620,
+    555,
+    841,
+    948
+   ],
+   "frames": [
+    "piece_06_frames/000.png",
+    "piece_06_frames/001.png",
+    "piece_06_frames/002.png",
+    "piece_06_frames/003.png",
+    "piece_06_frames/004.png",
+    "piece_06_frames/005.png",
+    "piece_06_frames/006.png",
+    "piece_06_frames/007.png",
+    "piece_06_frames/008.png",
+    "piece_06_frames/009.png",
+    "piece_06_frames/010.png",
+    "piece_06_frames/011.png",
+    "piece_06_frames/012.png",
+    "piece_06_frames/013.png",
+    "piece_06_frames/014.png",
+    "piece_06_frames/015.png"
+   ],
+   "frame_anchor": "box bottom-centre, padded 24px; clip stabilised to its first frame"
+  },
+  {
+   "id": "07",
+   "file": "piece_07.png",
+   "box": [
+    1004,
+    628,
+    1316,
+    940
+   ],
+   "frames": [
+    "piece_07_frames/000.png",
+    "piece_07_frames/001.png",
+    "piece_07_frames/002.png",
+    "piece_07_frames/003.png",
+    "piece_07_frames/004.png",
+    "piece_07_frames/005.png",
+    "piece_07_frames/006.png",
+    "piece_07_frames/007.png",
+    "piece_07_frames/008.png",
+    "piece_07_frames/009.png",
+    "piece_07_frames/010.png",
+    "piece_07_frames/011.png",
+    "piece_07_frames/012.png",
+    "piece_07_frames/013.png",
+    "piece_07_frames/014.png",
+    "piece_07_frames/015.png"
+   ],
+   "frame_anchor": "box bottom-centre, padded 24px; clip stabilised to its first frame"
+  },
+  {
+   "id": "08",
+   "file": "piece_08.png",
+   "box": [
+    1387,
+    657,
+    1785,
+    941
+   ],
+   "frames": [
+    "piece_08_frames/000.png",
+    "piece_08_frames/001.png",
+    "piece_08_frames/002.png",
+    "piece_08_frames/003.png",
+    "piece_08_frames/004.png",
+    "piece_08_frames/005.png",
+    "piece_08_frames/006.png",
+    "piece_08_frames/007.png",
+    "piece_08_frames/008.png",
+    "piece_08_frames/009.png",
+    "piece_08_frames/010.png",
+    "piece_08_frames/011.png",
+    "piece_08_frames/012.png",
+    "piece_08_frames/013.png",
+    "piece_08_frames/014.png",
+    "piece_08_frames/015.png"
+   ],
+   "frame_anchor": "box bottom-centre, padded 24px; clip stabilised to its first frame"
+  }
+ ],
+ "names": {
+  "01": "tree",
+  "02": "well",
+  "03": "pots",
+  "04": "haystack",
+  "05": "lamp",
+  "06": "tulsi",
+  "07": "wheel",
+  "08": "bush"
+ }
+}

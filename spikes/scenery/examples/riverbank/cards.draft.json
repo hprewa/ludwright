@@ -1,0 +1,36 @@
+{
+ "cards": [
+  {
+   "id": "sky",
+   "image": "cards/sky.png",
+   "top": -174,
+   "speed": 0.06
+  },
+  {
+   "id": "far",
+   "image": "cards/far.png",
+   "top": -174,
+   "stands_at": 218
+  },
+  {
+   "id": "flat",
+   "frames": "cards/flat/*.png",
+   "fps": 8,
+   "top": 218,
+   "flat": true
+  },
+  {
+   "id": "near",
+   "image": "cards/near.png",
+   "top": 320,
+   "stands_at": 326
+  },
+  {
+   "id": "ground",
+   "image": "cards/ground.png",
+   "top": 350,
+   "stands_at": "ground",
+   "feather": 16
+  }
+ ]
+}

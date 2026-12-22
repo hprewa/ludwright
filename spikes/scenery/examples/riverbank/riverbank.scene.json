@@ -1,0 +1,232 @@
+{
+ "name": "Yamuna riverbank",
+ "view": {
+  "width": 900,
+  "height": 420
+ },
+ "ground": 360,
+ "horizon": 133,
+ "level_width": 1908,
+ "hero": {
+  "file": "hero.json",
+  "height": 133,
+  "start": 200
+ },
+ "haze": {
+  "colour": [
+   238,
+   222,
+   186
+  ],
+  "per_depth": 0.45,
+  "max": 0.4
+ },
+ "base_colour": "#eedbb2",
+ "pieces": "pieces/pieces.json",
+ "scales": {
+  "tree": 3.0,
+  "bush": 0.75,
+  "rock": 0.35,
+  "slab": 0.32,
+  "post": 0.8,
+  "pot": 0.45,
+  "lotus": 0.5,
+  "reeds": 0.95
+ },
+ "cards": [
+  {
+   "id": "sky",
+   "image": "cards/sky.png",
+   "top": -174,
+   "speed": 0.06
+  },
+  {
+   "id": "far",
+   "image": "cards/far.png",
+   "top": -174,
+   "stands_at": 218
+  },
+  {
+   "id": "flat",
+   "frames": "cards/flat/*.png",
+   "fps": 8,
+   "top": 218,
+   "flat": true
+  },
+  {
+   "id": "near",
+   "image": "cards/near.png",
+   "top": 320,
+   "stands_at": 326
+  },
+  {
+   "id": "ground",
+   "image": "cards/ground.png",
+   "top": 350,
+   "stands_at": "ground",
+   "feather": 16
+  }
+ ],
+ "props": [
+  {
+   "piece": "tree",
+   "x": 150,
+   "on": "far",
+   "base": 212
+  },
+  {
+   "piece": "bush",
+   "x": 430,
+   "on": "far",
+   "base": 214,
+   "flip": true
+  },
+  {
+   "piece": "tree",
+   "x": 700,
+   "on": "far",
+   "base": 206,
+   "flip": true
+  },
+  {
+   "piece": "bush",
+   "x": 980,
+   "on": "far",
+   "base": 212
+  },
+  {
+   "piece": "tree",
+   "x": 1230,
+   "on": "far",
+   "base": 210
+  },
+  {
+   "piece": "lotus",
+   "x": 300,
+   "on": "flat",
+   "base": 258
+  },
+  {
+   "piece": "lotus",
+   "x": 860,
+   "on": "flat",
+   "base": 283,
+   "flip": true
+  },
+  {
+   "piece": "lotus",
+   "x": 1200,
+   "on": "flat",
+   "base": 269
+  },
+  {
+   "piece": "tree",
+   "x": 240,
+   "on": "near",
+   "base": 344,
+   "living": true
+  },
+  {
+   "piece": "rock",
+   "x": 470,
+   "on": "near",
+   "base": 338
+  },
+  {
+   "piece": "post",
+   "x": 700,
+   "on": "near",
+   "base": 334
+  },
+  {
+   "piece": "pot",
+   "x": 760,
+   "on": "near",
+   "base": 340
+  },
+  {
+   "piece": "reeds",
+   "x": 980,
+   "on": "near",
+   "base": 336
+  },
+  {
+   "piece": "bush",
+   "x": 1300,
+   "on": "near",
+   "base": 332,
+   "flip": true
+  },
+  {
+   "piece": "rock",
+   "x": 1650,
+   "on": "near",
+   "base": 344,
+   "flip": true
+  },
+  {
+   "piece": "rock",
+   "x": 900,
+   "on": "ground",
+   "base": 360,
+   "flip": true
+  },
+  {
+   "piece": "slab",
+   "x": 1520,
+   "on": "ground",
+   "base": 360,
+   "walk_top": 0.68
+  }
+ ],
+ "foreground": [
+  {
+   "piece": "reeds",
+   "x": 160,
+   "depth": 1.35
+  },
+  {
+   "piece": "bush",
+   "x": 820,
+   "depth": 1.45,
+   "flip": true
+  },
+  {
+   "piece": "reeds",
+   "x": 1400,
+   "depth": 1.4,
+   "flip": true
+  },
+  {
+   "piece": "bush",
+   "x": 2000,
+   "depth": 1.3
+  }
+ ],
+ "atmosphere": {
+  "fog": {
+   "y": [
+    165,
+    250
+   ],
+   "alpha": 0.34,
+   "after": "far"
+  },
+  "pollen": 60,
+  "shafts": [
+   [
+    120,
+    90
+   ],
+   [
+    330,
+    60
+   ],
+   [
+    610,
+    110
+   ]
+  ],
+  "rim": 0.9
+ }
+}
