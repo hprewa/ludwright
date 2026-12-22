@@ -64,6 +64,7 @@ class GameConfigTest(unittest.TestCase):
             "pending": None,
             "person": None,
             "choices": None,
+            "modules": {},
         })
 
     def test_the_person_and_their_choices(self):
@@ -165,6 +166,7 @@ class GameConfigTest(unittest.TestCase):
             "pending": [],
             "person": None,
             "choices": None,
+            "modules": {},
         })
 
     def test_cli_for_scripts(self):

@@ -1,0 +1,38 @@
+{
+  "slot": "walking-skeleton",
+  "name": "walking-skeleton",
+  "version": "1.0.0",
+  "kind": "own",
+  "instructions": "SKILL.md",
+  "sources": [],
+  "needs": {
+    "tools": [
+      "python3",
+      "godot"
+    ],
+    "secrets": [],
+    "hosts": []
+  },
+  "cost": "none",
+  "evals": [
+    {
+      "check": "walking-skeleton",
+      "path": "tests/fixtures/game_repo",
+      "expect": "pass"
+    },
+    {
+      "check": "walking-skeleton",
+      "path": "tests/fixtures/game_repo",
+      "expect": "fail",
+      "plant": [
+        [
+          "edit",
+          "game/project.godot",
+          "run/main_scene=\"res://main.tscn\"\n",
+          ""
+        ]
+      ],
+      "says": "names no main scene"
+    }
+  ]
+}

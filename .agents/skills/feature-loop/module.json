@@ -1,0 +1,50 @@
+{
+  "slot": "feature-loop",
+  "name": "feature-loop",
+  "version": "1.0.0",
+  "kind": "adapted",
+  "instructions": "SKILL.md",
+  "sources": [
+    {
+      "repo": "https://github.com/Donchitos/Claude-Code-Game-Studios",
+      "commit": "abc0de79d6ceb0b5d7aa693945849b3937afbe6a",
+      "licence": "MIT",
+      "licence_sha256": "6ecc068715c0edffc4bc21e5dca450803e0a45af145f72221da23d14e7588359",
+      "files": [
+        ".claude/skills/prototype/references/one-shot-5-grow.md",
+        ".claude/skills/prototype/references/one-shot-3-handover.md"
+      ],
+      "took": "One feature a pass, and the handover card marking each line of the brief; CREDITS.md says what came from where"
+    }
+  ],
+  "needs": {
+    "tools": [
+      "python3",
+      "godot"
+    ],
+    "secrets": [],
+    "hosts": []
+  },
+  "cost": "none",
+  "evals": [
+    {
+      "check": "feature-loop",
+      "path": "tests/fixtures/game_repo",
+      "expect": "pass"
+    },
+    {
+      "check": "feature-loop",
+      "path": "tests/fixtures/game_repo",
+      "expect": "fail",
+      "plant": [
+        [
+          "edit",
+          "game/main.gd",
+          "x = minf(x + SPEED * delta, GOAL_X)",
+          "x = minf(x - SPEED * delta, GOAL_X)"
+        ]
+      ],
+      "says": "tests/game_test.gd"
+    }
+  ]
+}

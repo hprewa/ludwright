@@ -15,6 +15,11 @@ READY rows of the brief don't ask for, besides the one control.
 In a game repo, Ludwright sits in `.ludwright/` at the commit the game pins, so this skill's files
 are under `.ludwright/.agents/skills/walking-skeleton/`.
 
+**This stage's module.** This skill is the walking-skeleton slot's default module (SPEC.md, "Plug and play").
+In a game repo, run `python3 .ludwright/tools/modules.py which walking-skeleton` first: when it names another
+file, the game's ludwright.json chose another module for this slot, so follow that file instead
+of this one.
+
 ## Reads and writes
 
 - Reads: `design.md`, above all its Controls, Published state and the START and READY rows of

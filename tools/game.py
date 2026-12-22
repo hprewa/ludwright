@@ -22,6 +22,9 @@ that root, says where things are; paths are relative to the root:
       "choices": {"dimension": "2D", ...}     optional: the developer choices, all nine (CHOICES
                                               below, SPEC.md's "Developer choices"); onboarding
                                               writes them
+      "modules": {"brief": "brief-standin"}   optional: a module for a slot, for each slot whose
+                                              module isn't the default (tools/modules.py); each
+                                              must be in the Ludwright the game pins, .ludwright/
     }
 
     python3 .ludwright/tools/game.py check        read ludwright.json and say what it names
@@ -39,7 +42,7 @@ from pathlib import Path, PurePosixPath
 
 LUDWRIGHT = Path(__file__).resolve().parent.parent
 CONFIG = "ludwright.json"
-FIELDS = ("game", "tests", "web_tests", "itch", "pending", "person", "choices")
+FIELDS = ("game", "tests", "web_tests", "itch", "pending", "person", "choices", "modules")
 ITCH_PAGE = re.compile(r"^https://([a-z0-9_-]+)\.itch\.io/([a-z0-9_-]+)/?$")
 HANDLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$")
 # The developer choices (SPEC.md, "Developer choices"): each one's options, its default first, and the
@@ -96,7 +99,8 @@ def load(repo="."):
               "tests": _files(repo, data, "tests", ".gd", may_be_empty=staged),
               "web_tests": _files(repo, data, "web_tests", ".js", may_be_empty=staged),
               "itch": "", "page": "", "pending": None,
-              "person": _person(data.get("person")), "choices": _choices(data.get("choices"))}
+              "person": _person(data.get("person")), "choices": _choices(data.get("choices")),
+              "modules": _modules(repo, data.get("modules"))}
     if staged:
         config["pending"] = _files(repo, data, "pending", ".gd", may_be_empty=True)
         for path in config["pending"]:
@@ -113,6 +117,21 @@ def load(repo="."):
                               f"https://you.itch.io/your-game, not {itch!r}")
         config.update(itch=f"{m[1]}/{m[2]}", page=f"https://{m[1]}.itch.io/{m[2]}")
     return config
+
+
+def _modules(repo, value):
+    """The slots whose module isn't the default, slot to module name, from the Ludwright the game pins (its
+    .ludwright/, or this one), or ConfigError."""
+    if value is None:
+        return {}
+    if str(LUDWRIGHT) not in sys.path:
+        sys.path.insert(0, str(LUDWRIGHT))
+    from tools.modules import ModuleError, game_root, resolve
+    try:
+        resolve(game_root(repo), value)
+    except ModuleError as e:
+        raise ConfigError(f"{CONFIG}: {e}")
+    return dict(value)
 
 
 def _person(value):
@@ -234,7 +253,8 @@ def main(argv=None):
           f"  pending    {', '.join(config['pending'] or []) or 'none'}\n"
           f"  itch.io    {config['page'] or 'none: no prod until ludwright.json names the page'}\n"
           f"  person     {config['person'] or 'none named'}\n"
-          f"  choices    {chosen(config['choices'])}")
+          f"  choices    {chosen(config['choices'])}\n"
+          f"  modules    the defaults{''.join(f', but {slot}: {name}' if i == 0 else f', {slot}: {name}' for i, (slot, name) in enumerate(config['modules'].items()))}")
     return 0
 
 
