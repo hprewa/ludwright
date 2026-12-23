@@ -1,0 +1,115 @@
+{
+ "about": "Approximate real heights in centimetres, standing. The ranges are wide on purpose: the check flags what is clearly wrong, and asks about what is just outside. A scene can add or change entries in \"real\": {\"sizes\": {...}}.",
+ "sizes": {
+  "five-year-old": [
+   100,
+   120
+  ],
+  "adult": [
+   150,
+   190
+  ],
+  "cow": [
+   110,
+   150
+  ],
+  "calf": [
+   65,
+   100
+  ],
+  "clay pot": [
+   25,
+   45
+  ],
+  "large clay pot": [
+   45,
+   90
+  ],
+  "stack of pots": [
+   60,
+   130
+  ],
+  "lamp on a post": [
+   80,
+   160
+  ],
+  "tulsi planter": [
+   60,
+   130
+  ],
+  "cart wheel": [
+   90,
+   160
+  ],
+  "well": [
+   60,
+   120
+  ],
+  "haystack": [
+   120,
+   400
+  ],
+  "bush": [
+   40,
+   200
+  ],
+  "rock": [
+   20,
+   250
+  ],
+  "stone slab": [
+   20,
+   80
+  ],
+  "wooden post": [
+   80,
+   200
+  ],
+  "lotus": [
+   10,
+   60
+  ],
+  "door": [
+   150,
+   210
+  ],
+  "hut": [
+   250,
+   450
+  ],
+  "fence": [
+   80,
+   150
+  ],
+  "young tree": [
+   200,
+   600
+  ],
+  "banyan tree": [
+   800,
+   3000
+  ],
+  "kadamba tree": [
+   800,
+   2500
+  ],
+  "palm tree": [
+   800,
+   2500
+  ],
+  "clump of reeds": [
+   80,
+   300
+  ]
+ },
+ "aka": {
+  "pot": "clay pot",
+  "pots": "stack of pots",
+  "lamp": "lamp on a post",
+  "tulsi": "tulsi planter",
+  "wheel": "cart wheel",
+  "slab": "stone slab",
+  "post": "wooden post",
+  "reeds": "clump of reeds"
+ }
+}

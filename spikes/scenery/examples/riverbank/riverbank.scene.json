@@ -228,5 +228,11 @@
    ]
   ],
   "rim": 0.9
+ },
+ "real": {
+  "hero_cm": 110,
+  "as": {
+   "tree": "kadamba tree"
+  }
  }
 }

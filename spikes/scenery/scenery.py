@@ -70,8 +70,10 @@ Commands:
       standing card stands (two cards that don't meet); seams on cards that repeat in the level;
       upright things painted into flat cards; props floating off their surface, or at another
       speed than it; living props whose base moves or whose size changes; colours not in the
-      target painting (palette_from); the hero's contrast against what's behind him; and key
-      colour left in edges. Exits 1 if anything is flagged. --shots saves the scene at the
+      target painting (palette_from); sizes against the real world (each prop by what it is, each
+      layer by a known object in it, against the hero's real height in "real"); the hero's
+      contrast against what's behind him; and key colour left in edges. Exits 1 if anything is
+      flagged. --shots saves the scene at the
       camera's two ends, for the agent's review.
 
 Python 3, numpy, scipy, Pillow, OpenCV; ffmpeg for clips.
@@ -624,6 +626,8 @@ class Scene:
         self.G, self.H0 = S["ground"], S["horizon"]
         self.LW = S["level_width"]
         self.hero_h = S["hero"]["height"]
+        self.hero = json.load(open(self.p(S["hero"]["file"])))
+        self.body_h = self.hero_h * hero_body_ratio(self.hero)   # his frame has empty space around him; sizes go by his body
         hz = S.get("haze", {})
         self.haze_col = np.array(hz.get("colour", [238, 222, 186]) if hz.get("colour") != "auto" else [238, 222, 186], float)
         self.haze_k, self.haze_max = hz.get("per_depth", .45), hz.get("max", .4)
@@ -709,11 +713,11 @@ class Scene:
         for i, pr in enumerate(self.s.get("props", [])):
             c = self.card[pr["on"]]
             speed = self.s_of(pr["base"]) if c.get("flat") else c["speed"]
-            h = self.s["scales"][pr["piece"]] * self.hero_h * speed
+            h = self.s["scales"][pr["piece"]] * self.body_h * speed
             out.append(dict(pr, idx=i, speed=speed, h=h, front=False))
         for i, pr in enumerate(self.s.get("foreground", [])):
             d = pr["depth"]
-            h = self.s["scales"][pr["piece"]] * self.hero_h * d
+            h = self.s["scales"][pr["piece"]] * self.body_h * d
             out.append(dict(pr, idx=i, speed=d, h=h, base=self.y_of(d), front=True))
         return out
 
@@ -905,7 +909,7 @@ def cmd_check(a):
     hcol = lab_mean(np.concatenate(hpx))
     worst = (999, None)
     holes = 0
-    hh = int(sc.hero_h)
+    hh = int(sc.body_h)
     for cx in cams:
         rgb, cov = sc.render(cx)
         holes += int((cov < .98).sum())
@@ -946,7 +950,7 @@ def cmd_check(a):
             continue
         fr = [load_rgba(os.path.join(sc.pdir, f)) for f in pc["frames"]]
         db, dx, dh = living_spread(fr)
-        k = sc.s["scales"][pr["piece"]] * sc.hero_h / max(1, np.asarray(sc.piece_img(pr["piece"])).shape[0])   # source px -> screen px
+        k = sc.s["scales"][pr["piece"]] * sc.body_h / max(1, np.asarray(sc.piece_img(pr["piece"])).shape[0])   # source px -> screen px
         msg = f"living {pr['piece']} at x={pr['x']}: its base moves {db * k:.1f} px up-down and {dx * k:.1f} px sideways on screen; its base changes width {100 * dh:.0f}%"
         limit = max(1.5, .006 * pr_h_screen(sc, pr))   # a big tree may sway a little at its roots; a post may not
         bad = max(db * k, dx * k) > limit or dh > .03
@@ -965,6 +969,48 @@ def cmd_check(a):
             off = off_palette(img, pal)
             if off > .35:
                 reviews.append(f"piece {name}: {100 * off:.0f}% of its colours aren't in the target painting - does it belong, and is it lit for this time of day?")
+    # 8. sizes against the real world: props by what they are, layers by a known object in them
+    R = S.get("real") or {}
+    if not R.get("hero_cm"):
+        notes.append('sizes: not checked - give the scene "real": {"hero_cm": ...}, the hero\'s real height from the style guide')
+    else:
+        table = load_sizes(R)
+        hcm = float(R["hero_cm"])
+
+        def judge(what, cm, label, fix):
+            lo, hi = table["sizes"][what]
+            if lo <= cm <= hi:
+                notes.append(f"{label}: {cm:.0f} cm, and a {what} is {lo} to {hi} cm")
+            elif lo / 1.25 <= cm <= hi * 1.25:       # the table is approximate: just outside is a question, not an error
+                reviews.append(f"{label}: {cm:.0f} cm, a little outside a {what}'s {lo} to {hi} cm - is it that kind of {what}?")
+            else:
+                flags.append(f"{label}: {cm:.0f} cm, but a {what} is {lo} to {hi} cm - {fix(lo, hi)}")
+        seen = set()
+        for pr in S.get("props", []) + S.get("foreground", []):
+            name = pr["piece"]
+            if name in seen:
+                continue
+            seen.add(name)
+            what = R.get("as", {}).get(name) or table["aka"].get(name) or name
+            if what not in table["sizes"]:
+                notes.append(f'size of {name}: no real height for "{what}" - say what it is in "real": {{"as": {{...}}}}, or add it to sizes.json')
+                continue
+            s_ = S["scales"][name]
+            judge(what, s_ * hcm, f"size of {name} (scale {s_})",
+                  lambda lo, hi: f"scale it {lo / hcm:.2f} to {hi / hcm:.2f}" + (", or make it a card of its own" if hi / hcm > 4 else ""))
+        for c in sc.cards:
+            k = c.get("known")
+            if not k:
+                continue
+            what = k["object"]
+            if what not in table["sizes"]:
+                notes.append(f'card {c["id"]}: no real height for "{what}" in sizes.json')
+                continue
+            sy = c["scale"][1] if isinstance(c.get("scale"), list) else c.get("scale", 1)
+            sp = c["speed"] if c["speed"] is not None else 1.0
+            per_cm = sc.body_h * sp / hcm                     # screen px per real cm at this card's distance
+            judge(what, k["px"] * sy / per_cm, f"card {c['id']} (its {what}, {k['px']} px in its image, at speed {sp:.2f})",
+                  lambda lo, hi: f"scale the card about {(lo + hi) / 2 * per_cm / k['px']:.2f} instead of {sy}, or stand it where its speed fits that size")
     if a.shots:
         os.makedirs(a.shots, exist_ok=True)
         a0, _ = sc.render(cams[0])
@@ -1017,10 +1063,29 @@ def off_palette(rgba, pal, de=20):
     return float((d > de).mean())
 
 
+def hero_body_ratio(hero):
+    """The hero's visible body as a share of his frame's height: his frames carry empty space
+    above and below him, and every size in a scene is given against the body people see."""
+    rs = []
+    for f in hero["idle"][:2] + hero["run"][:4]:
+        im = np.asarray(Image.open(io.BytesIO(base64.b64decode(f["src"].split(",")[1]))).convert("RGBA"))
+        ys = np.where(im[..., 3].max(1) > 128)[0]
+        if len(ys):
+            rs.append((ys.max() - ys.min() + 1) / im.shape[0])
+    return float(np.median(rs)) if rs else 1.0
+
+
+def load_sizes(real):
+    """Real heights in centimetres: sizes.json beside this script, plus any the scene adds."""
+    t = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sizes.json")))
+    t["sizes"].update(real.get("sizes", {}))
+    return t
+
+
 def pr_h_screen(sc, pr):
     c = sc.card[pr["on"]]
     speed = sc.s_of(pr["base"]) if c.get("flat") else c["speed"]
-    return sc.s["scales"][pr["piece"]] * sc.hero_h * speed
+    return sc.s["scales"][pr["piece"]] * sc.body_h * speed
 
 
 def lab_mean(rgb):

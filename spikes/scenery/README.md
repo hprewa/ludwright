@@ -229,10 +229,11 @@ The same tool on the new scene, in order:
 ```
 {"name", "view": {"width", "height"}, "ground", "horizon", "level_width",
  "hero": {"file", "height", "start"}, "haze": {"colour", "per_depth", "max"}, "base_colour",
- "pieces": "pieces/pieces.json", "scales": {"tree": 3.0, ...},          # heights against the hero
+ "pieces": "pieces/pieces.json", "scales": {"tree": 3.0, ...},   # heights, times the hero's visible body
+ "real": {"hero_cm": the hero's real height, "as": {"tree": "banyan tree"}, "sizes": {...}},
  "cards": [{"id", "image" | "frames", "top" | "solid_top_at" | "solid_bottom_at", "speed" | "stands_at",
             "flat", "feather", "crop_rows", "crop_cols", "key", "scale" (or [across, down]), "tint",
-            "tile_blend"}],
+            "tile_blend", "known": {"object": "door", "px": its height in the card's image}}],
  "props": [{"piece", "x", "on": card id, "base": screen row, "flip", "living", "walk_top"}],
  "foreground": [{"piece", "x", "depth": over 1, "flip"}],
  "atmosphere": {"fog": {"y", "alpha", "after"}, "pollen", "shafts", "rim"},
@@ -265,6 +266,33 @@ runs (51 px of extra view ahead), and the lookahead eases, so a turn glides inst
 view round; it accelerates no harder than before (99th percentile 19 px/s per frame, was 22). A
 spring that matched the hero's speed was tried first and rejected: it copied his quick starts and
 stops, and jolted more. Light shafts now sit in the world at a depth instead of on the screen.
+
+## Sizes against the real world (23 December)
+
+Shown Krish at 80 px tall on Gokul's target painting, Harsh saw at once that he looked like a shrunk
+child: the painting's clay pots were as tall as him. The pots are 45 to 70 px tall at 1080p, and a
+water pot is about a third of a five-year-old's height, so the painting is drawn for a hero about
+190 px tall. Nothing checked sizes against the real world; the eye did.
+
+- **Every size goes against the hero's real height,** given in the scene (`"real": {"hero_cm": 110}`
+  for Krish, a five-year-old) and taken from the style guide. `sizes.json` holds approximate real
+  heights for what scenes have held so far, ranges wide on purpose.
+- **A prop's scale is times the hero's visible body, not his frame.** Krish's frames are 133 px tall
+  in these scenes and his body 117 px, so every prop drew 14% bigger than its number said. The tool
+  now measures the body from his frames.
+- **The check** sizes each prop by what it is (its piece name, or what `"as"` says it is) and each
+  card by a known object in it (`"known"`: a door, a cow, with its height in the card's image) at
+  that card's distance. Inside the range passes; up to a quarter outside is a REVIEW for the agent;
+  further out is a FLAG, with the scale that would fit.
+
+| Scene | What the check found |
+| --- | --- |
+| Gokul | Every prop real-sized (pots 104 cm, lamp post 110, well 116); the cart wheel a little small (82 cm, REVIEW); the hut door 135 cm (REVIEW: low, but a village hut's door can be) |
+| Riverbank, from layers | The far bank is half the size its distance needs: its cows come out 64 cm (FLAG, scale the card about 0.55, or stand it nearer the horizon); the swaying tree is 264 cm, a kadamba is 8 to 25 m (FLAG: a real one rises out of the frame, so it becomes a card) |
+| Riverbank, carved | The tree 330 cm (FLAG, as above); the clay pot 50 cm (REVIEW: a large pot, or too big) |
+
+What makes a world feel big is real sizes: trees that rise out of the frame and an asura that
+towers over the hero, not a hero shrunk next to the pots.
 
 ## Not proven yet
 
