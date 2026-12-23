@@ -91,8 +91,9 @@ one-line meaning the first time.
      (the default) or "brief", for someone who knows the blocks. The others keep their defaults
      unless they ask; `onboard.py choices` refuses an option Ludwright can't make yet, and says
      when it comes.
-   - Show what you'll write as a card (handle, game, repo, choices, licence: MIT unless they want
-     none), and on it, before any check runs, this sentence:
+   - Show what you'll write as a card (handle, game, repo, choices, licence: MIT, which lets anyone
+     reuse it, unless they want none: all rights reserved, though anyone can still read a public
+     repo), and on it, before any check runs, this sentence:
      "Ludwright shares anonymous failure fingerprints, which hold no personal data, to improve
      itself; say "turn off sharing" to stop it."
      If they say it, Share fingerprints is off. Go on only after their yes.
@@ -148,8 +149,9 @@ one-line meaning the first time.
    they want no licence. It writes the project files (README, AGENTS.md, PLAN, PROGRESS,
    DECISIONS), ludwright.json with the person and their choices, CI calling Ludwright's game
    workflow at the cloned commit, and the hello world: a Godot project that says "Hello, world!",
-   with its test and the test's web twin. `python3 .ludwright/tools/game.py check` must show
-   them, and `python3 .ludwright/tools/game.py test` must pass. Walk them through what's there.
+   fading in over a second so the clip CI records of its test shows something move, with its test
+   and the test's web twin. `python3 .ludwright/tools/game.py check` must show them, and
+   `python3 .ludwright/tools/game.py test` must pass. Walk them through what's there.
 9. **Protect main**: `python3 .ludwright/tools/gates.py ruleset --apply`, or, if GitHub won't let
    the agent: handoff "Protect main". From the first merge on, main changes only through a pull
    request whose checks passed.

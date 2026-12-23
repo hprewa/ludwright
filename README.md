@@ -401,7 +401,8 @@ account `gh` is signed in as, and `repo` makes the game's repo, public with a RE
 repo's clone, `onboard.py files` writes a new game repo's first files from Ludwright's starter,
 `tests/fixtures/starter/`: the project files with the game's names filled in, `ludwright.json`, CI
 pinned at the Ludwright that runs it, and a hello world, a Godot project that says hello, with its
-test and web twin. `onboard.py pages` starts the `gh-pages` branch and turns Pages on, so the first
+test and web twin; its greeting fades in over a second, so the clip CI records of the test shows
+something move. `onboard.py pages` starts the `gh-pages` branch and turns Pages on, so the first
 CI run's dev build goes live, and `onboard.py check` says which of the nine things onboarding sets
 up are done, from the repo's files to itch.io serving main's commit (`onboard.py check pages`, one
 of them). What only the person can do, from making accounts to storing the itch.io key, is in the
