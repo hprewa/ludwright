@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__: scenery preview</title>
+<style>
+body{margin:0;background:#14161c;color:#e8e6e1;font:15px/1.45 system-ui,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:14px}
+h1{font-size:19px;margin:4px 0}
+p{margin:4px 0 10px;color:#aab}
+canvas{width:100%;border-radius:8px;display:block;touch-action:none;background:#14161c}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{background:#2a2f3a;color:#eee;border:1px solid #444;border-radius:8px;padding:12px 16px;font-size:16px;flex:1;touch-action:none;user-select:none;-webkit-user-select:none}
+label{display:flex;align-items:center;gap:8px;font-size:14px;color:#bbc;flex:1;min-width:200px}
+input[type=range]{flex:1}
+</style></head><body><div class="wrap">
+<h1>__TITLE__: scenery preview</h1>
+<p>Arrows or A/D to run, Space or W to jump; on a phone, the buttons. Every card and prop moves at the speed of its distance; the sliders change haze, fog and the hero's light rim.</p>
+<canvas id="c"></canvas>
+<div class="row"><button id="bl">◀ Run</button><button id="bj">Jump</button><button id="br">Run ▶</button></div>
+<div class="row"><label>Haze <input id="haze" type="range" min="0" max="0.9" step="0.01"></label><label>Fog <input id="fog" type="range" min="0" max="0.8" step="0.01"></label><label>Light rim <input id="rim" type="range" min="0" max="1" step="0.01"></label></div>
+<div class="row"><label><input id="dbg" type="checkbox"> Show each card's speed</label></div>
+</div>
+<script>
+const S=__SCENE__;
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+cv.width=S.view.width;cv.height=S.view.height;
+const W=cv.width,H=cv.height,G=S.ground,H0=S.horizon,LW=S.level_width,HC=S.haze.colour;
+const sOf=y=>Math.max(.03,(y-H0)/(G-H0));
+let hazeK=S.haze.per_depth;const A=S.atmosphere||{};let fogA=(A.fog&&A.fog.alpha!=null)?A.fog.alpha:.3,rimA=A.rim!=null?A.rim:.9;
+const hazeOf=s=>Math.max(0,Math.min(S.haze.max,(1-s)*hazeK));
+const load=src=>{const i=new Image();i.src=src;return i};
+const cards=S.cards.map(c=>Object.assign({},c,{imgs:c.frames.map(load),hz:null}));
+const props=S.props.map((p,i)=>Object.assign({},p,{imgs:p.frames.map(load),hz:null,ph:i*1.7}));
+const hero={idle:S.hero.idle.map(f=>({im:load(f.src),ax:f.ax,ay:f.ay})),run:S.hero.run.map(f=>({im:load(f.src),ax:f.ax,ay:f.ay}))};
+const HS=S.hero.height/S.hero.native;const lc=document.createElement('canvas'),lx=lc.getContext('2d');
+// hazed copies of every card and prop, rebuilt when the haze slider moves
+function hazed(img,k){const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.drawImage(img,0,0);if(k>0){x.globalCompositeOperation='source-atop';x.fillStyle=`rgba(${HC[0]},${HC[1]},${HC[2]},${k})`;x.fillRect(0,0,c.width,c.height)}return c}
+function rebuild(){for(const c of cards){if(c.flat)continue;const k=(c.id==='sky'||c.haze===false)?0:hazeOf(c.speed);c.hz=c.imgs.map(i=>hazed(i,k))}
+ for(const p of props){p.hz=p.front?p.imgs:p.imgs.map(i=>hazed(i,hazeOf(p.speed)))}}
+// draw a card tiled sideways at one speed; tiles overlap by a pixel so no seam shows. Positions
+// stay fractional: rounding to whole pixels makes slow cards move in steps and props shimmer
+// against the card they stand on
+function tiled(img,sy,sh,dy,speed,camX,dh){const T=img.width||img.naturalWidth,off=-camX*speed;let x=((off%T)+T)%T-T;for(;x<W;x+=T)g.drawImage(img,0,sy,T,sh,x,dy,T+1,dh||sh)}
+// state. The camera eases after the hero and leads where he is running; the lead eases too, so a
+// turn glides instead of whipping the view round
+let x=S.hero.start,y=G,vx=0,vy=0,face=1,camX=Math.max(0,Math.min(LW-W,x-W/2)),lead=0,t=0,state='idle';
+const keys={};let bl=false,br=false,bj=false;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowleft','arrowright','arrowup'].includes(e.key.toLowerCase()))e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+const hold=(id,set)=>{const b=document.getElementById(id);const on=e=>{e.preventDefault();set(true)},off=e=>{e.preventDefault();set(false)};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)};
+hold('bl',v=>bl=v);hold('br',v=>br=v);hold('bj',v=>bj=v);
+const L=()=>keys['arrowleft']||keys['a']||bl,R=()=>keys['arrowright']||keys['d']||br,J=()=>keys[' ']||keys['w']||keys['arrowup']||bj;
+const hz=document.getElementById('haze'),fg=document.getElementById('fog'),rm=document.getElementById('rim'),dbg=document.getElementById('dbg');
+hz.value=hazeK;fg.value=fogA;rm.value=rimA;
+let rb=null;hz.oninput=()=>{hazeK=+hz.value;clearTimeout(rb);rb=setTimeout(rebuild,60)};fg.oninput=()=>fogA=+fg.value;rm.oninput=()=>rimA=+rm.value;
+const pollen=Array.from({length:A.pollen||0},()=>({x:Math.random()*2400,y:H0+Math.random()*(H-H0),s:.35+Math.random()*1.1,p:Math.random()*6}));
+function drawPollen(front){g.fillStyle='#fff6d0';for(const p of pollen){if((p.s>1)!==front)continue;const sx=((p.x-camX*p.s+Math.sin(t*.4+p.p)*20)%(W+100)+W+100)%(W+100)-50,sy=p.y+Math.sin(t*.9+p.p)*8;g.globalAlpha=.3+.35*Math.sin(t*1.3+p.p*2);g.beginPath();g.arc(sx,sy,1.2*p.s+.4,0,7);g.fill()}g.globalAlpha=1}
+function frameOf(p){const n=p.imgs.length;if(n<2)return 0;const c=Math.floor((t*4+p.ph)%(2*n-2));return c<n?c:2*n-2-c}
+function drawProp(p){const i=frameOf(p),im=(p.hz||p.imgs)[i];if(!im)return;const sx=p.x-camX*p.speed;if(sx+p.w<-20||sx-p.w>W+20)return;g.drawImage(im,sx-p.w/2,p.base-p.ay,p.w,p.h)}
+function groundAt(px,py){let gy=G;for(const p of props){if(!p.walk||p.front||p.speed!==1)continue;const top=p.base-p.h*p.walk;if(px>p.x-p.w*.42&&px<p.x+p.w*.42&&py<=top+2)gy=Math.min(gy,top)}return gy}
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;t+=dt;
+ const gy=groundAt(x,y),onG=y>=gy-.5,dir=(R()?1:0)-(L()?1:0);vx+=(dir*300-vx)*Math.min(1,dt*12);if(dir)face=dir;
+ if(J()&&onG)vy=-640;vy+=1700*dt;y+=vy*dt;x+=vx*dt;const g2=groundAt(x,y-vy*dt);if(y>=g2){y=g2;vy=0}
+ x=Math.max(30,Math.min(LW-30,x));
+ lead+=(Math.max(-1,Math.min(1,vx/300))*W*.145-lead)*Math.min(1,dt*1.2);
+ camX+=(Math.max(0,Math.min(LW-W,x-W/2+lead))-camX)*Math.min(1,dt*4);
+ state=!onG||vy<0?'air':Math.abs(vx)>30?'run':'idle';
+ g.fillStyle=S.base_colour;g.fillRect(0,0,W,H);
+ for(const c of cards){
+  if(c.flat){const im=c.imgs[Math.floor(t*c.fps)%c.imgs.length];if(im.complete)for(let r=0;r<c.h;r+=2){const s=sOf(c.top+r+1);tiled(im,r,2,c.top+r,s,camX,2.5);const k=hazeOf(s);if(k>0){g.fillStyle=`rgba(${HC[0]},${HC[1]},${HC[2]},${k})`;g.fillRect(0,c.top+r,W,2)}}}
+  else{const im=(c.hz||[])[0];if(im){if(c.feather){const f=c.feather;for(let k=0;k<f;k+=2){g.globalAlpha=(k+2)/(f+2);tiled(im,k,2,c.top+k,c.speed,camX)}g.globalAlpha=1;tiled(im,f,c.h-f,c.top+f,c.speed,camX)}else tiled(im,0,c.h,c.top,c.speed,camX)}}
+  for(const p of props)if(!p.front&&p.on===c.id)drawProp(p);
+  if(A.fog&&A.fog.after===c.id&&fogA>0){const[y0,y1]=A.fog.y;const gr=g.createLinearGradient(0,y0,0,y1);gr.addColorStop(0,'rgba(245,232,200,0)');gr.addColorStop(.55,`rgba(245,232,200,${fogA+.05*Math.sin(t*.7)})`);gr.addColorStop(1,'rgba(245,232,200,0)');g.fillStyle=gr;g.fillRect(0,y0,W,y1-y0)}
+  if(dbg.checked){const txt=`${c.id}: ${c.flat?'flat, speed by row':'speed '+c.speed.toFixed(2)}`;g.font='12px system-ui';const ly=c.top<2?2+20*cards.filter(o=>o.top<2).indexOf(c):c.top+2;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(4,ly,g.measureText(txt).width+10,18);g.fillStyle='#fff';g.fillText(txt,9,ly+13)}
+ }
+ drawPollen(false);
+ // hero, with a soft light rim
+ const set=state==='run'?hero.run:hero.idle,f=set[Math.floor(t*(state==='run'?12:6))%set.length];
+ if(f&&f.im.complete){let src=f.im;
+  if(S.light){// the hero in the scene's light: a multiply, masked back to his shape
+   const w=f.im.naturalWidth,h=f.im.naturalHeight;if(lc.width!==w||lc.height!==h){lc.width=w;lc.height=h}
+   lx.globalCompositeOperation='source-over';lx.clearRect(0,0,w,h);lx.drawImage(f.im,0,0);
+   lx.globalCompositeOperation='multiply';const L=S.light.colour,k=S.light.amount;lx.fillStyle=`rgb(${Math.round(255-(255-L[0])*k)},${Math.round(255-(255-L[1])*k)},${Math.round(255-(255-L[2])*k)})`;lx.fillRect(0,0,w,h);
+   lx.globalCompositeOperation='destination-in';lx.drawImage(f.im,0,0);src=lc}
+  g.save();g.translate(x-camX,y);g.scale(face*HS,HS);if(rimA>0){g.shadowColor=`rgba(255,246,215,${rimA})`;g.shadowBlur=10/HS}g.drawImage(src,-f.ax,-f.ay);g.restore()}
+ for(const p of props)if(p.front)drawProp(p);
+ drawPollen(true);
+ // light shafts sit in the world at a depth (speed .5 unless the scene gives one), not on the screen
+ if(A.shafts){g.save();g.globalCompositeOperation='lighter';for(const[sx0,w,sp]of A.shafts){const x0=sx0-camX*(sp==null?.5:sp);if(x0+w+160<0||x0>W)continue;const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'rgba(255,240,200,.10)');gr.addColorStop(1,'rgba(255,240,200,0)');g.fillStyle=gr;g.beginPath();g.moveTo(x0,0);g.lineTo(x0+w,0);g.lineTo(x0+w+160,H);g.lineTo(x0+160,H);g.fill()}g.restore()}
+ requestAnimationFrame(frame)}
+const all=[...cards.flatMap(c=>c.imgs),...props.flatMap(p=>p.imgs),...hero.idle.map(f=>f.im),...hero.run.map(f=>f.im)];
+Promise.all(all.map(i=>i.decode().catch(()=>{}))).then(()=>{rebuild();requestAnimationFrame(frame)});
+</script></body></html>

@@ -1,9 +1,12 @@
 # AI animation spike, 2026-12-22
 
+Corrected 2026-12-22 (6.5c): the clips came from Gemini Omni Flash 1.2, not Veo.
+
 Can AI alone animate a Hollow Knight-style 2D character and boss? Tested on Kris (the hero) and
 Bakasura (a crane demon, the demo's boss), with Gemini's image model (Nano Banana) for key poses
-and Veo in Google Flow for the in-betweens. Scripts did everything after generation. The test
-page was a playable canvas: Kris running, jumping and attacking, and a Bakasura boss fight.
+and Gemini Omni Flash 1.2 in Google Flow (Flow's video model on the day) for the in-betweens.
+Scripts did everything after generation. The test page was a playable canvas: Kris running,
+jumping and attacking, and a Bakasura boss fight.
 
 ## What was found
 
@@ -15,9 +18,9 @@ page was a playable canvas: Kris running, jumping and attacking, and a Bakasura 
 | Spin, a turnaround prompt (4 angles, one image) | Back view right first time; heights within 3 px; flute in the right hand throughout |
 | Bakasura, reference sheet then 8 poses | Same beak, palette and anklets in all 8; feet planted; the hurt pose came out about 85% size |
 | A glowing pose (freed) | The glow blended into the magenta and came out pink until the cut took the magenta out |
-| Veo, portrait 9:16 clips | Wing tips and beak cut off at the frame's edge in most moving frames: unusable |
-| Veo, 16:9 clips from key frames made by script | Smooth wind-up, lunge, impact and recovery; feet planted within 5 px; colours steady over 192 frames |
-| Veo, Kris's spin (start and end pose only) | Turned through his back and round; face held after the turn; the flute stayed in one hand; 14 usable frames |
+| Video model, portrait 9:16 clips | Wing tips and beak cut off at the frame's edge in most moving frames: unusable |
+| Video model, 16:9 clips from key frames made by script | Smooth wind-up, lunge, impact and recovery; feet planted within 5 px; colours steady over 192 frames |
+| Video model, Kris's spin (start and end pose only) | Turned through his back and round; face held after the turn; the flute stayed in one hand; 14 usable frames |
 | Clips from different key frames | Each clip framed the character at its own size (up to 14% apart); matched at the pose they share |
 | Background shade | Drifted in every clip and between clips; keyed per frame from the border's own colour |
 
