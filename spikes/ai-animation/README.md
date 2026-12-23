@@ -111,3 +111,13 @@ impact frame, not at the move's start.
 Hit-stop (0.06 s on a hit, 0.1 s on a heavy impact, 0.35 s on the boss's defeat), screen shake,
 knockback, dust where feet land and beaks strike, a slash arc on the hero's swing, and a sound
 for each. All code, no art.
+
+## The run test (23 December)
+
+The next day the method went from single moves to a hero who moves like Ori: a run loop at 24
+frames a second, a start, quick and full stops and turns that hand over without a jump, and
+standing that breathes, all from Nano Banana poses and Omni Flash clips, played in a move lab
+with sliders. The person picked 24 fps over a 12 fps stand-in, and found that a stop or turn
+that throws the arms forward every time breaks the flow, so quick ones became the default.
+What it taught is in `LESSONS.md`, written for the agent to read before animating; the test's
+scripts and numbers are in `movetest/`.

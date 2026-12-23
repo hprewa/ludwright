@@ -19,9 +19,9 @@ whose licence doesn't let it be published: those stay links.
 
 ## See it work
 
-There is no planted run: the demo has no style guide. Kris's game, the next step, makes the first
-one in a real game repo, and its runs will show the mood board. To watch the check catch a mistake,
-in a game repo with a style guide, put `255 0 255	key` in `style/palette.gpl` and run
+There is no planted run: the demo has no style guide. The next game made with Ludwright makes the
+first one in a real game repo, and its runs will show the mood board. To watch the check catch a
+mistake, in a game repo with a style guide, put `255 0 255	key` in `style/palette.gpl` and run
 `python3 .ludwright/tools/stages.py style-guide`: it fails with "the key colour". Ludwright's own
 tests plant 27 such mistakes.
 

@@ -97,10 +97,10 @@ public.
      its author when it's someone else's. Every hex code in the guide must be in the palette file.
    - **Character height:** the hero standing, in the game's pixels, like "170 px": the player's
      size in design.md's world. Other characters are given against it, such as "the boss is 2.5
-     times Kris's height". When design.md's player is another size, say so: one of them changes,
-     the brief in a step of its own. When the world holds real things, add the hero's real
-     height, like "about 110 cm, a five-year-old": the scenery skill sizes every prop and layer
-     against it.
+     times the hero's height". When design.md's player is another size, say so: one of them
+     changes, the brief in a step of its own. When the world holds real things, add the hero's
+     real height, like "about 110 cm, a five-year-old": the scenery skill sizes every prop and
+     layer against it.
    - **Outline:** its width in pixels, its colour from the palette, and what has none, such as
      effects and far backgrounds.
    - **References:** 5 to 10 rows: the reference; where it is, a file in `style/references/` in
