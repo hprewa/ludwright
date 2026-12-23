@@ -7,7 +7,7 @@ does the rest.
 
 The depth model. The camera looks sideways at the scene. A screen row y between the horizon
 row H and the ground row G is a distance; its scroll speed is s(y) = (y - H) / (G - H), so the
-ground Kris walks on scrolls at 1, the horizon at 0, and foreground nearer than the play plane
+ground the hero walks on scrolls at 1, the horizon at 0, and foreground nearer than the play plane
 faster than 1. The rules the spike found:
 
   1. A card is at one distance and moves as one piece. Anything standing up (a tree, a hut, a
