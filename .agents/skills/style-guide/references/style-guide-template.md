@@ -19,7 +19,8 @@ guide must be in it. -->
 ## Character height
 
 <!-- The hero's height, standing, in the game's pixels, like "170 px": the player's size in
-design.md's The world. Every other character and piece is given against it. -->
+design.md's The world. Every other character and piece is given against it. When the world holds
+real things, add the hero's real height in centimetres, which scenery sizes everything against. -->
 
 ## Outline
 

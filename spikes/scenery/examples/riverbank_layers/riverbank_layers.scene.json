@@ -57,7 +57,11 @@
    "stands_at": 218,
    "tile_blend": 60,
    "solid_bottom_at": 219,
-   "top": 0
+   "top": 0,
+   "known": {
+    "object": "cow",
+    "px": 95
+   }
   },
   {
    "id": "water",
@@ -212,5 +216,11 @@
   ],
   "rim": 0.9
  },
- "palette_from": "layers/painting.jpg"
+ "palette_from": "layers/painting.jpg",
+ "real": {
+  "hero_cm": 110,
+  "as": {
+   "tree": "kadamba tree"
+  }
+ }
 }

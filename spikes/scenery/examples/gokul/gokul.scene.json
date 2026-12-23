@@ -58,7 +58,11 @@
    "image": "layers/huts.png",
    "scale": 0.6,
    "top": -216,
-   "stands_at": 336
+   "stands_at": 336,
+   "known": {
+    "object": "door",
+    "px": 215
+   }
   },
   {
    "id": "lane",
@@ -177,5 +181,11 @@
    112
   ],
   "amount": 0.5
+ },
+ "real": {
+  "hero_cm": 110,
+  "as": {
+   "tree": "banyan tree"
+  }
  }
 }

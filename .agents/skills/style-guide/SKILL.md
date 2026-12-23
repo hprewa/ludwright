@@ -48,7 +48,8 @@ The person may be a teenager making a first game. Unless `ludwright.json` has
   made on different days look like one game.
 - The character's height: the hero's size on screen, in pixels. The grey box the game is built
   and tested with has the same size, so when the art replaces it, what looks like a hit is still
-  a hit.
+  a hit. When the world holds real things, such as pots, doors and trees, it also says how tall
+  the hero really is, so everything else can be drawn to the right size beside him.
 - References: pictures that show what they mean, each with the one thing to take from it. The
   repo is public, so a picture goes in it only when they made it or its licence lets anyone share
   it; anything else stays a link, which copies nothing.
@@ -73,7 +74,9 @@ public.
    2. Games, films or pictures whose look they like, and what about each.
    3. The colours: the mood, the time of day, or a palette they like on Lospec
       (https://lospec.com/palette-list).
-   4. The hero's height on screen: the usual is the player's size in design.md's world.
+   4. The hero's height on screen, and how tall he is in real life when the world holds real
+      things: the usual is the player's size in design.md's world, and a real height that fits
+      who the hero is.
    5. Outlines: a dark outline, a coloured one, or none.
    6. Pictures of their own to use, drawn or made with an AI tool.
 
@@ -95,7 +98,9 @@ public.
    - **Character height:** the hero standing, in the game's pixels, like "170 px": the player's
      size in design.md's world. Other characters are given against it, such as "the boss is 2.5
      times Kris's height". When design.md's player is another size, say so: one of them changes,
-     the brief in a step of its own.
+     the brief in a step of its own. When the world holds real things, add the hero's real
+     height, like "about 110 cm, a five-year-old": the scenery skill sizes every prop and layer
+     against it.
    - **Outline:** its width in pixels, its colour from the palette, and what has none, such as
      effects and far backgrounds.
    - **References:** 5 to 10 rows: the reference; where it is, a file in `style/references/` in

@@ -19,7 +19,8 @@ Ten colours, picked for a calm day on a river: the water #2E6F95, #4A9CC9 and #A
 ## Character height
 
 The cat is 40 px tall, sitting, the same as its grey square in design.md's world. The boat is 14
-times as long as the cat, and a fish is half its height.
+times as long as the cat, and a fish is half its height. In real life the cat sits about 25 cm
+tall, which the scenery is sized against.
 
 ## Outline
 
