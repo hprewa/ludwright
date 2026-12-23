@@ -98,7 +98,12 @@ real name, a school, an address or anything else personal: the repo and its buil
      place, and a "- Camera:" line, "fixed" when everything fits on the screen, or what the view
      follows and how far ahead it looks. A mechanic needs its space: a jump needs ground, a
      dodge needs something coming. Sizes here are the ones the game uses for touching: what
-     looks like a hit is a hit.
+     looks like a hit is a hit. When the world holds real things, such as people, animals,
+     pots or doors, size each against the hero by its real height (SPEC.md, "Sizes follow the
+     real world"): beside a five-year-old hero, another child that age is about as tall, a
+     clay pot about a third as tall and a door 1.6 times as tall. Guess the hero's real height
+     from the idea when it doesn't say; the style guide writes it down next and checks every
+     size against it.
    - **Published state:** a `screen` row with every screen, and a `progress.` value for
      everything a test must see change or must know to play: positions, scores, lives, where
      the next thing will land. Give each its unit and where it starts.

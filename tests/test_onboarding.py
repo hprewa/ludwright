@@ -242,6 +242,23 @@ class StarterTest(unittest.TestCase):
         self.assertEqual(ci.returncode, 0, ci.stdout)
         self.assertIn("No design.md: the brief check (stage 1) is skipped.", ci.stdout)
 
+    def test_the_hello_worlds_clip_shows_its_greeting_fade_in(self):
+        # Needs Godot, Xvfb, Mesa and ffmpeg, as tests/test_clip.py does. A game's CI records a clip of each
+        # test and fails one where nothing changes, so the hello world's greeting fades in, and its test
+        # waits a second, until it's all there. Kris's run (6.6) found the still one failing every new
+        # game's first pull request.
+        o = Onboarding(self)
+        o.files()
+        environ = {k: v for k, v in o.env.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+        out = subprocess.run([sys.executable, ".ludwright/tools/clip.py", "record"], cwd=o.repo, env=environ,
+                             capture_output=True, text=True, timeout=600)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Clips: 1 of 1 recorded, 0 problems.", out.stdout)
+        (clip,) = json.loads((o.repo / "clips" / "clips.json").read_text())
+        self.assertEqual((clip["test"], clip["test_exit"], clip["problems"]), ("tests/hello_test.gd", 0, []))
+        self.assertGreaterEqual(clip["frames"], 60)  # a second of fade
+        self.assertGreater(clip["different_frames"], 30)
+
     def test_stage_2_starts_from_the_hello_world(self):
         # Needs Godot. Stage 2 takes the hello test out, and the brief's tests fail on the hello world as
         # they should: at a checkpoint, the mechanic not being there.
