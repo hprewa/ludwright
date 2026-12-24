@@ -79,7 +79,8 @@ Use plain words, and give any game-making word a one-line meaning the first time
    - **Its input** is the controls Controls lists, by name: `press("move_left")` holds the key
      the game publishes for it, and `release("move_left")` lets go. A mechanic that names a
      control is tested by pressing it, by name, and every press must change some published value
-     within 30 frames.
+     within 30 frames. A control the brief says is held before it acts gets the brief's time and a
+     little room, never more: `press("flute", 120)` for one held for 1.5 s (90 frames).
    - **Steering.** A test that must play (chase a fish, dodge one) steers inside its check, which
      runs every frame. Steering that several tests share goes in a file they extend, as the
      example's `cat.gd` does.

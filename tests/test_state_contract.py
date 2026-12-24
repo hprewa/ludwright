@@ -94,5 +94,26 @@ class StateContractTest(unittest.TestCase):
                 self.assertIn(reason, lines[0])
 
 
+    def test_a_press_may_say_how_long_it_takes_to_show(self):
+        # A control the player holds, like Kris's flute, acts after a while: its test gives the press
+        # that long, and a game that ignores it still fails, once that time is up.
+        game = self.tmp / "ignores"
+        shutil.copytree(self.game, game, ignore=shutil.ignore_patterns(".godot"))
+        main = game / "main.gd"
+        main.write_text(main.read_text().replace('Input.is_action_pressed("move_right")', "false"))
+        slow = self.test.with_name("slow_test.gd")
+        slow.write_text(self.test.read_text().replace('press("move_right")', 'press("move_right", 90)')
+                        .replace("progress.x > 0, 60,", "progress.x > 0, 200,"))
+        record = run_test(slow, game, timeout=60, logs_dir=self.tmp / "logs")
+        self.assertEqual(record["failed_checkpoint"], "PROGRESS")
+        log = Path(record["log"])
+        log = log if log.is_absolute() else Path.cwd() / log
+        failed = [ln for ln in log.read_text().splitlines() if ln.startswith("CHECKPOINT_FAILED PROGRESS ")]
+        self.assertEqual(len(failed), 1)
+        self.assertIn(NO_EFFECT + " within 90 frames", failed[0])
+        record = self.run_demo(game)  # the default stays 30 frames
+        failed = [ln for ln in Path(record["log"]).read_text().splitlines() if ln.startswith("CHECKPOINT_FAILED ")]
+        self.assertIn(NO_EFFECT + " within 30 frames", failed[0])
+
 if __name__ == "__main__":
     unittest.main()
