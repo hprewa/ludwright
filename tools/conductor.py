@@ -127,6 +127,20 @@ def evaluator_url(repo, run_id):
     return f"https://{owner.lower()}.github.io/{name}/evaluator/#run={run_id}"
 
 
+def dev_links(repo, branch, game, run_id, private):
+    """The card's dev build and this run in the evaluator, as (dev, evaluator, why there's none): GitHub
+    Pages, from a public repo; a private repo's restricted itch.io page (ludwright.json's "dev_itch"),
+    whose front page links both; or, from a private repo with no such page, neither, since Pages is public
+    whatever the repo's visibility (.github/workflows/game.yml)."""
+    if game["dev_page"]:
+        return (f"{game['dev_page']}, restricted: its front page links the dev build and this run in the evaluator",
+                None, None)
+    if private:
+        return None, None, ("the repo is private, and ludwright.json names no restricted itch.io page for its dev "
+                            "builds (dev_itch): the onboarding skill's handoff \"Keep the repo private\"")
+    return dev_url(repo, branch), evaluator_url(repo, run_id) if run_id else None, None
+
+
 def is_prod_job(name):
     """The prod job, also inside the game workflow, where GitHub names it 'game / prod'."""
     return name.split(" / ")[-1] == "prod"
@@ -144,13 +158,16 @@ def game_config():
         sys.exit(str(e))
 
 
-def handover(step, pr_url, dev, ci, lines, itch=None, evaluator=None, milestone=None):
+def handover(step, pr_url, dev, ci, lines, itch=None, evaluator=None, milestone=None, no_dev=None):
     """The message posted when a step is ready. `lines` are 'mark: text', mark one of MARKS.
-    `dev` is the dev link, None in a repo with no game; `itch` the prod page, if any;
-    `evaluator` the run's page in the evaluator, in a game repo."""
+    `dev` is the dev link, None in a repo with no game, or in a game repo whose dev builds aren't
+    published, which `no_dev` says why; `itch` the prod page, if any; `evaluator` the run's page in
+    the evaluator, in a game repo."""
     out = [f"**Step {step['id']}: {step['text']}**" if step["id"] else f"**{step['text']}**", ""]
     if dev:
         out.append(f"- Dev build: {dev}")
+    elif no_dev:
+        out.append(f"- Dev build: none: {no_dev}")
     if evaluator:
         out.append(f"- This run in the evaluator: {evaluator}")
     out.append(f"- Pull request: {pr_url}")
@@ -227,6 +244,11 @@ def this_repo():
         return repo_from_url(sh("git", "remote", "get-url", "origin"))
     except ValueError as e:
         sys.exit(str(e))
+
+
+def is_private(repo):
+    """Whether GitHub says the repo is private; not when gh can't say."""
+    return sh("gh", "api", f"repos/{repo}", "--jq", ".private", check=False) == "true"
 
 
 def open_pr(repo, branch):
@@ -312,10 +334,10 @@ def cmd_handover(args):
     run = latest_run(repo, branch)
     log = tests_log(repo, run) if game and run else ""
     lines = brief_lines(log) + args.line
-    print(handover(step, pr["html_url"] if pr else "none open", dev_url(repo, branch) if game else None,
-                   run_jobs(repo, run) if run else [], lines, itch=game["page"] if game else None,
-                   evaluator=evaluator_url(repo, run["id"]) if game and run else None,
-                   milestone=milestone_line(log)))
+    dev, evaluator, no_dev = dev_links(repo, branch, game, run["id"] if run else None,
+                                       private=not game["dev_page"] and is_private(repo)) if game else (None, None, None)
+    print(handover(step, pr["html_url"] if pr else "none open", dev, run_jobs(repo, run) if run else [], lines,
+                   itch=game["page"] if game else None, evaluator=evaluator, milestone=milestone_line(log), no_dev=no_dev))
 
 
 def cmd_prod(args):

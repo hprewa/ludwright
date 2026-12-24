@@ -123,8 +123,10 @@ one-line meaning the first time.
      clone from here on. If the agent can't make repos (a cloud agent):
      handoff "Make the game's repo", then start from its clone. It's public because GitHub Pages
      serves a free account's builds only from a public repo; say what that means: anyone can
-     read it, so it holds no secrets and no real names. A repo made private goes public by
-     handoff "Make the repo public".
+     read it, so it holds no secrets and no real names. Someone who wants their code and art
+     kept to themselves keeps the repo private instead, by handoff "Keep the repo private": it
+     takes GitHub Pro, and the dev builds go to a restricted itch.io page in place of Pages. A
+     repo made private without that goes public by handoff "Make the repo public".
 5. **Ludwright, and their name on commits.** From the repo's root:
    `git clone -q https://github.com/hprewa/ludwright .ludwright` (its latest main; the game pins
    that commit in step 1.1, and `.gitignore` keeps it out of the game's history). Then, in this
@@ -141,6 +143,11 @@ one-line meaning the first time.
    `gh-pages` branch, where CI publishes a dev build of every branch, and turns GitHub Pages on
    from it, so the first CI run finds Pages ready. If GitHub won't let the agent turn it on, it
    says so: handoff "Turn on GitHub Pages", then `onboard.py check` when they say it's done.
+   A private repo's dev builds never go there, since Pages is public whatever the repo's
+   visibility (`onboard.py pages` refuses): they go to the restricted itch.io page that
+   handoff "Keep the repo private" makes, whose address goes into ludwright.json as
+   `"dev_itch"` on the current step's branch. CI then puts each run there, the newest only,
+   with its dev build.
 8. **Step 1.1, the repo's first files**, on a branch of its own:
    `git checkout -b claude/part1-1-set-up-the-game` (the conductor's name for it; the conductor
    can't make this one, since PROGRESS.md isn't on main yet). Then
@@ -194,9 +201,9 @@ what to do, or the handoff that does it), or not checked, when GitHub didn't let
 2. the project files are there: README.md, AGENTS.md, CLAUDE.md, PLAN.md, PROGRESS.md,
    DECISIONS.md and .gitignore
 3. CI calls Ludwright's game workflow at a pinned commit, and passes it the BUTLER_API_KEY secret
-4. the repo is public
+4. the repo is public, or private with ludwright.json naming its restricted itch.io dev page
 5. GitHub Pages serves the `gh-pages` branch; where the agent can't read the setting, main's dev
-   job having played its build there counts
+   job having played its build there counts. A private repo's Pages is off instead
 6. main's ruleset: pull requests only, no force-push or deletion, and the game's checks required
 7. ludwright.json names the itch.io page
 8. the BUTLER_API_KEY secret is stored; where the agent can't list secrets, prod having pushed

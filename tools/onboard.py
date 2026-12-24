@@ -312,6 +312,10 @@ PLACEHOLDER = """<!DOCTYPE html>
 
 def cmd_pages(args):
     repo = game_repo()
+    status, body = gh(f"repos/{repo}")
+    if status == 200 and body.get("private"):
+        fail(f"{repo} is private, and GitHub Pages would publish its dev builds to everyone, whatever the repo's "
+             f"visibility: {handoff('Keep the repo private')}, which sends them to a restricted itch.io page instead.")
     if git("ls-remote", "--heads", "origin", "gh-pages"):
         print("The gh-pages branch is there already.")
     else:
@@ -381,12 +385,16 @@ def ci_item():
     return "done", f"CI calls Ludwright's game workflow ({uses[1]}) at {uses[2][:7]}, with the BUTLER_API_KEY secret"
 
 
-def public_item(repo, status, body):
+def public_item(repo, status, body, config):
     if status != 200:
         return "not checked", f"the repo, {repo}: GitHub didn't answer ({why(status, body)})"
+    if body.get("private") and config and config["dev_page"]:
+        return "done", (f"the repo, {repo}, is private: its dev builds and runs go to the restricted itch.io page "
+                        f"{config['dev_page']}")
     if body.get("private"):
-        return "missing", (f"the repo, {repo}, is private: GitHub Pages needs it public on a free plan: "
-                           f"{handoff('Make the repo public')}")
+        return "missing", (f"the repo, {repo}, is private, and {CONFIG} names no restricted itch.io page for its dev "
+                           "builds (dev_itch), since GitHub Pages is public whatever the repo's visibility: "
+                           f"{handoff('Keep the repo private')}, or {handoff('Make the repo public')}")
     return "done", f"the repo, {repo}, is public"
 
 
@@ -410,8 +418,17 @@ def job(jobs, name):
     return next((j for j in jobs if j["name"].split(" / ")[-1] == name), None)
 
 
-def pages_item(repo, main, run, jobs):
+def pages_item(repo, main, run, jobs, private):
     status, body = gh(f"repos/{repo}/pages")
+    if private:
+        # Pages is public whatever the repo's visibility: a private repo's must stay off.
+        if status == 404:
+            return "done", "GitHub Pages is off, as a private repo's must be: it is public whatever the repo's visibility"
+        if status == 200:
+            return "missing", ("GitHub Pages is on, and it is public whatever the repo's visibility: turn it off, as "
+                               + handoff("Keep the repo private").removeprefix("hand it off, as "))
+        return "not checked", (f"GitHub Pages: GitHub didn't let this agent read the setting ({why(status, body)}); "
+                               "a private repo's must be off")
     if status == 404:
         return "missing", "GitHub Pages is off: python3 .ludwright/tools/onboard.py pages turns it on"
     if status != 200:
@@ -430,6 +447,9 @@ def pages_item(repo, main, run, jobs):
 
 def ruleset_item(repo, main):
     status, body = gh(f"repos/{repo}/rules/branches/{main}")
+    if status == 403 and "Upgrade to GitHub Pro" in str(body):
+        return "missing", (f"{main}'s ruleset: GitHub protects a private repo's branches only on a paid plan, such as "
+                           f"GitHub Pro: {handoff('Keep the repo private')}")
     if status != 200:
         return "not checked", f"{main}'s ruleset: GitHub didn't answer ({why(status, body)})"
     checks = required_checks(game=True)
@@ -505,8 +525,9 @@ def cmd_check(args):
     main = (body.get("default_branch") if status == 200 else None) or "main"
     run, jobs, problem = main_run(repo, main)
     prod_state, prod_text, served = prod_item(repo, main, config, run, jobs, problem)
-    every = dict(zip(ITEMS, [first, files_item(), ci_item(), public_item(repo, status, body),
-                             pages_item(repo, main, run, jobs), ruleset_item(repo, main), itch_item(config),
+    private = status == 200 and bool(body.get("private"))
+    every = dict(zip(ITEMS, [first, files_item(), ci_item(), public_item(repo, status, body, config),
+                             pages_item(repo, main, run, jobs, private), ruleset_item(repo, main), itch_item(config),
                              secret_item(repo, prod_state == "done"), (prod_state, prod_text)]))
     named = [item for item in ITEMS if item in args.items] if args.items else ITEMS
     items = [every[item] for item in named]

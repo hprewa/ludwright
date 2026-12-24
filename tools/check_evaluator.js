@@ -1,7 +1,8 @@
 // Play the evaluator page (tools/evaluator/index.html) as a person would, on a site that
 // tools/record_run.py wrote: find a run in the table, filter to it, open it, and check its
-// verdict, checkpoint timeline, highlighted errors, screenshots, clips, the style guide's mood
-// board, failure fingerprints, the reasons to turn a build down, and the note's issue link.
+// verdict, checkpoint timeline, highlighted errors, screenshots, clips, a dev build beside it,
+// the style guide's mood board, failure fingerprints, the reasons to turn a build down, and the
+// note's issue link.
 //   node tools/check_evaluator.js <evaluator url> <run id> <verdict> [screenshot.png]
 // Exit 0 when the page shows the run as recorded, 1 when it doesn't. Needs Playwright.
 const { chromium } = require("playwright");
@@ -62,6 +63,11 @@ async function main(url, id, verdict, screenshot) {
       if (!loaded) fail(`a clip doesn't load: ${await video.getAttribute("src")}`);
     }
     console.log(`clips: ${clips.length} shown, each loads`);
+    // A dev build beside the run, as on a private repo's dev page (record_run.py --dev-build), must be this run's.
+    if (run.dev_url && !/^https?:/.test(run.dev_url)) {
+      await page.getByText("(this run's build)").waitFor({ timeout: 5000 }).catch(() => fail(`the dev build at ${run.dev_url} isn't shown as this run's`));
+      console.log("dev build: this run's, beside it");
+    }
     // The mood board: a swatch for each colour of the palette, each reference, its link, and its picture.
     if (run.style) {
       const swatches = await page.locator(".swatch").count();

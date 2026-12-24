@@ -47,9 +47,17 @@ class RecordRunTest(unittest.TestCase):
         with (self.root / "results" / "results.jsonl").open("a") as f:
             f.write(json.dumps(line) + "\n")
 
-    def record(self, run_id, **kw):
+    def record(self, run_id, build=None, **kw):
         return record(self.site, meta(run_id, **kw), self.root / "results", self.root / "web", clips=self.root / "clips",
-                      game=self.root)
+                      game=self.root, build=build)
+
+    def build(self, commit="a" * 7):
+        """A web build as tools/export_web.sh leaves it in build/web/."""
+        build = self.root / "build" / "web"
+        build.mkdir(parents=True)
+        (build / "index.html").write_text("<!DOCTYPE html><title>game</title>")
+        (build / "build.txt").write_text(f"branch main\ncommit {commit}\nbuilt 2026-12-20 10:00 UTC\n")
+        return build
 
     def style_guide(self, *rows):
         """The fixture game repo's style guide and palette, with `rows` (reference, file, licence) added as
@@ -226,6 +234,45 @@ class RecordRunTest(unittest.TestCase):
         (link,) = [r for r in self.record(17)["style"]["references"] if "file" in r]
         self.assertNotIn("image", link)
         self.assertFalse((self.site / "references").exists())
+
+    def test_a_private_repos_site_holds_the_run_its_dev_build_and_a_front_page(self):
+        # A private repo's dev page on itch.io holds the newest run only, its dev build beside it, and a
+        # front page that links both, since itch.io shows the page's index.html in a frame.
+        self.result("tests/game_test.gd", "PASS", PASS_LOG)
+        run = self.record(7, build=self.build())
+        self.assertEqual(run["dev_url"], "../dev/main/")  # from evaluator/, where the run's page is
+        self.assertEqual((self.site / "dev" / "main" / "build.txt").read_text().splitlines()[1], "commit aaaaaaa")
+        front = (self.site / "index.html").read_text()
+        for part in ('<a href="dev/main/">Play the dev build</a>', '<a href="evaluator/#run=7">This run in the evaluator</a>',
+                     "main, commit aaaaaaa: <strong>PASS</strong>", 'href="https://github.com/you/game/actions/runs/7" '
+                     'target="_blank"'):
+            self.assertIn(part, front)
+
+    def test_a_private_repos_site_with_no_dev_build_says_why(self):
+        self.result("tests/game_test.gd", "FAIL", FAIL_LOG, reason="COMPLETION not reached")
+        run = self.record(8, build=self.root / "build" / "web", jobs={**JOBS_OK, "dev": "skipped"})
+        self.assertEqual(run["dev_url"], "")
+        self.assertFalse((self.site / "dev").exists())
+        front = (self.site / "index.html").read_text()
+        self.assertIn("No dev build: the run's dev job didn't pass (skipped)", front)
+        self.assertNotIn("Play the dev build", front)
+        self.assertIn("<strong>FAIL</strong>: ", front)
+
+    def test_the_front_page_escapes_the_branch(self):
+        self.result("tests/game_test.gd", "PASS", PASS_LOG)
+        self.build()
+        run = record(self.site, {**meta(9), "branch": "claude/a<b>&c"}, self.root / "results", self.root / "web",
+                     clips=self.root / "clips", game=self.root, build=self.root / "build" / "web")
+        self.assertEqual(run["dev_url"], "../dev/claude-a-b--c/")
+        front = (self.site / "index.html").read_text()
+        self.assertIn("claude/a&lt;b&gt;&amp;c, commit", front)
+        self.assertIn('<a href="dev/claude-a-b--c/">', front)
+
+    def test_a_site_on_github_pages_gets_no_front_page_from_the_record(self):
+        # tools/deploy_pages.sh writes that one, listing each branch's dev build.
+        self.result("tests/game_test.gd", "PASS", PASS_LOG)
+        self.record(10)
+        self.assertFalse((self.site / "index.html").exists())
 
     def test_parse_jobs(self):
         self.assertEqual(parse_jobs("tests=success, web=failure,dev="),

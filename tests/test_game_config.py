@@ -61,6 +61,8 @@ class GameConfigTest(unittest.TestCase):
             "web_tests": ["tests/game_web.js"],
             "itch": "you/your-game",
             "page": "https://you.itch.io/your-game",
+            "dev_itch": "",
+            "dev_page": "",
             "pending": None,
             "person": None,
             "choices": None,
@@ -118,6 +120,22 @@ class GameConfigTest(unittest.TestCase):
         self.assertEqual(load(self.repo({**GOOD, "itch": "https://you.itch.io/your-game/"}))["page"],
                          "https://you.itch.io/your-game")
 
+    def test_a_private_repos_dev_page_is_optional_and_a_page_of_its_own(self):
+        # A private repo's dev builds and run pages go to a restricted itch.io page instead of GitHub Pages,
+        # which is public whatever the repo's visibility.
+        config = load(self.repo({**GOOD, "dev_itch": "https://you.itch.io/your-game-dev/"}))
+        self.assertEqual((config["dev_itch"], config["dev_page"]), ("you/your-game-dev", "https://you.itch.io/your-game-dev"))
+        self.assertEqual((config["itch"], config["page"]), ("you/your-game", "https://you.itch.io/your-game"))
+        config = load(self.repo())
+        self.assertEqual((config["dev_itch"], config["dev_page"]), ("", ""))
+        root = self.repo({**GOOD, "dev_itch": "https://you.itch.io/your-game-dev"})
+        for field, value in (("dev_itch", "you/your-game-dev"), ("dev_page", "https://you.itch.io/your-game-dev")):
+            got = subprocess.run([sys.executable, str(GAME_PY), "get", field], cwd=root, capture_output=True, text=True)
+            self.assertEqual(got.stdout, value + "\n", got.stderr)
+        shown = subprocess.run([sys.executable, str(GAME_PY), "check"], cwd=root, capture_output=True, text=True)
+        self.assertIn("  dev page   https://you.itch.io/your-game-dev, restricted: a private repo's dev builds and "
+                      "run pages", shown.stdout)
+
     def test_planted_mistakes_are_explained(self):
         cases = {
             "no ludwright.json": None,
@@ -136,6 +154,8 @@ class GameConfigTest(unittest.TestCase):
             "must be a .js file": {**GOOD, "web_tests": ["tests/game_test.gd"]},
             "the page's address": {**GOOD, "itch": "you/your-game"},
             "the page's address ": {**GOOD, "itch": "https://itch.io/your-game"},
+            "'dev_itch' must be the restricted page's address": {**GOOD, "dev_itch": "you/your-game-dev"},
+            "'dev_itch' must be a page of its own, not the prod page 'itch' names": {**GOOD, "dev_itch": GOOD["itch"]},
             "one line": {**GOOD, "tests": ["tests/game_test.gd\nx=1"]},
             "'pending' must be a list": {**GOOD, "pending": "tests/game_test.gd"},
             "in 'pending', tests/later_test.gd is not found": {**GOOD, "pending": ["tests/later_test.gd"]},
@@ -173,6 +193,8 @@ class GameConfigTest(unittest.TestCase):
             "web_tests": ["tests/game_web.js"],
             "itch": "",
             "page": "",
+            "dev_itch": "",
+            "dev_page": "",
             "pending": [],
             "person": None,
             "choices": None,
