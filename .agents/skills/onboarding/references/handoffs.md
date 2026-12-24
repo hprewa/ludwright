@@ -125,7 +125,10 @@ which also gives CI more minutes: a private repo's runs count against them, a pu
 
 The BUTLER_API_KEY secret already stored uploads to this page too. Once the agent has put the
 page's address in ludwright.json, as `"dev_itch"`, and CI has uploaded to it, handoff "Mark the
-upload as played in the browser", on `<game> dev`.
+upload as played in the browser", on `<game> dev`. On the same branch, the agent makes the repo's
+own files say it's private: README.md's and PROGRESS.md's links to GitHub Pages give way to the dev
+page's address, AGENTS.md's Hosting says where the runs go, DECISIONS.md gets a line for the
+choice, its earlier lines staying as they were, and no other file still calls the repo public.
 
 **You should see:** "Private" beside the repo's name, Pro on GitHub's billing page, no "Your site is
 live" on the Pages settings, and the page at https://<you>.itch.io/<repo>-dev, asking anyone else
@@ -241,7 +244,7 @@ set a minimum age: if you're under it, see "Ask a parent or guardian".
 
 **Why:** CI uploads the game with butler, itch.io's upload tool, which needs a key to your
 itch.io account. The key goes from itch.io straight into the repo's GitHub secrets, where only CI
-can use it: never into chat, a file or a commit, since the repo is public.
+can use it: never into chat, a file or a commit, where anyone who can read the repo would see it.
 
 **Steps:**
 1. Open https://itch.io/user/settings/api-keys, click "Generate new API key", and copy it.

@@ -55,7 +55,7 @@ TOKEN = re.compile(r"\{\{([A-Z0-9]+)\}\}")
 NAME = re.compile(r'^[^"\\\x00-\x1f\x7f]{1,60}$')
 LICENCES = {"MIT": "MIT: see LICENSE.",
             "none": "All rights reserved: {person} hasn't chosen a licence for {name}, so its code and art are "
-                    "theirs alone, though anyone can read them here."}
+                    "theirs alone: reading them here gives no right to use them."}
 PROJECT_FILES = ("README.md", "AGENTS.md", "CLAUDE.md", "PLAN.md", "PROGRESS.md", "DECISIONS.md", ".gitignore")
 CI_FILE = ".github/workflows/ludwright.yml"
 USES = re.compile(r"^[ \t]*uses:[ \t]*([\w.-]+/[\w.-]+)/\.github/workflows/game\.yml@([0-9a-f]{40})[ \t]*$", re.M)
@@ -221,11 +221,13 @@ def cmd_repo(args):
         made = True
     elif status != 200:
         fail(f"GitHub didn't show the repo {repo} ({why(status, body)})")
-    if body.get("private"):
-        fail(f"the repo {repo} is private: GitHub Pages needs it public on a free plan: "
-             f"{handoff('Make the repo public')}")
-    print(f"{'Made' if made else 'Found'} the repo {repo}, public: https://github.com/{repo}. Next: gh repo clone "
-          f"{repo}, and work in the clone from here on.")
+    private = body.get("private")
+    print(f"{'Made' if made else 'Found'} the repo {repo}, {'private' if private else 'public'}: "
+          f"https://github.com/{repo}." + (
+              " Kept private, it takes GitHub Pro, and its dev builds go to a restricted itch.io page, since GitHub "
+              f"Pages is public whatever the repo's visibility: {handoff('Keep the repo private')}. Or, to make it "
+              f"public: {handoff('Make the repo public')}." if private else "")
+          + f" Next: gh repo clone {repo}, and work in the clone from here on.")
     return 0
 
 

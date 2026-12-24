@@ -359,9 +359,13 @@ class BeforeTheRepoTest(unittest.TestCase):
         self.assertIn("Found the repo pixelfox/moon-garden, public", out.stdout)
         o.answer({"GET repos/pixelfox/moon-garden": {"status": 200, "body": {"private": True}}})
         out = o.run("repo", "pixelfox/moon-garden", cwd=o.root)
-        self.assertEqual(out.returncode, 1, out.stdout)
-        self.assertIn("the repo pixelfox/moon-garden is private: GitHub Pages needs it public on a free plan: hand it "
-                      "off, as the onboarding skill's handoffs.md says (\"Make the repo public\")", out.stderr)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Found the repo pixelfox/moon-garden, private: https://github.com/pixelfox/moon-garden. Kept "
+                      "private, it takes GitHub Pro, and its dev builds go to a restricted itch.io page, since GitHub "
+                      "Pages is public whatever the repo's visibility: hand it off, as the onboarding skill's "
+                      "handoffs.md says (\"Keep the repo private\"). Or, to make it public: hand it off, as the "
+                      "onboarding skill's handoffs.md says (\"Make the repo public\"). Next: gh repo clone "
+                      "pixelfox/moon-garden, and work in the clone from here on.", out.stdout)
         o.answer({**user, "POST orgs/pixel-club/repos": {"status": 201, "body": {"private": False}}})
         out = o.run("repo", "pixel-club/moon-garden", cwd=o.root)
         self.assertIn("Made the repo pixel-club/moon-garden, public", out.stdout)
