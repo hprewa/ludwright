@@ -7,6 +7,7 @@ The mood board's data is the game's style guide, read as stages.py's check reads
 
 import hashlib
 import json
+import re
 import shutil
 import tempfile
 import unittest
@@ -237,13 +238,16 @@ class RecordRunTest(unittest.TestCase):
 
     def test_a_private_repos_site_holds_the_run_its_dev_build_and_a_front_page(self):
         # A private repo's dev page on itch.io holds the newest run only, its dev build beside it, and a
-        # front page that links both, since itch.io shows the page's index.html in a frame.
+        # front page that links both, since itch.io shows the page's index.html in a frame. Its links name
+        # index.html: itch.io's file server answers a folder with "Object not found", where GitHub Pages and
+        # a local server open the folder's index.html (Kris's first dev page, 2026-12-24).
         self.result("tests/game_test.gd", "PASS", PASS_LOG)
         run = self.record(7, build=self.build())
         self.assertEqual(run["dev_url"], "../dev/main/")  # from evaluator/, where the run's page is
         self.assertEqual((self.site / "dev" / "main" / "build.txt").read_text().splitlines()[1], "commit aaaaaaa")
         front = (self.site / "index.html").read_text()
-        for part in ('<a href="dev/main/">Play the dev build</a>', '<a href="evaluator/#run=7">This run in the evaluator</a>',
+        for part in ('<a href="dev/main/index.html">Play the dev build</a>',
+                     '<a href="evaluator/index.html#run=7">This run in the evaluator</a>',
                      "main, commit aaaaaaa: <strong>PASS</strong>", 'href="https://github.com/you/game/actions/runs/7" '
                      'target="_blank"'):
             self.assertIn(part, front)
@@ -266,7 +270,21 @@ class RecordRunTest(unittest.TestCase):
         self.assertEqual(run["dev_url"], "../dev/claude-a-b--c/")
         front = (self.site / "index.html").read_text()
         self.assertIn("claude/a&lt;b&gt;&amp;c, commit", front)
-        self.assertIn('<a href="dev/claude-a-b--c/">', front)
+        self.assertIn('<a href="dev/claude-a-b--c/index.html">', front)
+
+    def test_no_link_on_a_dev_page_ends_at_a_folder(self):
+        # itch.io's file server opens no folder's index.html, so every link the front page and the evaluator
+        # make within the site names its file (the evaluator joins "index.html" to a run's dev_url, a folder).
+        self.result("tests/game_test.gd", "PASS", PASS_LOG)
+        self.record(7, build=self.build())
+        front = (self.site / "index.html").read_text()
+        evaluator = (self.site / "evaluator" / "index.html").read_text()
+        links = re.findall(r'href="([^"]*)"', front) + re.findall(r'href: *"([^"]*)"', evaluator)
+        self.assertIn("../index.html", links)
+        for link in links:
+            if not link.startswith(("https://", "#")):
+                self.assertNotRegex(link.split("#")[0], r"(^|/)$", link)
+        self.assertIn('link(run.dev_url + "index.html", "Play the dev build")', evaluator)
 
     def test_a_site_on_github_pages_gets_no_front_page_from_the_record(self):
         # tools/deploy_pages.sh writes that one, listing each branch's dev build.

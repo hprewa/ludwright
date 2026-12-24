@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.conductor import (brief_lines, branch_name, milestone_line, dev_links, dev_url, handover, is_prod_job, next_step, parse_progress,
+from tools.conductor import (brief_lines, branch_name, main_dev_line, milestone_line, dev_links, dev_url, handover, is_prod_job, next_step, parse_progress,
                              update_step,
                              person_of, repo_from_url, waiting_on)
 
@@ -104,6 +104,18 @@ class ConductorTest(unittest.TestCase):
         self.assertEqual(card.splitlines()[-1], "Merging the pull request is your approval.")
         no_itch = handover(step, "https://pr/1", "https://dev/", [], ["built: a check"])
         self.assertEqual(no_itch.splitlines()[-1], "Play the dev build. Merging the pull request is your approval.")
+
+    def test_prod_names_mains_dev_build_where_it_went(self):
+        # A private repo's Pages link is dead (Kris's session, 2026-12-24); its restricted page holds the newest
+        # run of any branch.
+        self.assertEqual(main_dev_line("You/game", {"dev_page": None}, private=False),
+                         "Dev build of main: https://you.github.io/game/dev/main/")
+        self.assertEqual(main_dev_line("you/game", {"dev_page": "https://you.itch.io/game-dev"}, private=True),
+                         "Dev builds: https://you.itch.io/game-dev, restricted; it holds the newest run of any branch, "
+                         "main's until another branch's run replaces it")
+        line = main_dev_line("you/game", {"dev_page": None}, private=True)
+        self.assertTrue(line.startswith("Dev build of main: none, since the repo is private"), line)
+        self.assertNotIn("github.io", line)
 
     def test_the_dev_links_follow_where_the_run_went(self):
         game = {"dev_page": ""}
