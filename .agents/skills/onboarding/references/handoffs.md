@@ -97,6 +97,45 @@ anyone can read the code, so it holds no secrets and no real names.
 
 **Reply:** "public".
 
+## Keep the repo private
+
+**Why:** GitHub Pages, where CI publishes the dev builds and each run's page in the evaluator, is
+public whatever the repo's visibility, so a private repo's would show its code's work and its art
+to anyone. Instead, a second itch.io page, restricted to you and whoever has its password, holds
+the newest run: its dev build and its page in the evaluator, with the mood board. Every run stays
+in GitHub Actions. GitHub protects a private repo's main only on a paid plan, such as GitHub Pro,
+which also gives CI more minutes: a private repo's runs count against them, a public repo's don't.
+
+**Steps:**
+1. On GitHub, click your profile picture, then Settings, then "Billing & Licensing" (on older
+   accounts, "Billing and plans"). Next to your current plan, click Upgrade, then "Upgrade to Pro",
+   and pay monthly or yearly.
+2. Open https://github.com/<owner>/<repo>/settings. At the bottom, in the Danger Zone, click
+   "Change visibility", then "Change to private", and confirm the way GitHub asks. (Skip this if
+   the repo is private already.)
+3. Open https://github.com/<owner>/<repo>/settings/pages. If it says "Your site is live at", click
+   the menu beside it, then "Unpublish site".
+4. Open https://itch.io/game/new. Title: `<game> dev`. Project URL: `<repo>-dev`. Kind of project:
+   HTML. Leave Uploads empty: CI uploads each run.
+5. Embed options: viewport 1280 × 720, and tick "Mobile friendly", "Fullscreen button" and
+   "Enable scrollbars": the run's page is longer than the game.
+6. Visibility & access: Restricted, with a password. You need none on your own page; give it to
+   whoever should play the dev builds, and change it to shut them out again.
+7. Click "Save & view page".
+
+The BUTLER_API_KEY secret already stored uploads to this page too. Once the agent has put the
+page's address in ludwright.json, as `"dev_itch"`, and CI has uploaded to it, handoff "Mark the
+upload as played in the browser", on `<game> dev`. On the same branch, the agent makes the repo's
+own files say it's private: README.md's and PROGRESS.md's links to GitHub Pages give way to the dev
+page's address, AGENTS.md's Hosting says where the runs go, DECISIONS.md gets a line for the
+choice, its earlier lines staying as they were, and no other file still calls the repo public.
+
+**You should see:** "Private" beside the repo's name, Pro on GitHub's billing page, no "Your site is
+live" on the Pages settings, and the page at https://<you>.itch.io/<repo>-dev, asking anyone else
+for its password.
+
+**Reply:** the dev page's address. Never the password.
+
 ## Install Godot 4.8
 
 **Why:** Godot is the game engine. The tests play the game through it, on your computer before
@@ -205,7 +244,7 @@ set a minimum age: if you're under it, see "Ask a parent or guardian".
 
 **Why:** CI uploads the game with butler, itch.io's upload tool, which needs a key to your
 itch.io account. The key goes from itch.io straight into the repo's GitHub secrets, where only CI
-can use it: never into chat, a file or a commit, since the repo is public.
+can use it: never into chat, a file or a commit, where anyone who can read the repo would see it.
 
 **Steps:**
 1. Open https://itch.io/user/settings/api-keys, click "Generate new API key", and copy it.

@@ -190,6 +190,11 @@ the same gates and handoffs.
 - Evaluator, in each game repo: every CI run, passed or not, recorded on the same Pages site at
   `https://<owner>.github.io/<repo>/evaluator/`, checked before it is published. Read a run
   there, not in the raw results.
+- A private game repo, on GitHub Pro so main can still be protected, publishes nothing to Pages,
+  which would be public all the same: CI puts each run, with its dev build, on a restricted
+  itch.io page of its own, which `ludwright.json` names as `"dev_itch"` and which holds the newest
+  run; every run stays in GitHub Actions. The onboarding skill's handoff "Keep the repo private"
+  sets it up.
 - Prod, in each game repo: a merge to `main` pushes the web build to the itch.io page the repo's
   `ludwright.json` names (the demo's: https://hprewa.itch.io/ludwright-demo) with butler. The key
   lives in the game repo's GitHub secret `BUTLER_API_KEY`, never in code or chat. This repo has

@@ -301,8 +301,6 @@ class ClassifyTest(unittest.TestCase):
                            "(\"Sign the agent in to GitHub\")", "GH_SIGNED_OUT"),
             ("onboarding", "GitHub didn't make the repo pixelfox/moon-garden (HTTP 403): hand it off",
              "REPO_NOT_MADE"),
-            ("onboarding", "the repo pixelfox/moon-garden is private: GitHub Pages needs it public",
-             "REPO_PRIVATE"),
             ("onboarding", "This repo has no origin: clone the game's repo from GitHub, and run this in the "
                            "clone's root.", "ONBOARD_NO_ORIGIN"),
             ("onboarding", "Run this from the root of the game's repo, /home/ada/games/moon-garden.", "ONBOARD_NOT_ROOT"),
@@ -490,6 +488,8 @@ class RowsTest(unittest.TestCase):
         self.assertIn("BRIEF_CHECK_NO_VALUE", [row["code"] for row in rows])
         everything = "\n".join(self.endpoint.raw + [p.read_text() for p in self.machine.local.rglob("*") if p.is_file()]
                                + [(repo / "results" / "fingerprints.jsonl").read_text()])
+        # A batch ID is random hex, which spells "ada" in about one run in 45: it holds nothing of the game's.
+        everything = re.sub(r'"batch": "[0-9a-f]{32}"', '"batch": ""', everything)
         for planted in ("ada", "lovelace", "@", "example.com", secret, "ghp_", "welcome", "moon", "garden", "games",
                         str(self.machine.root)):
             self.assertNotIn(planted.lower(), everything.lower(), planted)

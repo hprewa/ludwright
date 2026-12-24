@@ -199,6 +199,8 @@ A `ludwright.json` at the repo's root says where things are; paths start at the 
 - `tests`: the game's tests, run headless by the runner (`contract/CONTRACT.md`).
 - `web_tests`: the same plans, played in a browser by `tools/check_web.js`.
 - `itch`: the game's itch.io page. Without it there is no prod.
+- `dev_itch`, for a private repo: a second itch.io page of its own, restricted, where each run
+  goes in place of GitHub Pages (below).
 - `pending`, once stage 2 has written the tests (below, "Stages"): the tests of mechanics not
   built yet, whose web twins stay out of `web_tests`. With it, `tests` and `web_tests` may be
   empty. The step that builds a mechanic moves its test to `tests` and its twin to `web_tests`.
@@ -226,6 +228,8 @@ jobs:
 - `dev`: plays each web test on the export in headless Chromium, with the keyboard and on an
   emulated phone by touch, publishes it (below), waits until Pages serves this commit, and plays
   the live page the same two ways.
+- `devpage`: a private repo's, if `ludwright.json` names `dev_itch`: after `record`, pushes the
+  run's site to that restricted page (below).
 - `prod`: on the default branch, after `dev` passes, if `ludwright.json` names an itch.io page:
   publishes the same build there (below).
 
@@ -235,10 +239,19 @@ Pages and itch.io. The demo, https://github.com/hprewa/ludwright-demo, is a game
 way; its README shows how to run its tests locally.
 
 A private game repo publishes nothing to Pages, deploy or not: a Pages site is public whatever
-the repo's visibility, and a web build carries the game's scripts. Its dev builds and runs are
-played and checked but not published, and the evaluator has no site. Prod still goes to its
-itch.io page; leave that page in Draft and only you can open it. WrightBench's task repo works
-this way, so its reference games stay private.
+the repo's visibility, and a web build carries the game's scripts and art. When `ludwright.json`
+names a restricted itch.io page as `dev_itch` (like `https://you.itch.io/your-game-dev`), each
+run goes there instead: `record` puts the run, its dev build when `dev` passed, and a front page
+linking both into a site of their own (`tools/record_run.py --dev-build`), checks it, and
+`devpage` pushes that site with butler, with prod's key, and waits until itch.io serves it.
+itch.io shows the front page in a frame, so the dev build plays inside the page. The page holds
+the newest run only; every run stays in GitHub Actions. The handover card links the page. Without
+`dev_itch`, the dev builds and runs are played and checked but not published, and the card says
+so. Prod still goes to its itch.io page; leave that page in Draft and only you can open it. A
+private repo's main can be protected only on a paid GitHub plan: the onboarding skill's handoff
+"Keep the repo private" goes to GitHub Pro, turns Pages off and makes the restricted page, and
+`onboard.py check` checks all three. WrightBench's task repo has no `dev_itch`, so its
+reference games stay private.
 
 ## Process gates
 
@@ -296,7 +309,9 @@ verdict, the checkpoints, a highlighted error when it failed, the screenshots, t
 mood board's colours and references, every picture and clip loading in the browser, and the
 note's issue link. Only then is it pushed to the
 `gh-pages` branch. With deploy off, as in this repo's CI, or in a private repo, it is recorded
-and checked but not published. The handover card links the step's run in the evaluator. To try it locally:
+into a new site, with the run's dev build beside it and a front page, and checked the same way,
+the dev build included; a private repo's then goes to its restricted itch.io page (above), and
+otherwise it isn't published. The handover card links the step's run in the evaluator. To try it locally:
 `python3 tools/record_run.py <site> --run-id 1 --repo you/game --branch main --commit <sha>`
 from a game repo's root after `python3 .ludwright/tools/game.py test`, then serve `<site>` and
 open `evaluator/`.

@@ -15,11 +15,15 @@ and copies the evaluator page into <site>/evaluator/. A re-run of the same run r
 It also keeps the game's style guide, style-guide.md, for the run's mood board, and copies each
 reference picture whose licence lets the site publish it into <site>/references/, named by its
 contents, so a picture is stored once however many runs show it.
+With --dev-build, the site is a new one, for a private repo's dev page on itch.io: it holds this
+run only, the web build from that folder, if there is one, in <site>/dev/<branch>/, which the
+run links to, and a front page, <site>/index.html, linking both (tools/record_pages.sh).
 The evaluator (tools/evaluator/index.html) reads those files; nothing else does.
 """
 
 import argparse
 import hashlib
+import html
 import json
 import re
 import shutil
@@ -193,9 +197,45 @@ def pending_tests(config):
         return 0
 
 
-def record(site, meta, results="results", web="web", config="ludwright.json", clips="clips", game="."):
-    """Add one run to the site, from the game repo at `game`; returns its run.json contents."""
+def slug(branch):
+    """The branch's folder name under dev/, as tools/deploy_pages.sh makes it."""
+    return re.sub(r"[^A-Za-z0-9._-]", "-", branch)
+
+
+def place_build(site, branch, build):
+    """Copy the web build in `build`, if there is one, into <site>/dev/<branch>/; the run's link to it,
+    from the evaluator's folder, or "" when there's none."""
+    if not (Path(build) / "index.html").is_file():
+        return ""
+    shutil.copytree(build, Path(site) / "dev" / slug(branch))
+    return f"../dev/{slug(branch)}/"
+
+
+def front_page(site, run):
+    """The front page of a private repo's dev page, which itch.io shows in a frame: this run, its dev
+    build and its page in the evaluator. The links open in the frame; GitHub won't be framed, so its opens
+    a tab."""
+    e = html.escape
+    folder = f"dev/{slug(run['branch'])}/"
+    build = (f'<li><a href="{e(folder)}">Play the dev build</a></li>' if (Path(site) / folder / "index.html").is_file()
+             else f"<li>No dev build: the run's dev job didn't pass ({e(run['jobs'].get('dev', 'not run'))})</li>")
+    (Path(site) / "index.html").write_text(f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>{e(run['repo'].split('/')[1])}: dev page</title>
+<style>body{{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}}</style>
+</head><body><h1>{e(run['repo'].split('/')[1])}: the newest run</h1>
+<p>{e(run['branch'])}, commit {e(run['commit'][:7])}: <strong>{e(run['verdict'])}</strong>{': ' + e(run['reason']) if run['reason'] else ''}</p>
+<ul>{build}<li><a href="evaluator/#run={e(str(run['run_id']))}">This run in the evaluator</a></li></ul>
+<p>Only the newest run is here. <a href="{e(run['url'])}" target="_blank" rel="noopener">This run in GitHub Actions</a>
+keeps its logs, and every earlier run is there too.</p></body></html>
+""")
+
+
+def record(site, meta, results="results", web="web", config="ludwright.json", clips="clips", game=".", build=None):
+    """Add one run to the site, from the game repo at `game`; returns its run.json contents. With `build`,
+    the folder of the run's web build, the site is a private repo's dev page (front_page)."""
     site = Path(site)
+    if build is not None:
+        meta = {**meta, "dev_url": place_build(site, meta["branch"], build)}
     dest = site / "runs" / str(meta["run_id"])
     if dest.exists():
         shutil.rmtree(dest)
@@ -218,6 +258,8 @@ def record(site, meta, results="results", web="web", config="ludwright.json", cl
     (site / "evaluator").mkdir(exist_ok=True)
     shutil.copyfile(EVALUATOR, site / "evaluator" / "index.html")
     (site / "evaluator" / "rejections.json").write_text(json.dumps(rejections(), indent=1))
+    if build is not None:
+        front_page(site, run)
     return run
 
 
@@ -240,6 +282,7 @@ def main(argv=None):
     p.add_argument("--ludwright", default="")
     p.add_argument("--jobs", default="")
     p.add_argument("--dev-url", default="")
+    p.add_argument("--dev-build", help="a private repo's dev page: the web build's folder (see above)")
     p.add_argument("--results", default="results")
     p.add_argument("--web", default="web")
     p.add_argument("--clips", default="clips")
@@ -248,7 +291,7 @@ def main(argv=None):
             "ludwright": a.ludwright, "jobs": parse_jobs(a.jobs), "dev_url": a.dev_url,
             "url": f"https://github.com/{a.repo}/actions/runs/{a.run_id}",
             "recorded": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
-    run = record(a.site, meta, a.results, a.web, clips=a.clips)
+    run = record(a.site, meta, a.results, a.web, clips=a.clips, build=a.dev_build)
     print(f"run {a.run_id}: {run['verdict']}" + (f", {run['reason']}" if run["reason"] else "")
           + f"; {len(run['tests'])} tests, {len(run['web'])} web plays, {len(run['clips'])} clips")
 

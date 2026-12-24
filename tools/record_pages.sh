@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
-# Record this CI run for the evaluator and, when deploying, publish it on the gh-pages branch
-# under runs/<run id>/, keeping every other run and the dev builds. Run from the game repo's
-# root by the game workflow's record job, after every run, passed or not, with results/ and
-# web/ as the tests and dev jobs left them:
-#   GITHUB_TOKEN=... tools/record_pages.sh <deploy: true|false> <owner/repo> <branch> <record_run.py args...>
-# Before any push it plays the evaluator on the recorded site (tools/check_evaluator.js): a page
-# that doesn't show this run as recorded is never published.
+# Record this CI run for the evaluator. Run from the game repo's root by the game workflow's
+# record job, after every run, passed or not, with results/ and web/ as the tests and dev jobs
+# left them, and build/web/ when the dev job passed:
+#   GITHUB_TOKEN=... tools/record_pages.sh <deploy: true|itch|false> <owner/repo> <branch> <record_run.py args...>
+# true: publish it on the gh-pages branch under runs/<run id>/, keeping every other run and the
+# dev builds. itch: a private repo's; record it into a new site of its own, with its dev build
+# beside it and a front page (record_run.py --dev-build), left in build/dev-page/ for the
+# workflow's devpage job to push to the restricted itch.io page. false: the same new site, only
+# checked. Before anything is published it plays the evaluator on the recorded site
+# (tools/check_evaluator.js): a page that doesn't show this run as recorded is never published.
 set -euo pipefail
-DEPLOY="${1:?usage: record_pages.sh <deploy> <owner/repo> <branch> <record_run.py args...>}"
-REPO="${2:?usage: record_pages.sh <deploy> <owner/repo> <branch> <record_run.py args...>}"
-BRANCH="${3:?usage: record_pages.sh <deploy> <owner/repo> <branch> <record_run.py args...>}"
+USAGE="usage: record_pages.sh <deploy: true|itch|false> <owner/repo> <branch> <record_run.py args...>"
+DEPLOY="${1:?$USAGE}"
+REPO="${2:?$USAGE}"
+BRANCH="${3:?$USAGE}"
 shift 3
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SLUG="$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '-')"
@@ -37,9 +41,14 @@ done
 [ -n "$RUN_ID" ] || { echo "pass --run-id" >&2; exit 1; }
 
 if [ "$DEPLOY" != "true" ]; then
-  python3 "$HERE/record_run.py" "$SITE" --repo "$REPO" --branch "$BRANCH" --dev-url "$DEV_URL" "$@"
+  python3 "$HERE/record_run.py" "$SITE" --repo "$REPO" --branch "$BRANCH" --dev-build build/web "$@"
   check
-  echo "Not deploying: run $RUN_ID recorded and checked, not published."
+  if [ "$DEPLOY" = "itch" ]; then
+    rm -rf build/dev-page && mkdir -p build && cp -r "$SITE" build/dev-page
+    echo "Run $RUN_ID recorded and checked, in build/dev-page/ for the restricted itch.io page."
+  else
+    echo "Not deploying: run $RUN_ID recorded and checked, not published."
+  fi
   exit 0
 fi
 

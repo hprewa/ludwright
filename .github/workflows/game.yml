@@ -46,9 +46,14 @@ name: game
 #   record  after every run, passed or not: records it for the evaluator (tools/record_run.py),
 #           with the failure fingerprints the tests job recorded and the clips, checks the
 #           evaluator shows it, and publishes it to GitHub Pages under runs/
-# A private game repo publishes nothing to Pages, which is public whatever the repo's
-# visibility: its dev builds and runs are played and checked, never published. Its prod
-# still goes to itch.io, where a page left in Draft only its owner can open.
+#   devpage a private repo's, in place of Pages: pushes the run's site, the run with its dev
+#           build and a front page, to the restricted itch.io page ludwright.json names as
+#           "dev_itch", with butler, and waits until itch.io serves it
+# GitHub Pages is public whatever the repo's visibility, so a private repo publishes nothing
+# there. With "dev_itch", each run's site goes to that restricted page, which holds only the
+# newest run: every run stays in GitHub Actions. Without it, the dev builds and runs are played
+# and checked, never published. Prod goes to itch.io either way, where a page left in Draft
+# only its owner can open.
 #   prod    the default branch only, after dev passes, when ludwright.json names an
 #           itch.io page: pushes the same export there with butler and waits until
 #           itch.io serves it
@@ -62,7 +67,7 @@ on:
         type: string
         default: .
       deploy:
-        description: Publish dev builds to GitHub Pages (public repos only) and prod to itch.io.
+        description: Publish dev builds and runs (to GitHub Pages, or a private repo's restricted itch.io page) and prod to itch.io.
         type: boolean
         default: true
     secrets:
@@ -91,6 +96,7 @@ jobs:
     outputs:
       game: ${{ steps.config.outputs.game }}
       itch: ${{ steps.config.outputs.itch }}
+      dev_itch: ${{ steps.config.outputs.dev_itch }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -123,6 +129,7 @@ jobs:
           python3 .ludwright/tools/game.py check
           echo "game=$(python3 .ludwright/tools/game.py get game)" >> "$GITHUB_OUTPUT"
           echo "itch=$(python3 .ludwright/tools/game.py get itch)" >> "$GITHUB_OUTPUT"
+          echo "dev_itch=$(python3 .ludwright/tools/game.py get dev_itch)" >> "$GITHUB_OUTPUT"
       - name: The game's tests, through Ludwright's runner
         run: python3 .ludwright/tools/game.py test
       - name: The tests catch every planted bug (when the game has plants.json)
@@ -214,7 +221,7 @@ jobs:
           echo "### Clips: $URL" >> "$GITHUB_STEP_SUMMARY"
 
   dev:
-    needs: web
+    needs: [tests, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
@@ -255,7 +262,7 @@ jobs:
             node .ludwright/tools/check_web.js http://localhost:8000/ "$test" "web/$name-local-phone.png" --phone | tee "web/$name-local-phone.log"
           done < <(python3 .ludwright/tools/game.py get web_tests)
       - name: Publish to GitHub Pages
-        if: inputs.deploy && !github.event.repository.private
+        if: inputs.deploy && !github.event.repository.private && needs.tests.outputs.dev_itch == ''
         id: deploy
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -263,7 +270,7 @@ jobs:
           url="$(.ludwright/tools/deploy_pages.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY")"
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Play the live dev build
-        if: inputs.deploy && !github.event.repository.private
+        if: inputs.deploy && !github.event.repository.private && needs.tests.outputs.dev_itch == ''
         env:
           URL: ${{ steps.deploy.outputs.url }}
         run: |
@@ -298,6 +305,10 @@ jobs:
         working-directory: ${{ inputs.path }}
     permissions:
       contents: write
+    env:
+      # Where the run goes (tools/record_pages.sh): itch, the restricted itch.io page ludwright.json's
+      # "dev_itch" names; true, GitHub Pages, from a public repo; false, nowhere: it is only checked.
+      DEPLOY: ${{ !inputs.deploy && 'false' || needs.tests.outputs.dev_itch != '' && 'itch' || !github.event.repository.private && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v7
       - name: Ludwright, at the pinned commit
@@ -306,7 +317,7 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: ${{ inputs.path }}/.ludwright
-      # Either may be missing when a job stopped early; the record says what ran.
+      # Any may be missing when a job stopped early; the record says what ran.
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
@@ -322,6 +333,12 @@ jobs:
         with:
           name: clips
           path: ${{ inputs.path }}/clips/
+      # Off Pages, the run's site holds its dev build, once the dev job has played it.
+      - uses: actions/download-artifact@v8
+        if: env.DEPLOY != 'true' && needs.dev.result == 'success'
+        with:
+          name: web
+          path: ${{ inputs.path }}/build/web/
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -330,7 +347,6 @@ jobs:
       - name: Record this run for the evaluator
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          DEPLOY: ${{ inputs.deploy && !github.event.repository.private }}
           JOBS: tests=${{ needs.tests.result }},web=${{ needs.web.result }},dev=${{ needs.dev.result }},clip=${{ needs.clip.result }}
           LUDWRIGHT: ${{ job.workflow_repository }}@${{ job.workflow_sha }}
         run: |
@@ -340,6 +356,47 @@ jobs:
             --ludwright "$LUDWRIGHT" --jobs "$JOBS" | tee "$RUNNER_TEMP/record.txt"
           url="$(tail -n 1 "$RUNNER_TEMP/record.txt")"
           [[ "$url" == https://* ]] && echo "### Evaluator: $url" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Keep the run's site for the devpage job
+        if: env.DEPLOY == 'itch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dev-page
+          path: ${{ inputs.path }}/build/dev-page/
+
+  devpage:
+    needs: [tests, record]
+    if: always() && inputs.deploy && needs.tests.outputs.dev_itch != '' && needs.record.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.path }}
+    permissions:
+      contents: read
+    concurrency:
+      group: itch-dev
+      cancel-in-progress: false
+    container:
+      image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
+    steps:
+      - name: Ludwright, at the pinned commit
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: ${{ inputs.path }}/.ludwright
+      - uses: actions/download-artifact@v8
+        with:
+          name: dev-page
+          path: ${{ inputs.path }}/build/dev-page/
+      - name: Push to the restricted itch.io page
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          DEV_ITCH: ${{ needs.tests.outputs.dev_itch }}
+        run: |
+          .ludwright/tools/push_itch.sh "$DEV_ITCH" "${GITHUB_SHA::7}" build/dev-page "dev page" | tee devpage.txt
+          grep '^dev page:' devpage.txt | sed 's/^dev page: /### Dev page: /' >> "$GITHUB_STEP_SUMMARY"
 
   prod:
     needs: [tests, dev]

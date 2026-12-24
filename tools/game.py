@@ -10,6 +10,11 @@ that root, says where things are; paths are relative to the root:
       "tests": ["tests/game_test.gd"],        the game's tests, run headless by the runner
       "web_tests": ["tests/game_web.js"],     the same plans, played in a browser
       "itch": "https://you.itch.io/your-game" the itch.io page; optional, no prod without it
+      "dev_itch": "https://you.itch.io/your-game-dev"
+                                              optional, for a private repo: a restricted itch.io
+                                              page of its own, where each run puts its dev build
+                                              and its page in the evaluator, instead of GitHub
+                                              Pages, which is public whatever the repo's visibility
       "pending": ["tests/jump_test.gd"],      optional: tests written before their mechanic is
                                               built (stage 2), their web twins kept out of
                                               web_tests; with it, tests and web_tests may be
@@ -30,8 +35,8 @@ that root, says where things are; paths are relative to the root:
 
     python3 .ludwright/tools/game.py check        read ludwright.json and say what it names
     python3 .ludwright/tools/game.py get FIELD    one field, for scripts: game, tests, web_tests,
-                                                  itch (as <user>/<game>, butler's target), page
-                                                  or pending
+                                                  itch (as <user>/<game>, butler's target), page,
+                                                  dev_itch, dev_page or pending
     python3 .ludwright/tools/game.py test         the tests, through the runner; exit 0 when all pass
 """
 
@@ -43,7 +48,7 @@ from pathlib import Path, PurePosixPath
 
 LUDWRIGHT = Path(__file__).resolve().parent.parent
 CONFIG = "ludwright.json"
-FIELDS = ("game", "tests", "web_tests", "itch", "pending", "person", "choices", "modules")
+FIELDS = ("game", "tests", "web_tests", "itch", "dev_itch", "pending", "person", "choices", "modules")
 ITCH_PAGE = re.compile(r"^https://([a-z0-9_-]+)\.itch\.io/([a-z0-9_-]+)/?$")
 HANDLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$")
 # The developer choices (SPEC.md, "Developer choices"): each one's options, its default first, and the
@@ -102,7 +107,7 @@ def load(repo="."):
     config = {"game": game,
               "tests": _files(repo, data, "tests", ".gd", may_be_empty=staged),
               "web_tests": _files(repo, data, "web_tests", ".js", may_be_empty=staged),
-              "itch": "", "page": "", "pending": None,
+              "itch": "", "page": "", "dev_itch": "", "dev_page": "", "pending": None,
               "person": _person(data.get("person")), "choices": _choices(data.get("choices")),
               "modules": _modules(repo, data.get("modules"))}
     if staged:
@@ -120,6 +125,16 @@ def load(repo="."):
             raise ConfigError(f"{CONFIG}: 'itch' must be the page's address, like "
                               f"https://you.itch.io/your-game, not {itch!r}")
         config.update(itch=f"{m[1]}/{m[2]}", page=f"https://{m[1]}.itch.io/{m[2]}")
+    dev = data.get("dev_itch")
+    if dev is not None:
+        m = ITCH_PAGE.match(dev) if isinstance(dev, str) else None
+        if not m:
+            raise ConfigError(f"{CONFIG}: 'dev_itch' must be the restricted page's address, like "
+                              f"https://you.itch.io/your-game-dev, not {dev!r}")
+        if f"{m[1]}/{m[2]}" == config["itch"]:
+            raise ConfigError(f"{CONFIG}: 'dev_itch' must be a page of its own, not the prod page 'itch' names: "
+                              "each run's dev build would replace prod")
+        config.update(dev_itch=f"{m[1]}/{m[2]}", dev_page=f"https://{m[1]}.itch.io/{m[2]}")
     return config
 
 
@@ -238,7 +253,7 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
     get = sub.add_parser("get")
-    get.add_argument("field", choices=("game", "tests", "web_tests", "itch", "page", "pending"))
+    get.add_argument("field", choices=("game", "tests", "web_tests", "itch", "page", "dev_itch", "dev_page", "pending"))
     sub.add_parser("test")
     args = p.parse_args(argv)
     if str(LUDWRIGHT) not in sys.path:
@@ -262,10 +277,13 @@ def main(argv=None):
         return 0
     if args.cmd == "test":
         return run_tests(Path(args.repo), config)
+    dev = (f"{config['dev_page']}, restricted: a private repo's dev builds and run pages" if config["dev_page"]
+           else "none: dev builds go to GitHub Pages, from a public repo")
     print(f"{CONFIG}\n  game       {config['game']}\n  tests      {', '.join(config['tests']) or 'none yet'}\n"
           f"  web tests  {', '.join(config['web_tests']) or 'none yet'}\n"
           f"  pending    {', '.join(config['pending'] or []) or 'none'}\n"
           f"  itch.io    {config['page'] or 'none: no prod until ludwright.json names the page'}\n"
+          f"  dev page   {dev}\n"
           f"  person     {config['person'] or 'none named'}\n"
           f"  choices    {chosen(config['choices'])}\n"
           f"  modules    the defaults{''.join(f', but {slot}: {name}' if i == 0 else f', {slot}: {name}' for i, (slot, name) in enumerate(config['modules'].items()))}")

@@ -151,7 +151,6 @@
   {"code": "REPO_NAME", "check": "onboarding.repo", "match": "^The repo's name is ", "verdict": "FAIL", "game": false},
   {"code": "REPO_NOT_MADE", "check": "onboarding.repo", "match": "^GitHub didn't make the repo ", "verdict": "FAIL", "game": false},
   {"code": "REPO_NOT_READ", "check": "onboarding.repo", "match": "^GitHub didn't show the repo ", "verdict": "FAIL", "game": false},
-  {"code": "REPO_PRIVATE", "check": "onboarding.repo", "match": "^the repo [\\w.-]+/[\\w.-]+ is private", "verdict": "FAIL", "game": false},
   {"code": "ONBOARD_NO_ORIGIN", "check": "onboarding.files", "match": "^This repo has no origin", "verdict": "FAIL", "game": false},
   {"code": "ONBOARD_NOT_ROOT", "check": "onboarding.files", "match": "^Run this from the root of the game's repo", "verdict": "FAIL", "game": false},
   {"code": "ORIGIN_NOT_GITHUB", "check": "repo.origin", "match": "^not a GitHub repo URL", "verdict": "FAIL", "game": false},

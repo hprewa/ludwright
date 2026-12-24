@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.conductor import (brief_lines, branch_name, milestone_line, dev_url, handover, is_prod_job, next_step, parse_progress,
+from tools.conductor import (brief_lines, branch_name, milestone_line, dev_links, dev_url, handover, is_prod_job, next_step, parse_progress,
                              update_step,
                              person_of, repo_from_url, waiting_on)
 
@@ -104,6 +104,29 @@ class ConductorTest(unittest.TestCase):
         self.assertEqual(card.splitlines()[-1], "Merging the pull request is your approval.")
         no_itch = handover(step, "https://pr/1", "https://dev/", [], ["built: a check"])
         self.assertEqual(no_itch.splitlines()[-1], "Play the dev build. Merging the pull request is your approval.")
+
+    def test_the_dev_links_follow_where_the_run_went(self):
+        game = {"dev_page": ""}
+        # A public repo's: GitHub Pages.
+        self.assertEqual(dev_links("You/game", "main", game, 42, private=False),
+                         ("https://you.github.io/game/dev/main/", "https://you.github.io/game/evaluator/#run=42", None))
+        # A private repo's restricted itch.io page holds both, so the card links it once.
+        dev, evaluator, none = dev_links("you/game", "main", {"dev_page": "https://you.itch.io/game-dev"}, 42, private=True)
+        self.assertEqual((dev, evaluator, none), ("https://you.itch.io/game-dev, restricted: its front page links the "
+                                                  "dev build and this run in the evaluator", None, None))
+        # A private repo with no such page publishes neither: Pages is public whatever the repo's visibility.
+        self.assertEqual(dev_links("you/game", "main", game, 42, private=True), (None, None, (
+            "the repo is private, and ludwright.json names no restricted itch.io page for its dev builds (dev_itch): "
+            "the onboarding skill's handoff \"Keep the repo private\"")))
+
+    def test_a_card_with_no_dev_build_says_why_and_asks_for_no_play(self):
+        step = next_step(parse_progress(SAMPLE))
+        card = handover(step, "https://pr/1", None, [("tests", "success")], ["built: a check"], itch="https://you.itch.io/game",
+                        no_dev="the repo is private")
+        self.assertIn("- Dev build: none: the repo is private", card)
+        self.assertNotIn("Play the dev build", card)
+        self.assertEqual(card.splitlines()[-1], "Merging the pull request is your approval: it publishes prod to "
+                                                "https://you.itch.io/game.")
 
     def test_an_update_of_ludwright_has_its_own_card(self):
         # conductor.py update's branch is no PROGRESS.md step: its card is named for the commit it moves to.
