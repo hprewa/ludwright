@@ -141,6 +141,12 @@ def dev_links(repo, branch, game, run_id, private):
     return dev_url(repo, branch), evaluator_url(repo, run_id) if run_id else None, None
 
 
+def dev_line(repo, branch, game, private):
+    """Where the branch's dev build went, for `status`, as the handover card says (dev_links)."""
+    dev, _, no_dev = dev_links(repo, branch, game, None, private)
+    return f"Dev build: {dev}" if dev else f"Dev build: none, since {no_dev}"
+
+
 def main_dev_line(repo, game, private):
     """Where main's dev build went, for `prod`: GitHub Pages, from a public repo; a private repo's restricted
     itch.io page, which holds the newest run of any branch; or nowhere."""
@@ -330,8 +336,9 @@ def cmd_status(args):
             print(f"  {name}: {result}")
     else:
         print("CI: no run yet")
-    if game_config():
-        print(f"Dev build: {dev_url(repo, branch)}")
+    game = game_config()
+    if game:
+        print(dev_line(repo, branch, game, private=not game["dev_page"] and is_private(repo)))
     print(f"Pull request: {pr['html_url'] if pr else 'none open'}")
 
 
