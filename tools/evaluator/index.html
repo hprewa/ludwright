@@ -113,7 +113,7 @@ function showList() {
   app.replaceChildren(
     el("h1", {}, "Evaluator"),
     el("p", { class: "muted" }, "Every CI run of this repo. The verdict comes from the game's own tests and web plays, never from an agent saying it is done. ",
-      el("a", { href: "../" }, "Dev builds")),
+      el("a", { href: "../index.html" }, "Dev builds")),
     el("div", { class: "filters" }, verdict, branch, search), count,
     el("table", {}, el("thead", {}, el("tr", {}, ...["When", "Branch", "Commit", "Verdict", "Why", "Tests", "Web plays"].map((h) => el("th", {}, h)))), body));
   draw();
@@ -248,7 +248,7 @@ async function showRun(id) {
     el("div", { class: "card" },
       el("div", {}, badge(run.verdict)), el("p", { class: "why" }, run.reason || "Every test and web play passed."),
       el("div", { class: "links" }, link(run.url, "CI run and its jobs"), link(`https://github.com/${run.repo}/commit/${run.commit}`, "The commit"),
-        run.dev_url ? el("span", {}, link(run.dev_url, "Play the dev build"), serves) : el("span", { class: "muted" }, "No dev build"),
+        run.dev_url ? el("span", {}, link(run.dev_url + "index.html", "Play the dev build"), serves) : el("span", { class: "muted" }, "No dev build"),
         el("span", { class: "muted" }, `Ludwright ${run.ludwright.replace(/@(\w{7})\w*/, "@$1")}`)),
       el("p", { class: "muted" }, "Jobs: ", Object.entries(run.jobs).map(([j, r]) => `${j} ${r}`).join(", "))),
     el("h2", {}, "Hidden tests"),

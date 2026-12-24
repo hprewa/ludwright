@@ -141,6 +141,18 @@ def dev_links(repo, branch, game, run_id, private):
     return dev_url(repo, branch), evaluator_url(repo, run_id) if run_id else None, None
 
 
+def main_dev_line(repo, game, private):
+    """Where main's dev build went, for `prod`: GitHub Pages, from a public repo; a private repo's restricted
+    itch.io page, which holds the newest run of any branch; or nowhere."""
+    if game["dev_page"]:
+        return (f"Dev builds: {game['dev_page']}, restricted; it holds the newest run of any branch, "
+                "main's until another branch's run replaces it")
+    if private:
+        return ("Dev build of main: none, since the repo is private and ludwright.json names no restricted itch.io "
+                "page (dev_itch): the onboarding skill's handoff \"Keep the repo private\"")
+    return f"Dev build of main: {dev_url(repo, 'main')}"
+
+
 def is_prod_job(name):
     """The prod job, also inside the game workflow, where GitHub names it 'game / prod'."""
     return name.split(" / ")[-1] == "prod"
@@ -365,7 +377,8 @@ def cmd_prod(args):
         print("Prod: not started yet; the run is still going. Run this again when it ends.")
     elif not prod:
         print("Prod: none in this run" + ("" if game["page"] else ": ludwright.json names no itch.io page"))
-    print(f"Dev build of main: {dev_url(repo, 'main')}\nItch.io: {game['page'] or 'none'}")
+    print(main_dev_line(repo, game, private=not game["dev_page"] and is_private(repo)))
+    print(f"Itch.io: {game['page'] or 'none'}")
 
 
 def cmd_reject(args):

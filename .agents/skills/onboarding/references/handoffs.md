@@ -107,9 +107,12 @@ in GitHub Actions. GitHub protects a private repo's main only on a paid plan, su
 which also gives CI more minutes: a private repo's runs count against them, a public repo's don't.
 
 **Steps:**
-1. On GitHub, click your profile picture, then Settings, then "Billing & Licensing" (on older
-   accounts, "Billing and plans"). Next to your current plan, click Upgrade, then "Upgrade to Pro",
-   and pay monthly or yearly.
+1. Signed in as the account that owns the repo, click your profile picture, then Settings, then,
+   under "Access", "Billing and licensing", then "Licensing" (on older accounts, "Billing and
+   plans"). Next to "Current plan", click Upgrade, then, under Pro, "Upgrade to Pro", and pay
+   monthly or yearly. It's GitHub Pro, the account's plan, not Copilot Pro, the AI assistant's.
+   If a page asks for an organization's name, it's selling an organization's plan, which covers
+   only that organization's repos, not this one: go back.
 2. Open https://github.com/<owner>/<repo>/settings. At the bottom, in the Danger Zone, click
    "Change visibility", then "Change to private", and confirm the way GitHub asks. (Skip this if
    the repo is private already.)
@@ -130,9 +133,9 @@ own files say it's private: README.md's and PROGRESS.md's links to GitHub Pages 
 page's address, AGENTS.md's Hosting says where the runs go, DECISIONS.md gets a line for the
 choice, its earlier lines staying as they were, and no other file still calls the repo public.
 
-**You should see:** "Private" beside the repo's name, Pro on GitHub's billing page, no "Your site is
-live" on the Pages settings, and the page at https://<you>.itch.io/<repo>-dev, asking anyone else
-for its password.
+**You should see:** "Private" beside the repo's name, GitHub Pro as "Current plan" on your own
+account's Licensing page, no "Your site is live" on the Pages settings, and the page at
+https://<you>.itch.io/<repo>-dev, asking anyone else for its password.
 
 **Reply:** the dev page's address. Never the password.
 

@@ -214,17 +214,17 @@ def place_build(site, branch, build):
 def front_page(site, run):
     """The front page of a private repo's dev page, which itch.io shows in a frame: this run, its dev
     build and its page in the evaluator. The links open in the frame; GitHub won't be framed, so its opens
-    a tab."""
+    a tab. They name index.html: itch.io's file server answers a folder with "Object not found"."""
     e = html.escape
     folder = f"dev/{slug(run['branch'])}/"
-    build = (f'<li><a href="{e(folder)}">Play the dev build</a></li>' if (Path(site) / folder / "index.html").is_file()
+    build = (f'<li><a href="{e(folder)}index.html">Play the dev build</a></li>' if (Path(site) / folder / "index.html").is_file()
              else f"<li>No dev build: the run's dev job didn't pass ({e(run['jobs'].get('dev', 'not run'))})</li>")
     (Path(site) / "index.html").write_text(f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>{e(run['repo'].split('/')[1])}: dev page</title>
 <style>body{{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}}</style>
 </head><body><h1>{e(run['repo'].split('/')[1])}: the newest run</h1>
 <p>{e(run['branch'])}, commit {e(run['commit'][:7])}: <strong>{e(run['verdict'])}</strong>{': ' + e(run['reason']) if run['reason'] else ''}</p>
-<ul>{build}<li><a href="evaluator/#run={e(str(run['run_id']))}">This run in the evaluator</a></li></ul>
+<ul>{build}<li><a href="evaluator/index.html#run={e(str(run['run_id']))}">This run in the evaluator</a></li></ul>
 <p>Only the newest run is here. <a href="{e(run['url'])}" target="_blank" rel="noopener">This run in GitHub Actions</a>
 keeps its logs, and every earlier run is there too.</p></body></html>
 """)
