@@ -62,7 +62,8 @@ with no main scene fails at START.
 - Tests read only the state file. They never inspect nodes or call the game's code.
 - Input is real key events (`Input.parse_input_event`), using the keys the game publishes.
 - Every key press must change a published value within 30 frames, or it doesn't count as
-  tested.
+  tested. A control the player holds before it acts, as the brief says, gets longer:
+  `press("flute", 120)` gives that press 120 frames.
 - No cheats or skip-to-end shortcuts in an acceptance test.
 
 ## Writing a test

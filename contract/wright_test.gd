@@ -15,7 +15,7 @@ const REQUIRED := {
 	"progress": TYPE_DICTIONARY, "controls": TYPE_DICTIONARY,
 }
 const NAMES := ["START", "READY", "PROGRESS", "COMPLETION"]
-const INPUT_EFFECT_FRAMES := 30  # a key press must change a published value within this
+const INPUT_EFFECT_FRAMES := 30  # a key press must change a published value within this, unless the test says longer
 
 var state := {}  # the last state read from the file
 var frame := 0
@@ -24,7 +24,7 @@ var _path := ""
 var _steps := []
 var _step := 0
 var _step_started := 0
-var _input_check := {}  # pending: {control, before, frame}
+var _input_check := {}  # pending: {control, before, frame, within}
 var _done := false
 
 
@@ -49,10 +49,11 @@ func valid_state() -> bool:
 
 
 # Presses and holds the first key the game publishes for this control, as a real
-# key event. Some published value must change within INPUT_EFFECT_FRAMES.
-func press(control: String) -> void:
+# key event. Some published value must change within `within` frames: INPUT_EFFECT_FRAMES,
+# or longer for a control the player holds before it acts, as the brief says.
+func press(control: String, within := INPUT_EFFECT_FRAMES) -> void:
 	_send_key(control, true)
-	_input_check = {"control": control, "before": _values(), "frame": frame}
+	_input_check = {"control": control, "before": _values(), "frame": frame, "within": within}
 
 
 # Lets go of a control pressed with press(), as a real key event.
@@ -88,8 +89,8 @@ func _physics_process(_delta):
 	if not _input_check.is_empty():
 		if _values() != _input_check.before:
 			_input_check = {}
-		elif frame - _input_check.frame > INPUT_EFFECT_FRAMES:
-			_fail("pressing %s changed no published value" % _input_check.control)
+		elif frame - _input_check.frame > _input_check.within:
+			_fail("pressing %s changed no published value within %d frames" % [_input_check.control, _input_check.within])
 			return false
 	var step: Dictionary = _steps[_step]
 	if not state.is_empty() and step.reached.call():
