@@ -92,10 +92,12 @@ from the test, as above for a test in `tests/`. The repo's `ludwright.json` list
 
 A web test plays the same plan on the web build, in headless Chromium, for `tools/check_web.js`.
 It is a module exporting an async function, which gets `checkpoint(name, reached, seconds)`,
-`validState`, `hold(control)` and `release(control)`, `touch(x, y)` and `lift()`, and `phone`. CI
-runs each web test twice, with the keyboard and on an emulated phone, which has no keyboard, so
-there the test touches the game instead: `touch` puts a finger down at fractions of the game's size,
-lifting any finger already down, and `lift` takes it away. `reached` may be async, to steer while a
+`validState`, `hold(control)` and `release(control)`, `touch(x, y)`, `slide(x, y, seconds)` and
+`lift()`, and `phone`. CI runs each web test twice, with the keyboard and on an emulated phone, which
+has no keyboard, so there the test touches the game instead: `touch` puts a finger down at fractions
+of the game's size, lifting any finger already down, `slide` drags that finger to another point a
+step each frame (over 0.3 s unless told), for a control the brief plays by sliding a thumb, and
+`lift` takes it away. `reached` may be async, to steer while a
 checkpoint waits. Limits are in seconds, not frames, because a browser's frame rate varies.
 The demo's:
 

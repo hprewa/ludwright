@@ -11,6 +11,8 @@
 //   release(control)                    let go of it
 //   touch(x, y)                         hold a finger on the game, at fractions of its size,
 //                                       lifting any finger already down
+//   slide(x, y, seconds)                drag the finger that is down to x, y, in a step each
+//                                       frame over seconds (0.3 if left out), and keep it down
 //   lift()                              lift the finger
 //   phone                               true with --phone
 // tests/fixtures/game_repo/tests/game_web.js is one. With --phone, the page runs on an
@@ -109,19 +111,36 @@ async function main(url, testFile, screenshot, phone) {
     down = false;
   }
 
+  let at = null; // where the finger is down, in fractions of the canvas
+  async function point(x, y) {
+    box = box || (await page.locator("canvas").boundingBox());
+    return { x: box.x + box.width * x, y: box.y + box.height * y };
+  }
+
   async function touch(x, y) {
     await lift();
-    box = box || (await page.locator("canvas").boundingBox());
-    const point = { x: box.x + box.width * x, y: box.y + box.height * y };
     cdp = cdp || (await context.newCDPSession(page));
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [await point(x, y)] });
     down = true;
+    at = { x, y };
+  }
+
+  async function slide(x, y, seconds = 0.3) {
+    if (!down) throw new Replan("slide(x, y) moves a finger that is down: touch(x, y) first");
+    const steps = Math.max(1, Math.round(seconds * 60));
+    const from = at;
+    for (let i = 1; i <= steps; i++) {
+      const f = i / steps;
+      at = { x: from.x + (x - from.x) * f, y: from.y + (y - from.y) * f };
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [await point(at.x, at.y)] });
+      await page.waitForTimeout(1000 / 60);
+    }
   }
 
   try {
     await page.goto(url);
     console.log(`crossOriginIsolated=${await page.evaluate(() => window.crossOriginIsolated)}`);
-    await plan({ checkpoint, validState, hold, release, touch, lift, phone });
+    await plan({ checkpoint, validState, hold, release, touch, slide, lift, phone });
     if (!reached.length) throw new Replan("the web test adds no checkpoints");
     console.log(`RESULT checkpoints=${reached.length}`);
     return 0;

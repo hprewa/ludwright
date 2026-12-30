@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- A stand-in for a web export, for tests/test_check_web.py: a canvas that publishes the state
+     contract's fields and what fingers did on it, as fractions of its size. -->
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html, body { margin: 0; height: 100%; } canvas { display: block; width: 100%; height: 100%; touch-action: none; }</style>
+</head><body><canvas></canvas><script>
+const canvas = document.querySelector("canvas");
+let frame = 0, down = false, startY = null, y = null, moves = 0;
+const at = (t) => { const r = canvas.getBoundingClientRect(); return (t.clientY - r.top) / r.height; };
+canvas.addEventListener("touchstart", (e) => { down = true; startY = y = at(e.touches[0]); moves = 0; });
+canvas.addEventListener("touchmove", (e) => { y = at(e.touches[0]); moves += 1; });
+canvas.addEventListener("touchend", () => { down = false; });
+function tick() {
+  frame += 1;
+  window.wrightState = JSON.stringify({
+    contract: 1, frame, screen: "play", session_active: true, input_enabled: true, controls: {},
+    progress: { down, moves, dy: startY === null ? 0 : Math.round((y - startY) * 100) / 100 },
+  });
+  requestAnimationFrame(tick);
+}
+tick();
+</script></body></html>

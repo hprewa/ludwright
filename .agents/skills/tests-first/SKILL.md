@@ -89,7 +89,8 @@ Use plain words, and give any game-making word a one-line meaning the first time
 3. **Its web twin**, `tests/<name>_web.js` beside it, plays the same plan in a browser: the same
    `// Checks:` line, the same checkpoints in the same order, and the same checks on the state
    `s`, with time in seconds. On a computer, `hold("move_left")` and `release("move_left")`; on a
-   phone (`phone` is true) `touch(x, y)` holds a finger on the game, at fractions of its size, and
+   phone (`phone` is true) `touch(x, y)` holds a finger on the game, at fractions of its size,
+   `slide(x, y)` drags it, for a control the brief plays by sliding a thumb, such as aiming, and
    `lift()` lifts it, so the twin plays the brief's touch controls. A check may be async, to steer
    while it waits. Input in a browser arrives a few frames late, a finger later than a key: a twin
    that steers lets go early, by as far as the thing moved since the last read (the example's
