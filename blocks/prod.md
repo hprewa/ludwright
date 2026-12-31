@@ -7,6 +7,11 @@ build to the game's itch.io page with butler (`tools/push_itch.sh`), and waits u
 serves that commit. The butler key is the game repo's GitHub secret `BUTLER_API_KEY`, never in
 code or chat. A page left in Draft takes the build too, and only its owner can open it.
 
+Every run also exports the game for Windows and Linux (the `desktop` job, `tools/export_desktop.sh`)
+and boots the Linux build headless, so a game that stops building for desktop fails its run. Main's
+builds are kept for 30 days as the run's `desktop` artifact; nothing publishes them yet. Steam's
+upload comes with the game's Steam app.
+
 ## Why it's there
 
 Players should only ever get a build you approved. Your merge is that approval, and the same

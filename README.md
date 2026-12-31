@@ -222,6 +222,15 @@ jobs:
   checks that apply (below, "Stages"). `results/` is kept as the `results` artifact.
 - `web`: exports the game with Godot's single-threaded Web export (`tools/export_web.sh`) to
   `build/web/`, with `build.txt` naming the branch and commit.
+- `desktop`: exports the game for Windows and Linux, 64-bit (`tools/export_desktop.sh`), the
+  builds Steam and itch.io's downloads take, each one file named after the project. A game with
+  its own "Linux" or "Windows Desktop" preset is exported with it; otherwise Ludwright's
+  (`tools/desktop_presets.cfg`) is added for the export only. The Linux build then boots headless
+  for 300 frames and must publish the state contract's START fields with no error or warning. The
+  default branch's builds are kept for 30 days as the `desktop` artifact, linked from the run's
+  summary; a branch's are checked and not kept, since two builds a run would soon fill a private
+  repo's artifact storage. Nothing publishes them yet: the Steam upload comes with the game's
+  Steam app.
 - `clip`: after `tests`, records a 60 fps clip of each test as it plays (`tools/clip.py`, below,
   "Clips"), kept as the `clips` artifact and linked from the run's summary. It judges nothing:
   the run's verdict and the merge don't wait on it.
