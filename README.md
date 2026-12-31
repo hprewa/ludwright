@@ -485,7 +485,9 @@ it has a `style-guide.md`, then the check of the furthest stage the game has rea
 the earlier one's: the tests-first check once
 `ludwright.json` has a `pending` list, and the feature loop check once a test of a START or READY
 mechanic is in `tests`, as a walking skeleton is the loop's first pass. The conductor's `handover`
-reads the brief's marks from that job's log, for the card.
+reads the brief's marks from that job's log, for the card. Each test plays once in that job:
+`game.py test` keeps its runs in `results/runs.json` with a hash of the game and its tests, and the
+feature loop check uses them while that hash still matches, rather than play every test again.
 
 ## Slots and modules
 

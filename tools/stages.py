@@ -1001,8 +1001,11 @@ def run_features(repo, config, brief, skeleton):
     problems = boot_problems(result, state, brief, log)
     runs = {}
     real = config["tests"] + [test for test in skeleton if test in config["pending"]]
+    # game.py test's runs, when the game and its tests are as they were: no test plays twice in one CI job.
+    from tools.game import played
+    reused = played(repo, config)
     for test in real:
-        runs[test] = record = run_test(repo / test, repo / config["game"], logs_dir=logs)
+        runs[test] = record = reused.get(test) or run_test(repo / test, repo / config["game"], logs_dir=logs)
         problem = (skeleton_problem(test, record, True) if test in config["pending"]
                    else feature_problem(test, record))
         if problem:
@@ -1014,7 +1017,7 @@ def run_features(repo, config, brief, skeleton):
             problems.append(problem)
     for test, record in runs.items():
         problems += noise_problems(repo, test, record)
-    return problems, runs, pending
+    return problems, runs, pending, sorted(reused)
 
 
 def changed(repo, base, paths):
@@ -1179,12 +1182,12 @@ def check_features(path):
     repo = Path(path)
     problems, facts = read_tests(repo)
     config = facts["config"]
-    runs, pending, compared, edited = {}, [], None, None
+    runs, pending, compared, edited, reused = {}, [], None, None, []
     if config:
         wrong = project_problems(repo, config["game"])
         problems += wrong
         if not wrong:
-            found, runs, pending = run_features(repo, config, facts["brief"], facts["skeleton"])
+            found, runs, pending, reused = run_features(repo, config, facts["brief"], facts["skeleton"])
             problems += found
         compared = compare_with_main(repo, config)
         edited = None if isinstance(compared, str) else main_problem(compared)
@@ -1204,6 +1207,9 @@ def check_features(path):
         print(f"Feature loop check passed: {built} of design.md's {plural(facts['mechanics'], 'mechanic')} "
               f"{'is' if built == 1 else 'are'} built. The game boots clean, its {plural(listed, 'test')} in "
               f"\"tests\" pass{'es' if listed == 1 else ''}, {rest}, and no run prints an error or a warning.")
+    if reused:
+        print(f'{plural(len(reused), "test")} in "tests" {"was" if len(reused) == 1 else "were"} played by game.py test '
+              f'on the game as it is: {"its run is" if len(reused) == 1 else "their runs are"} used, not played again.')
     if compared is not None and not edited:
         print(main_note(compared))
     note = milestone_note(facts) if config and not problems else None
