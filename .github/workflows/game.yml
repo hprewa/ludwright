@@ -230,9 +230,9 @@ jobs:
         working-directory: ${{ inputs.path }}
     permissions:
       contents: write
-    concurrency:
-      group: gh-pages
-      cancel-in-progress: false
+    # No concurrency group: record and prod need this job, and GitHub cancels a job waiting in
+    # a shared queue when a newer one joins, so a branch's push could skip a merge's prod.
+    # deploy_pages.sh retries its push when another run pushed first.
     steps:
       - uses: actions/checkout@v7
       - name: Ludwright, at the pinned commit
