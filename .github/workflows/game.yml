@@ -35,6 +35,10 @@ name: game
 #           only when ludwright.json's "share fingerprints" choice is on, and send them as
 #           each ends; the repo's variables LUDWRIGHT_TELEMETRY=off or DO_NOT_TRACK=1 stop it
 #   web     a single-threaded web export
+#   desktop Windows and Linux exports (tools/export_desktop.sh), for Steam and itch.io's
+#           downloads, with Ludwright's presets where the game has none, and the Linux build
+#           booted headless, where it must publish START with no error or warning; the default
+#           branch's builds are kept for 30 days as the run's artifact, linked from its summary
 #   clip    a 60 fps clip of each test as it plays (tools/clip.py): headless Godot draws nothing,
 #           so Movie Maker records on a virtual screen (Xvfb) with OpenGL in software (Mesa's
 #           llvmpipe), with no GPU, and ffmpeg makes each an H.264 MP4. It judges nothing: the
@@ -219,6 +223,53 @@ jobs:
           URL: ${{ steps.keep.outputs.artifact-url }}
         run: |
           echo "### Clips: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+  desktop:
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.path }}
+    permissions:
+      contents: read
+    container:
+      image: barichello/godot-ci:4.8@sha256:e46abf1c5785e8da3fabb63388fddabeb01618be6e098c44d002d99e8cd003f2
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ludwright, at the pinned commit
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: ${{ inputs.path }}/.ludwright
+      - name: Install Python, for the presets and the boot check
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 > /dev/null
+      - name: Windows and Linux exports, and the Linux build booted
+        env:
+          GAME: ${{ needs.tests.outputs.game }}
+        run: |
+          # Actions sets HOME to /github/home; godot-ci keeps the templates under /root.
+          mkdir -p ~/.local/share/godot/export_templates
+          ln -sfn /root/.local/share/godot/export_templates/4.8.stable ~/.local/share/godot/export_templates/4.8.stable
+          .ludwright/tools/export_desktop.sh "$GAME" "$GITHUB_REF_NAME" "${GITHUB_SHA::7}"
+      # Only the default branch's builds are kept, for 30 days: two builds a run would soon
+      # fill a private repo's artifact storage.
+      - name: Keep the default branch's builds
+        id: keep
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop
+          path: ${{ inputs.path }}/build/desktop/
+          retention-days: 30
+      - name: Link them from the run's summary
+        if: steps.keep.outputs.artifact-url != ''
+        env:
+          URL: ${{ steps.keep.outputs.artifact-url }}
+        run: |
+          echo "### Desktop builds (Windows and Linux): $URL" >> "$GITHUB_STEP_SUMMARY"
 
   dev:
     needs: [tests, web]

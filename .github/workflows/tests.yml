@@ -34,7 +34,7 @@ jobs:
         with:
           fetch-depth: 0  # the DECISIONS.md gate compares with where the branch started
       - name: Install Python and what a clip needs
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 xvfb xauth libgl1 libglx-mesa0 libgl1-mesa-dri libx11-6 libxcursor1 libxext6 libxi6 libxinerama1 libxrandr2 libxrender1 ffmpeg > /dev/null
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 python3-yaml xvfb xauth libgl1 libglx-mesa0 libgl1-mesa-dri libx11-6 libxcursor1 libxext6 libxi6 libxinerama1 libxrandr2 libxrender1 ffmpeg > /dev/null
       - uses: actions/setup-node@v7
         with:
           node-version: 22
