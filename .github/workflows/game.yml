@@ -192,7 +192,8 @@ jobs:
   clip:
     needs: tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Every test plays once, in real time, to record it: Kris's 25 took 19 minutes.
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -278,7 +279,9 @@ jobs:
   dev:
     needs: [tests, web]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Every web test plays twice on the export (keys, then a finger), and for a public repo twice more on
+    # the live page: Kris's 25 needed about 32 minutes for the first two. Record and prod wait on this job.
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
