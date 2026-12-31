@@ -49,5 +49,19 @@ class QueueTest(unittest.TestCase):
                 )
 
 
+class TimeTest(unittest.TestCase):
+    """The jobs that play every test grow with a game's tests: Kris's 25 outgrew 20 minutes in each
+    (its PRs #31 and #34), and the dev job's cancellation took the dev build and prod with it."""
+
+    def test_the_jobs_that_play_every_test_have_room_to_grow(self):
+        text = WORKFLOW.read_text()
+        least = {"tests": 40, "clip": 60, "dev": 90}
+        for name, minutes in least.items():
+            with self.subTest(job=name):
+                block = re.search(rf"\n  {name}:\n(.*?)(?=\n  [a-z][a-z0-9_-]*:\n|\Z)", text, re.S)[1]
+                limit = int(re.search(r"^    timeout-minutes: (\d+)$", block, re.M)[1])
+                self.assertGreaterEqual(limit, minutes, f"{name} stops after {limit} minutes")
+
+
 if __name__ == "__main__":
     unittest.main()
