@@ -1029,6 +1029,29 @@ class FeatureLoopCheckTest(unittest.TestCase):
         self.assertIn("This branch changes the tests (tests/catch_test.gd) and not the game: merging it approves the "
                       "change.", out.stdout)
 
+    def test_ci_plays_each_test_once_after_game_py_test(self):
+        # The game workflow runs game.py test, then stages.py ci: the check uses those runs when the game and its
+        # tests are as they were, rather than play every test a second time (Kris's tests outgrew the job's
+        # 20 minutes that way, its PR #31).
+        repo = game_repo(self)
+        out = subprocess.run([sys.executable, ".ludwright/tools/game.py", "test"], cwd=repo, capture_output=True,
+                             text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        out = stages(repo, "ci")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("Feature loop check passed", out.stdout)
+        self.assertIn('1 test in "tests" was played by game.py test on the game as it is: its run is used, '
+                      "not played again.", out.stdout)
+        features = repo / "results" / "logs" / "features"
+        self.assertEqual(list(features.glob("*game_test.log")), [])
+        # Once the game changes, the earlier runs say nothing about it: the check plays the test again.
+        main = repo / "game" / "main.gd"
+        main.write_text(main.read_text() + "\n# A change after game.py test.\n")
+        out = stages(repo, "ci")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertNotIn("its run is used", out.stdout)
+        self.assertEqual(len(list(features.glob("*game_test.log"))), 1)
+
     def test_ci_runs_the_furthest_stage_the_game_has_reached(self):
         repo = game_repo(self)
         out = stages(repo, "ci")

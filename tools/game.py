@@ -41,6 +41,7 @@ that root, says where things are; paths are relative to the root:
 """
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -48,6 +49,8 @@ from pathlib import Path, PurePosixPath
 
 LUDWRIGHT = Path(__file__).resolve().parent.parent
 CONFIG = "ludwright.json"
+# game.py test's runs, with the print of the game they played (game_print), for stages.py.
+RUNS = "results/runs.json"
 FIELDS = ("game", "tests", "web_tests", "itch", "dev_itch", "pending", "person", "choices", "modules")
 ITCH_PAGE = re.compile(r"^https://([a-z0-9_-]+)\.itch\.io/([a-z0-9_-]+)/?$")
 HANDLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$")
@@ -225,8 +228,40 @@ def _files(repo, data, key, suffix, may_be_empty=False):
     return files
 
 
+def game_print(repo, config):
+    """A hash of the game and its tests as they are now: every file under the game's folder but the ones
+    Godot makes as it imports (.godot/, *.import), and each test in "tests". Two runs with the same print
+    played the same game with the same tests."""
+    h = hashlib.sha256()
+    game = repo / config["game"]
+    files = sorted(p for p in game.rglob("*") if p.is_file() and ".godot" not in p.relative_to(game).parts
+                   and p.suffix != ".import")
+    files += [repo / test for test in config["tests"] if (repo / test).is_file()]
+    for path in files:
+        h.update(path.relative_to(repo).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def played(repo, config):
+    """The runs game.py test made of each test in "tests", {test: record}, when the game and its tests
+    are as they were then and each run's log is still there; else {}. stages.py's feature loop check
+    uses them rather than play every test a second time."""
+    try:
+        saved = json.loads((repo / RUNS).read_text())
+    except (OSError, ValueError):
+        return {}
+    runs = saved.get("runs") if isinstance(saved, dict) else None
+    if (not isinstance(runs, dict) or saved.get("print") != game_print(repo, config)
+            or sorted(runs) != sorted(config["tests"])):
+        return {}
+    if not all(isinstance(r, dict) and r.get("log") and Path(r["log"]).is_file() for r in runs.values()):
+        return {}
+    return runs
+
+
 def run_tests(repo, config):
-    """Each test through the runner, one line each; the exit code of the first that didn't pass."""
+    """Each test through the runner, one line each; the exit code of the first that didn't pass. The runs
+    go to results/runs.json with the game's print (game_print), for stages.py's feature loop check."""
     sys.path.insert(0, str(LUDWRIGHT))
     from runner.run import EXIT_CODES, append_result, run_test
     from tools import fingerprints
@@ -237,13 +272,20 @@ def run_tests(repo, config):
               f"checks {'it' if n == 1 else 'them'}.")
         return 0
     code = 0
+    print_before = game_print(repo, config)
+    (repo / RUNS).unlink(missing_ok=True)
+    runs = {}
     for test in config["tests"]:
         record = run_test(repo / test, repo / config["game"], logs_dir=repo / "results" / "logs")
+        runs[test] = {**record, "log": str(Path(record["log"]).resolve()) if record.get("log") else None}
         append_result(record, repo / "results" / "results.jsonl")
         fingerprints.test_run(record)
         detail = " ".join(record.get("checkpoints") or []) if record["passed"] else record["reason"]
         print(f"{record['verdict']} {test}: {detail}")
         code = code or EXIT_CODES[record["verdict"]]
+    # Only when nothing changed the game while the tests played.
+    if game_print(repo, config) == print_before:
+        (repo / RUNS).write_text(json.dumps({"print": print_before, "runs": runs}))
     return code
 
 

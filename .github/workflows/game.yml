@@ -30,7 +30,9 @@ name: game
 #           clean boot, every value of the brief published, every test in "tests" passing,
 #           no error or warning in any run, and on a branch that changes the game, the
 #           tests as the default branch has them; it marks each line of the brief for the
-#           handover card (tools/conductor.py handover reads them from this job's log).
+#           handover card (tools/conductor.py handover reads them from this job's log). It uses
+#           the runs game.py test just made (results/runs.json) while the game is as they
+#           played it, so each test plays once in this job.
 #           Its scripts record what fails as failure fingerprints (tools/fingerprints.py),
 #           only when ludwright.json's "share fingerprints" choice is on, and send them as
 #           each ends; the repo's variables LUDWRIGHT_TELEMETRY=off or DO_NOT_TRACK=1 stop it
@@ -84,7 +86,9 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Every test plays once, in real time (stages.py's feature loop check uses game.py test's runs), and a
+    # game's tests grow with it: Kris's 25 took about 11 minutes a pass.
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
