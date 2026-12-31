@@ -268,7 +268,8 @@ jobs:
         if: steps.keep.outputs.artifact-url != ''
         env:
           URL: ${{ steps.keep.outputs.artifact-url }}
-        run: echo "### Desktop builds (Windows and Linux): $URL" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "### Desktop builds (Windows and Linux): $URL" >> "$GITHUB_STEP_SUMMARY"
 
   dev:
     needs: [tests, web]
