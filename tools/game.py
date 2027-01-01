@@ -57,12 +57,12 @@ HANDLE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$")
 # The developer choices (SPEC.md, "Developer choices"): each one's options, its default first, and the
 # options Ludwright can't make yet, with the part of its plan (PLAN.md) that brings each, or None while
 # no part does. Art, animation and lighting apply from stage 5 (Part 6), so their 2D options are
-# all accepted now. "share fingerprints" (tools/fingerprints.py) may be missing, in a game onboarded
+# all accepted now; a pre-rendered 3D character ends as frames in a 2D game, so it is one of them. "share fingerprints" (tools/fingerprints.py) may be missing, in a game onboarded
 # before it was a choice: such a game shares none.
 CHOICES = {
     "dimension": (("2D", "2.5D", "3D"), {"2.5D": "Part 9", "3D": "Part 9"}),
     "art": (("AI plus packs", "AI generation", "asset packs", "human artist", "a mix"), {}),
-    "animation": (("frame-by-frame", "cut-out rig", "3D skeletal"), {"3D skeletal": "Part 9"}),
+    "animation": (("frame-by-frame", "cut-out rig", "pre-rendered 3D", "3D skeletal"), {"3D skeletal": "Part 9"}),
     "lighting": (("2D lights", "flat", "3D lit"), {"3D lit": "Part 9"}),
     "platform": (("web", "desktop"), {"desktop": None}),
     "rigor": (("light", "standard", "heavy"), {"standard": None, "heavy": None}),
