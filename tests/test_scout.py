@@ -126,6 +126,24 @@ class SkillTest(unittest.TestCase):
         for text in (SEED, "python3 tools/scout.py check", "Never install or run", "every file"):
             self.assertIn(text, skill)
 
+    def test_each_lead_names_where_it_lives_and_a_slot_and_the_skill_reads_them(self):
+        # Leads are tools Harsh or a session came across between scouts: the next scout reads each,
+        # and its report's pull request takes off the list every lead it gave a verdict.
+        sys.path.insert(0, str(ROOT))
+        from tools.scout import slots
+        known = slots()
+        leads = (SKILL / "references" / "leads.md").read_text(encoding="utf-8")
+        rows = [line for line in leads.splitlines()
+                if line.startswith("| [")]
+        self.assertTrue(rows, "leads.md lists no lead")
+        for row in rows:
+            lead, slot = [c.strip() for c in row.strip("|").split("|")][:2]
+            self.assertRegex(lead, r"^\[[^\]]+\]\(https?://[^)\s]+\)$")
+            for name in [s.strip() for s in slot.split(",")]:
+                self.assertIn(name, known, f"{lead}: {name} isn't a slot SPEC.md names")
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("references/leads.md", skill)
+
     def test_the_template_has_the_columns_the_check_reads(self):
         template = (SKILL / "references" / "report-template.md").read_text(encoding="utf-8")
         self.assertIn("| Candidate | Slot | What it does | Licence | Last update | Security | Verdict |", template)

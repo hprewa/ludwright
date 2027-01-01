@@ -47,7 +47,9 @@ reads its candidates again, as its licences weren't read from each source.
 2. **Search, slot by slot.** Search each directory in `references/directories.md` for each
    slot, in the words a maker would use (for art-process: sprite sheet, slicing, atlas,
    SpriteFrames). Read again each candidate of the last report whose verdict was module candidate
-   or trial first, or whose licence wasn't read. A new directory that indexes such work goes into
+   or trial first, or whose licence wasn't read, and each lead in `references/leads.md`, tools
+   come across between scouts; the report's pull request takes off that list every lead it gave
+   a verdict. A new directory that indexes such work goes into
    `references/directories.md`, in the same pull request.
 3. **Read each candidate** that might fill a slot: its repo or site; its licence file, linked at
    the commit you read; the date of its latest commit or release; and every file, for any you
