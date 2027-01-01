@@ -75,8 +75,10 @@ class GameConfigTest(unittest.TestCase):
                                                                               "art": "human artist"}}))
         self.assertEqual(config["person"], "pixel-fox_7")
         self.assertEqual(config["choices"], {**DEFAULTS, "guidance": "brief", "art": "human artist"})
-        # Art, animation and lighting apply from stage 5, so each of their 2D options is fine now.
-        for choice, option in [("art", "a mix"), ("animation", "cut-out rig"), ("lighting", "flat")]:
+        # Art, animation and lighting apply from stage 5, so each of their 2D options is fine now. A
+        # pre-rendered 3D character ends as frames in the 2D game, so it is one of them.
+        for choice, option in [("art", "a mix"), ("animation", "cut-out rig"), ("animation", "pre-rendered 3D"),
+                               ("lighting", "flat")]:
             self.assertEqual(load(self.repo({**GOOD, "choices": {**DEFAULTS, choice: option}}))["choices"][choice],
                              option)
         run = subprocess.run([sys.executable, str(GAME_PY), "check"], capture_output=True, text=True,

@@ -215,6 +215,8 @@ Art is locked to a style guide before anything is drawn. Characters are animated
 
 A cut-out rig (parts on bones) is the alternative under the Animation choice: for a style that suits it, or a boss whose clips won't hold.
 
+**Pre-rendered 3D**, the third option under the Animation choice, is how the first Ori made its characters: each character is a rigged 3D model, posed and animated in Blender, and rendered into frames from the game's one camera angle. The game stays 2D: the frames go into SpriteFrames with the standard names, like any other frames, so nothing in the gameplay, the tests or a phone's load changes. It suits a character with many moves: a new move is a new pose of the same body, rendered, instead of a new drawing that has to stay on model. What it costs is a model and a rig that hold up (hair, cloth and hands are the hard parts), and a render look that matches the painted world (the camera angle, light, outline and palette are fixed in the style guide and checked like any frame).
+
 **Where art comes from**
 
 - A human artist in the team version
@@ -225,7 +227,7 @@ Every file gets a row in assets.csv with its source and licence. CI fails any as
 
 **Environment kits and scene assembly (step 11).** Each area gets a target painting, layers and a kit, not finished scenes. The target painting, one image of the area approved like the golden set and kept with the style guide's references, sets the look every other piece is checked against. Layers are wide strips, one distance each (the sky, far hills, a far bank or a row of huts, water, the ground the hero walks), from the image model, or from the video model as a sideways pan that a script lines up into one strip far wider than a frame. The kit is 40 to 80 reusable pieces (trees, rocks, huts, vines, fog cards, light rays) in the palette, each on its own transparent background; a living piece (a swaying tree, a lamp's flame) is a loop of frames cut from a clip. Scenes are then assembled in Godot by placing, scaling, flipping and tinting cards and pieces by depth, the way Ori and Hollow Knight build theirs (below, "Scenes by depth"). Light, fog and particles make each arrangement look unique. CI checks palette, size and edge cleanliness, and that what the player sees is what they hit: every platform that looks walkable, and every character, hazard and pickup, has a collision shape within a tolerance of its drawn outline, kept in ludwright.json. Boat Cat's rocks showed why: a hit area narrower than the drawing let grazes through, and its tests, reading the same numbers, couldn't tell.
 
-**Creatures and bosses.** The same method: a reference sheet, then about 6 to 10 animations (idle, a warning before each attack, the attacks, hurt, defeat), each from key poses and clips. A crane, a python or a whirlwind isn't humanoid, so each needs its own key poses, but no rig. A boss whose clips won't hold can fall back to a cut-out rig; 3D bosses are an option under the Dimension choice.
+**Creatures and bosses.** The same method: a reference sheet, then about 6 to 10 animations (idle, a warning before each attack, the attacks, hurt, defeat), each from key poses and clips. A crane, a python or a whirlwind isn't humanoid, so each needs its own key poses, but no rig. A boss whose clips won't hold can fall back to a cut-out rig or be pre-rendered from a 3D model; 3D bosses are an option under the Dimension choice.
 
 **Batch approvals.** You approve art in batches so you never become the bottleneck: first the golden set, then one sample scene per kit, then only the exceptions CI flags. Every other piece is held to the approved standard automatically.
 
@@ -237,6 +239,7 @@ Every file gets a row in assets.csv with its source and licence. CI fails any as
 - **2D kits:** spec list → generate on a solid key colour (magenta) → automatic cut-out in reading order, edges despilled → snap to palette → seamless loop for tiling pieces → living pieces cut from a stabilised clip → normal maps for 2D lighting → style score against the golden set → contact sheet → batch approval → Godot import.
 - **2D scenes:** target painting → layers, one distance each (stitched from a pan, or carved from the painting when a layer won't come) → kit and living pieces → the scene file (cards by distance and where each meets its neighbour, props on the card each stands on) → script checks at two camera positions → the agent's review against the target painting → preview → Godot, a Parallax2D per card.
 - **2D characters:** reference sheet → key poses, one per image, in one view → key frames by script (16:9, one scale from the head, feet on one ground line, hips on one spot) → a clip between each pair → frames keyed (shadow and dust handled), cleaned and put on one canvas by script → joins found by script → script checks → the agent's review → timing in the move lab → the moves as data → SpriteFrames → feel checks.
+- **Pre-rendered 3D characters (Animation option):** reference sheet → a model, generated from it (Meshy, Tripo and others), modelled in Blender, or an artist's upload → headless Blender for clean-up and the rig → each move posed and keyed, then rendered at the style guide's camera angle, light and outline on a transparent background, one scale for every move → the 2D frame checks and SpriteFrames, as for drawn frames. Blender's scripts keep the camera, light and scale the same in every render, so a move added later matches the rest.
 - **3D characters (Dimension option):** generated model with a rig preset → headless Blender for clean-up, triangle budget, rig check and glTF export (exports via Blender’s command line, one model at a time) → Godot import test.
 
 Three Kris tests are the reference: the first (December 2026) produced a cut-out, rig, run cycle and parallax by scripts from AI images; the second (22 December) animated Kris and the boss Bakasura from AI key poses and video in-betweens, and replaced the rig as the default (`spikes/ai-animation/`); the third (the same evening) built the Yamuna riverbank and Gokul village from layers, kits and living props placed by depth (`spikes/scenery/`).
@@ -316,7 +319,7 @@ Ludwright is a general process, not a recipe for one game. A few rules are alway
 | --- | --- | --- | --- |
 | Dimension | 2D · 2D world with 3D characters (2.5D) · full 3D | 2D | 3D models, rigging, GPU test runs, desktop builds |
 | Art source | AI generation · human artist · asset packs · a mix | AI plus packs | Golden-set approval always; artist hand-off steps if an artist is involved |
-| Animation | Frame-by-frame from AI key poses and video in-betweens · cut-out rig · 3D skeletal | Frame-by-frame | Key frames, clip cutting and frame checks; or a rig parts sheet and joint setup; or 3D rig checks |
+| Animation | Frame-by-frame from AI key poses and video in-betweens · cut-out rig · pre-rendered 3D · 3D skeletal | Frame-by-frame | Key frames, clip cutting and frame checks; or a rig parts sheet and joint setup; or a 3D model, its rig and renders to frames in Blender, then the frame checks; or 3D rig checks |
 | Lighting | Flat · 2D lights with normal maps · 3D lit | 2D lights | Normal map generation and lighting checks |
 | Platform | Web, playable on phones · desktop download | Web | Desktop builds switch the review to 60 fps clips plus a downloadable build |
 | Rigor | Light · standard · heavy | Light | Extra design documents and reviews at higher settings |
@@ -332,7 +335,7 @@ A developer can change a choice later. Swappable visuals mean moving from frame-
 
 **Scope: single-player only (decided).** Multiplayer, whether co-op, online or asymmetric, is out of scope until the single-player process is proven end to end.
 
-**Testing ground:** a 2D side-scroller about child Kris facing a new demon from the stories at each stage, in a repo of its own. It uses the defaults (2D, AI art, frame-by-frame, 2D lights, web), and later tries 3D characters for one boss to prove the 2.5D option.
+**Testing ground:** a 2D side-scroller about child Kris facing a new demon from the stories at each stage, in a repo of its own. It uses the defaults (2D, AI art, frame-by-frame, 2D lights, web), and later tries 3D characters for one boss to prove the 2.5D option. Its art step (January 2027) tries the pre-rendered 3D option on the hero first.
 
 ## Borrowed from DeviLudo and Claude Code Game Studios
 
